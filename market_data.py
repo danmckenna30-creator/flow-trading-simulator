@@ -38,6 +38,7 @@ TICKERS = {
 @st.cache_data(ttl=30)
 def get_market_data():
     data = {}
+    _yc = get_yield_curve()
 
     for name, ticker in TICKERS.items():
         try:
@@ -47,16 +48,17 @@ def get_market_data():
             # Store price + change for all normal tickers
             data[name] = {"price": price, "change": change}
 
-            # Override yields with fixed estimates
+            # Override yield ETF prices with live yield curve values
             if "Yield" in name:
                 if name == "US 2Y Yield":
-                    yield_est = 4.5
+                    yield_val = _yc.get("2Y", 4.5)
                 elif name == "US 10Y Yield":
-                    yield_est = 4.3
+                    yield_val = _yc.get("10Y", 4.3)
                 elif name == "US 30Y Yield":
-                    yield_est = 4.5
-
-                data[name] = {"price": yield_est, "change": None}
+                    yield_val = _yc.get("30Y", 4.5)
+                else:
+                    yield_val = None
+                data[name] = {"price": yield_val, "change": None}
 
         except Exception:
             data[name] = {"price": None, "change": None}
@@ -93,9 +95,9 @@ def get_yield_curve():
         tnx = _fetch_cboe_yield("^TNX") or fallback["10Y"]
         tyx = _fetch_cboe_yield("^TYX") or fallback["30Y"]
         y2y = round(irx + (fvx - irx) * ((2.0 - 0.25) / (5.0 - 0.25)), 3)
-        return {"2Y": y2y, "5Y": fvx, "10Y": tnx, "30Y": tyx}
+        return {"2Y": y2y, "5Y": fvx, "10Y": tnx, "30Y": tyx, "source": "live"}
     except Exception:
-        return fallback.copy()
+        return {**fallback, "source": "fallback"}
 
 
 @st.cache_data(ttl=300)
@@ -119,9 +121,9 @@ def get_uk_yield_curve():
         y30 = gltl or fallback["30Y"]
         y5  = round((y2 + y10) / 2, 3)
 
-        return {"2Y": y2, "5Y": y5, "10Y": y10, "30Y": y30}
+        return {"2Y": y2, "5Y": y5, "10Y": y10, "30Y": y30, "source": "live"}
     except Exception:
-        return fallback.copy()
+        return {**fallback, "source": "fallback"}
 
 
 def get_price_and_change(ticker):

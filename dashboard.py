@@ -125,7 +125,7 @@ gpt = load_gpt()
 
 # ---------- HEADER ----------
 st.markdown("<h2 style='color:#F5F5F5;'>MACRO NEWS TERMINAL</h2>", unsafe_allow_html=True)
-st.markdown("<span class='label'>Mode: Bloomberg-style • Source: NewsAPI + FinBERT + GPT</span>", unsafe_allow_html=True)
+st.markdown("<span class='label'>Mode: Bloomberg-style • Source: GNews API + VADER + GPT-4o-mini</span>", unsafe_allow_html=True)
 st.markdown("---")
 
 
@@ -133,25 +133,31 @@ st.markdown("---")
 # FLOW TRADING — CONSTANTS & HELPER FUNCTIONS (MOVED UP)
 # ══════════════════════════════════════════════
 
+# daily_vol: 1-day (close-to-close) volatility as a decimal fraction, e.g. 0.012 = 1.2%/day ≈ 19% annualised.
+# All intraday vol calculations derive from this by scaling with sqrt(trading_seconds / day_seconds).
 FLOW_ASSETS = {
-    "S&P 500 (SPY)":       {"ticker":"SPY",      "spread_bps":0.5,  "hedge_ticker":"SPY",  "category":"Equities",    "description":"US large-cap equity index",    "liquidity":30_000_000_000, "base_vol":0.012},
-    "NASDAQ (QQQ)":        {"ticker":"QQQ",      "spread_bps":0.5,  "hedge_ticker":"QQQ",  "category":"Equities",    "description":"US tech-heavy equity index",   "liquidity":15_000_000_000, "base_vol":0.016},
-    "FTSE 100 (ISF)":      {"ticker":"ISF.L",    "spread_bps":1.0,  "hedge_ticker":"EWU",  "category":"Equities",    "description":"UK large-cap equity index",    "liquidity":500_000_000,    "base_vol":0.011},
-    "EUR/USD":             {"ticker":"EURUSD=X", "spread_bps":0.3,  "hedge_ticker":"FXE",  "category":"FX",          "description":"Euro vs US Dollar",            "liquidity":1_000_000_000_000, "base_vol":0.006},
-    "GBP/USD":             {"ticker":"GBPUSD=X", "spread_bps":0.5,  "hedge_ticker":"FXB",  "category":"FX",          "description":"British Pound vs US Dollar",   "liquidity":350_000_000_000, "base_vol":0.008},
-    "USD/JPY":             {"ticker":"JPY=X",    "spread_bps":0.3,  "hedge_ticker":"FXY",  "category":"FX",          "description":"US Dollar vs Japanese Yen",    "liquidity":700_000_000_000, "base_vol":0.007},
-    "USD/CHF":             {"ticker":"CHF=X",    "spread_bps":0.5,  "hedge_ticker":"FXF",  "category":"FX",          "description":"US Dollar vs Swiss Franc",     "liquidity":180_000_000_000, "base_vol":0.007},
-    "US 2Y (SHY)":         {"ticker":"SHY",      "spread_bps":0.3,  "hedge_ticker":"SHY",  "category":"Rates",       "description":"US 2-year Treasury",           "liquidity":1_000_000_000,  "base_vol":0.003},
-    "US 10Y (IEF)":        {"ticker":"IEF",      "spread_bps":0.5,  "hedge_ticker":"IEF",  "category":"Rates",       "description":"US 10-year Treasury",          "liquidity":2_000_000_000,  "base_vol":0.007},
-    "US 30Y (TLT)":        {"ticker":"TLT",      "spread_bps":0.8,  "hedge_ticker":"TLT",  "category":"Rates",       "description":"US 30-year Treasury",          "liquidity":2_500_000_000,  "base_vol":0.012},
-    "Brent Crude (BZ=F)":  {"ticker":"BZ=F",     "spread_bps":2.0,  "hedge_ticker":"USO",  "category":"Commodities", "description":"Brent crude oil futures",      "liquidity":3_000_000_000,  "base_vol":0.020},
-    "Gold (GC=F)":         {"ticker":"GC=F",     "spread_bps":1.0,  "hedge_ticker":"GLD",  "category":"Commodities", "description":"Gold futures",                 "liquidity":5_000_000_000,  "base_vol":0.010},
-    "Copper (HG=F)":       {"ticker":"HG=F",     "spread_bps":2.0,  "hedge_ticker":"CPER", "category":"Commodities", "description":"Copper futures",               "liquidity":1_000_000_000,  "base_vol":0.018},
-    "Natural Gas (NG=F)":  {"ticker":"NG=F",     "spread_bps":3.0,  "hedge_ticker":"UNG",  "category":"Commodities", "description":"Natural gas futures",          "liquidity":1_000_000_000,  "base_vol":0.035},
+    "S&P 500 (SPY)":       {"ticker":"SPY",      "spread_bps":0.5,  "hedge_ticker":"SPY",  "category":"Equities",    "description":"US large-cap equity index",    "liquidity":30_000_000_000, "daily_vol":0.012},
+    "NASDAQ (QQQ)":        {"ticker":"QQQ",      "spread_bps":0.5,  "hedge_ticker":"QQQ",  "category":"Equities",    "description":"US tech-heavy equity index",   "liquidity":15_000_000_000, "daily_vol":0.016},
+    "FTSE 100 (ISF)":      {"ticker":"ISF.L",    "spread_bps":1.0,  "hedge_ticker":"EWU",  "category":"Equities",    "description":"UK large-cap equity index",    "liquidity":500_000_000,    "daily_vol":0.011},
+    "EUR/USD":             {"ticker":"EURUSD=X", "spread_bps":0.3,  "hedge_ticker":"FXE",  "category":"FX",          "description":"Euro vs US Dollar",            "liquidity":1_000_000_000_000, "daily_vol":0.006},
+    "GBP/USD":             {"ticker":"GBPUSD=X", "spread_bps":0.5,  "hedge_ticker":"FXB",  "category":"FX",          "description":"British Pound vs US Dollar",   "liquidity":350_000_000_000, "daily_vol":0.008},
+    "USD/JPY":             {"ticker":"JPY=X",    "spread_bps":0.3,  "hedge_ticker":"FXY",  "category":"FX",          "description":"US Dollar vs Japanese Yen",    "liquidity":700_000_000_000, "daily_vol":0.007},
+    "USD/CHF":             {"ticker":"CHF=X",    "spread_bps":0.5,  "hedge_ticker":"FXF",  "category":"FX",          "description":"US Dollar vs Swiss Franc",     "liquidity":180_000_000_000, "daily_vol":0.007},
+    "US 2Y (SHY)":         {"ticker":"SHY",      "spread_bps":0.3,  "hedge_ticker":"SHY",  "category":"Rates",       "description":"US 2-year Treasury",           "liquidity":1_000_000_000,  "daily_vol":0.003},
+    "US 10Y (IEF)":        {"ticker":"IEF",      "spread_bps":0.5,  "hedge_ticker":"IEF",  "category":"Rates",       "description":"US 10-year Treasury",          "liquidity":2_000_000_000,  "daily_vol":0.007},
+    "US 30Y (TLT)":        {"ticker":"TLT",      "spread_bps":0.8,  "hedge_ticker":"TLT",  "category":"Rates",       "description":"US 30-year Treasury",          "liquidity":2_500_000_000,  "daily_vol":0.012},
+    "Brent Crude (BZ=F)":  {"ticker":"BZ=F",     "spread_bps":2.0,  "hedge_ticker":"USO",  "category":"Commodities", "description":"Brent crude oil futures",      "liquidity":3_000_000_000,  "daily_vol":0.020},
+    "Gold (GC=F)":         {"ticker":"GC=F",     "spread_bps":1.0,  "hedge_ticker":"GLD",  "category":"Commodities", "description":"Gold futures",                 "liquidity":5_000_000_000,  "daily_vol":0.010},
+    "Copper (HG=F)":       {"ticker":"HG=F",     "spread_bps":2.0,  "hedge_ticker":"CPER", "category":"Commodities", "description":"Copper futures",               "liquidity":1_000_000_000,  "daily_vol":0.018},
+    "Natural Gas (NG=F)":  {"ticker":"NG=F",     "spread_bps":3.0,  "hedge_ticker":"UNG",  "category":"Commodities", "description":"Natural gas futures",          "liquidity":1_000_000_000,  "daily_vol":0.035},
 }
 
 HEDGE_THRESHOLD_USD = 2_000_000
 MAX_INVENTORY_USD   = 20_000_000
+# Fraction of 1-minute vol used as the spread floor. 0.25 reproduces the prior floor almost exactly
+# (within ~0.5%) while having a defensible interpretation: compensate for ~15s of adverse selection
+# between client trade and hedge execution (0.25 * per_min_vol).
+VOL_SPREAD_COEFF    = 0.25
 
 DEFAULT_RISK_PARAMS = {
     "slippage_min_bps":    1.0,
@@ -237,9 +243,10 @@ def _get_spot(ticker):
 
 def _compute_vol_adjusted_spread(asset_info, rp):
     """Risk 6: Widen spread when vol is high."""
-    base_vol      = asset_info.get("base_vol", 0.01) * rp["vol_multiplier"]
-    daily_vol_bps = base_vol / (252 ** 0.5) * 10_000
-    return max(asset_info["spread_bps"], daily_vol_bps * 0.20)
+    daily_vol       = asset_info.get("daily_vol", 0.01) * rp["vol_multiplier"]
+    per_min_vol_bps = daily_vol / math.sqrt(390) * 10_000
+    floor_bps       = VOL_SPREAD_COEFF * per_min_vol_bps
+    return max(asset_info["spread_bps"], floor_bps)
 
 
 def _compute_inventory_lean_bps(asset_label, inv, rp):
@@ -321,13 +328,13 @@ def _compute_hedge_cost(asset_label, hedge_side, hedge_notional, rp):
     import random, math
     asset     = FLOW_ASSETS[asset_label]
     liquidity = asset.get("liquidity", 20_000_000)
-    base_vol  = asset.get("base_vol", 0.01) * rp["vol_multiplier"]
+    daily_vol = asset.get("daily_vol", 0.01) * rp["vol_multiplier"]
 
     slip_lo          = rp["slippage_min_bps"] * asset["spread_bps"]
     slip_hi          = max(slip_lo, rp["slippage_max_bps"] * asset["spread_bps"])
     slippage_bps     = random.uniform(slip_lo, slip_hi)
     latency_ms       = random.uniform(rp["latency_ms_min"], rp["latency_ms_max"])
-    vol_per_sec      = base_vol / math.sqrt(252 * 6.5 * 3600)
+    vol_per_sec      = daily_vol / math.sqrt(6.5 * 3600)
     drift_bps        = abs(random.gauss(0, vol_per_sec * math.sqrt(latency_ms / 1000))) * 10_000
     hedge_spread_bps = asset["spread_bps"] * 0.5
     impact_bps       = rp["impact_factor"] * (hedge_notional / liquidity) * 10_000
@@ -444,9 +451,9 @@ def apply_overnight_risk():
     for asset_label, net_notional in inv.items():
         if net_notional == 0:
             continue
-        base_vol = FLOW_ASSETS[asset_label].get("base_vol", 0.01) * rp["vol_multiplier"]
-        gap_pct  = random.gauss(0, base_vol * rp["overnight_vol_scale"])
-        pnl      = net_notional * gap_pct * random.choice([-1, 1])
+        daily_vol = FLOW_ASSETS[asset_label].get("daily_vol", 0.01) * rp["vol_multiplier"]
+        gap_pct   = random.gauss(0, daily_vol * rp["overnight_vol_scale"])
+        pnl       = net_notional * gap_pct
         total   += pnl
     st.session_state["pnl"]["overnight_pnl"] += total
     return total
@@ -461,8 +468,8 @@ def mark_to_market_inventory():
     for asset_label, net_notional in inv.items():
         if net_notional == 0:
             continue
-        base_vol = FLOW_ASSETS[asset_label].get("base_vol", 0.01) * rp["vol_multiplier"]
-        move     = random.gauss(0, base_vol / math.sqrt(252 * 6.5 * 60))
+        daily_vol = FLOW_ASSETS[asset_label].get("daily_vol", 0.01) * rp["vol_multiplier"]
+        move      = random.gauss(0, daily_vol / math.sqrt(6.5 * 60))
         mtm     += net_notional * move
     st.session_state["pnl"]["inventory_pnl"] += mtm
     return mtm
@@ -1807,12 +1814,16 @@ with tabs[0]:
 
     st.markdown("### Yield Curves — US Treasuries & UK Gilts")
     st.caption("The yield curve shows what interest rates governments pay to borrow across different time horizons. Its shape is one of the most watched signals in finance. Comparing US Treasuries with UK Gilts reveals transatlantic rate differentials and relative monetary policy stances.")
+    if _us_est:
+        st.caption("⚠️ US yields: estimated (live Treasury feed unavailable)")
 
     curve    = get_yield_curve()
     uk_curve = get_uk_yield_curve()
     maturities    = ["2Y", "5Y", "10Y", "30Y"]
     yields        = [curve[m] for m in maturities]
     uk_yields     = [uk_curve[m] for m in maturities]
+    _us_est = curve.get("source") == "fallback"
+    _uk_est = uk_curve.get("source") == "fallback"
     normal_yields = [2.5, 2.8, 3.0, 3.2]
 
     slope_2s10s = curve["10Y"] - curve["2Y"]
@@ -1854,6 +1865,8 @@ with tabs[0]:
     _diff_10y  = uk_curve["10Y"] - curve["10Y"]
     _diff_c    = "#ff6b35" if abs(_diff_10y) > 0.25 else "#FFDC00"
     st.markdown("##### 🇬🇧 UK Gilt Yields")
+    if _uk_est:
+        st.caption("⚠️ UK yields: estimated (live gilt data unavailable)")
     uk1, uk2, uk3, uk4 = st.columns(4)
     with uk1:
         st.markdown(f"<div class='card'><div class='label'>UK 2Y Gilt</div><div class='big-number' style='color:#ff6b35;'>{uk_curve['2Y']:.2f}%</div><div class='label' style='font-size:10px;'>US 2Y: {curve['2Y']:.2f}%</div></div>", unsafe_allow_html=True)
