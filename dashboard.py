@@ -1822,49 +1822,10 @@ with tabs[0]:
 
     st.markdown("### Yield Curves — US Treasuries & UK Gilts")
     st.caption("The yield curve shows what interest rates governments pay to borrow across different time horizons. Its shape is one of the most watched signals in finance. Comparing US Treasuries with UK Gilts reveals transatlantic rate differentials and relative monetary policy stances.")
+
+    # Source warning banners
     if _us_est:
-        st.caption("⚠️ US yields: estimated (live Treasury feed unavailable)")
-    slope_2s10s = curve["10Y"] - curve["2Y"]
-    slope_5s30s = curve["30Y"] - curve["5Y"]
-    is_inverted = slope_2s10s < 0
-
-    if slope_2s10s > 0.5:
-        curve_shape, shape_color = "STEEP",    "#00ff88"
-        shape_meaning = "Strong growth expectations — long-term borrowing costs well above short-term. Historically positive for banks and risk assets."
-    elif slope_2s10s > 0:
-        curve_shape, shape_color = "NORMAL",   "#FFDC00"
-        shape_meaning = "Slightly positive slope — markets broadly comfortable with the outlook, though not strongly bullish on growth."
-    elif slope_2s10s > -0.25:
-        curve_shape, shape_color = "FLAT",     "#FF8C00"
-        shape_meaning = "Flat curve signals uncertainty — markets unsure whether growth or recession lies ahead. Often precedes inversion."
-    else:
-        curve_shape, shape_color = "INVERTED", "#ff4d4d"
-        shape_meaning = "Inverted — short-term rates above long-term. Has preceded every US recession in the last 50 years."
-
-    yc1, yc2, yc3, yc4 = st.columns(4)
-    with yc1:
-        st.markdown(f"<div class='card'><div class='label'>Curve Shape</div><div class='big-number' style='color:{shape_color};'>{curve_shape}</div></div>", unsafe_allow_html=True)
-    with yc2:
-        c = "#00ff88" if slope_2s10s > 0 else "#ff4d4d"
-        st.markdown(f"<div class='card'><div class='label'>2s10s Spread</div><div class='big-number' style='color:{c};'>{slope_2s10s:+.2f}%</div><div class='label' style='font-size:10px;'>10Y minus 2Y</div></div>", unsafe_allow_html=True)
-    with yc3:
-        c = "#00ff88" if slope_5s30s > 0 else "#ff4d4d"
-        st.markdown(f"<div class='card'><div class='label'>5s30s Spread</div><div class='big-number' style='color:{c};'>{slope_5s30s:+.2f}%</div><div class='label' style='font-size:10px;'>30Y minus 5Y</div></div>", unsafe_allow_html=True)
-    with yc4:
-        rec_signal = "⚠️ WARNING" if is_inverted else "✅ CLEAR"
-        rec_color  = "#ff4d4d" if is_inverted else "#00ff88"
-        st.markdown(f"<div class='card'><div class='label'>Recession Signal</div><div class='big-number' style='color:{rec_color};'>{rec_signal}</div></div>", unsafe_allow_html=True)
-
-    st.markdown(f"<div class='card' style='color:#DDDDDD; margin-bottom:12px;'>📌 <strong>What this means:</strong> {shape_meaning}</div>", unsafe_allow_html=True)
-
-    # UK Gilt metric tiles
-    _uk_slope  = uk_curve["10Y"] - uk_curve["2Y"]
-    _uk_sc     = "#00ff88" if _uk_slope > 0 else "#ff4d4d"
-    _diff_10y  = uk_curve["10Y"] - curve["10Y"]
-    _diff_c    = "#ff6b35" if abs(_diff_10y) > 0.25 else "#FFDC00"
-    st.markdown("##### 🇬🇧 UK Gilt Yields")
-    _uk_val_color  = "#777777" if _uk_est else "#ff6b35"
-    _uk_val_suffix = " <span style='font-size:11px;color:#777;'>(est.)</span>" if _uk_est else ""
+        st.caption("⚠️ US yields: estimated (live FRED feed unavailable)")
     if _uk_est:
         st.markdown(
             "<div style='background:#2a1010;border:1px solid #cc3333;border-radius:6px;"
@@ -1874,16 +1835,85 @@ with tabs[0]:
             "</div>",
             unsafe_allow_html=True,
         )
+
+    def _curve_stats(c, market=""):
+        s2s10 = c["10Y"] - c["2Y"]
+        s5s30 = c["30Y"] - c["5Y"]
+        inv = s2s10 < 0
+        if s2s10 > 0.5:
+            shape, color = "STEEP",    "#00ff88"
+            meaning = "Strong growth expectations — long-term borrowing costs well above short-term. Historically positive for banks and risk assets."
+        elif s2s10 > 0:
+            shape, color = "NORMAL",   "#FFDC00"
+            meaning = "Slightly positive slope — markets broadly comfortable with the outlook, though not strongly bullish on growth."
+        elif s2s10 > -0.25:
+            shape, color = "FLAT",     "#FF8C00"
+            meaning = "Flat curve signals uncertainty — markets unsure whether growth or recession lies ahead. Often precedes inversion."
+        else:
+            shape, color = "INVERTED", "#ff4d4d"
+            meaning = f"Inverted — short-term rates above long-term. Has preceded every {market} recession in the last 50 years."
+        return shape, color, meaning, s2s10, s5s30, inv
+
+    us_shape, us_color, us_meaning, us_2s10s, us_5s30s, us_inv = _curve_stats(curve,    "US")
+    uk_shape, uk_color, uk_meaning, uk_2s10s, uk_5s30s, uk_inv = _curve_stats(uk_curve, "UK")
+    _uk_val_color  = "#777777" if _uk_est else "#ff6b35"
+    _uk_val_suffix = " <span style='font-size:11px;color:#777;'>(est.)</span>" if _uk_est else ""
+
+    # ── US Treasuries metric row ────────────────────────────────────────────
+    st.markdown("##### 🇺🇸 US Treasuries")
+    yc1, yc2, yc3, yc4 = st.columns(4)
+    with yc1:
+        st.markdown(f"<div class='card'><div class='label'>Curve Shape</div><div class='big-number' style='color:{us_color};'>{us_shape}</div></div>", unsafe_allow_html=True)
+    with yc2:
+        c = "#00ff88" if us_2s10s > 0 else "#ff4d4d"
+        st.markdown(f"<div class='card'><div class='label'>2s10s Spread</div><div class='big-number' style='color:{c};'>{us_2s10s:+.2f}%</div><div class='label' style='font-size:10px;'>10Y minus 2Y</div></div>", unsafe_allow_html=True)
+    with yc3:
+        c = "#00ff88" if us_5s30s > 0 else "#ff4d4d"
+        st.markdown(f"<div class='card'><div class='label'>5s30s Spread</div><div class='big-number' style='color:{c};'>{us_5s30s:+.2f}%</div><div class='label' style='font-size:10px;'>30Y minus 5Y</div></div>", unsafe_allow_html=True)
+    with yc4:
+        rec_signal = "⚠️ WARNING" if us_inv else "✅ CLEAR"
+        rec_color  = "#ff4d4d" if us_inv else "#00ff88"
+        st.markdown(f"<div class='card'><div class='label'>Recession Signal</div><div class='big-number' style='color:{rec_color};'>{rec_signal}</div></div>", unsafe_allow_html=True)
+    st.markdown(f"<div class='card' style='color:#DDDDDD; margin-bottom:12px;'>📌 <strong>US:</strong> {us_meaning}</div>", unsafe_allow_html=True)
+
+    # ── UK Gilts metric row ─────────────────────────────────────────────────
+    st.markdown("##### 🇬🇧 UK Gilts")
     uk1, uk2, uk3, uk4 = st.columns(4)
     with uk1:
-        st.markdown(f"<div class='card'><div class='label'>UK 2Y Gilt</div><div class='big-number' style='color:{_uk_val_color};'>{uk_curve['2Y']:.2f}%{_uk_val_suffix}</div><div class='label' style='font-size:10px;'>US 2Y: {curve['2Y']:.2f}%</div></div>", unsafe_allow_html=True)
+        uk_shape_color = "#777777" if _uk_est else uk_color
+        st.markdown(f"<div class='card'><div class='label'>Curve Shape</div><div class='big-number' style='color:{uk_shape_color};'>{uk_shape}{_uk_val_suffix}</div></div>", unsafe_allow_html=True)
     with uk2:
-        st.markdown(f"<div class='card'><div class='label'>UK 10Y Gilt</div><div class='big-number' style='color:{_uk_val_color};'>{uk_curve['10Y']:.2f}%{_uk_val_suffix}</div><div class='label' style='font-size:10px;'>US 10Y: {curve['10Y']:.2f}%</div></div>", unsafe_allow_html=True)
+        c = "#777777" if _uk_est else ("#00ff88" if uk_2s10s > 0 else "#ff4d4d")
+        st.markdown(f"<div class='card'><div class='label'>2s10s Spread</div><div class='big-number' style='color:{c};'>{uk_2s10s:+.2f}%{_uk_val_suffix}</div><div class='label' style='font-size:10px;'>10Y minus 2Y</div></div>", unsafe_allow_html=True)
     with uk3:
-        st.markdown(f"<div class='card'><div class='label'>UK 30Y Gilt</div><div class='big-number' style='color:{_uk_val_color};'>{uk_curve['30Y']:.2f}%{_uk_val_suffix}</div><div class='label' style='font-size:10px;'>US 30Y: {curve['30Y']:.2f}%</div></div>", unsafe_allow_html=True)
+        c = "#777777" if _uk_est else ("#00ff88" if uk_5s30s > 0 else "#ff4d4d")
+        st.markdown(f"<div class='card'><div class='label'>5s30s Spread</div><div class='big-number' style='color:{c};'>{uk_5s30s:+.2f}%{_uk_val_suffix}</div><div class='label' style='font-size:10px;'>30Y minus 5Y</div></div>", unsafe_allow_html=True)
     with uk4:
-        _uk_slope_color = _uk_val_color if _uk_est else _uk_sc
-        st.markdown(f"<div class='card'><div class='label'>UK 2s10s</div><div class='big-number' style='color:{_uk_slope_color};'>{_uk_slope:+.2f}%{_uk_val_suffix}</div><div class='label' style='font-size:10px;'>UK−US 10Y diff: <span style='color:{_diff_c};'>{_diff_10y:+.2f}%</span></div></div>", unsafe_allow_html=True)
+        uk_rec_signal = "⚠️ WARNING" if uk_inv else "✅ CLEAR"
+        uk_rec_color  = "#777777" if _uk_est else ("#ff4d4d" if uk_inv else "#00ff88")
+        st.markdown(f"<div class='card'><div class='label'>Recession Signal</div><div class='big-number' style='color:{uk_rec_color};'>{uk_rec_signal}{_uk_val_suffix}</div></div>", unsafe_allow_html=True)
+    uk_meaning_color = "#777777" if _uk_est else "#DDDDDD"
+    st.markdown(f"<div class='card' style='color:{uk_meaning_color}; margin-bottom:12px;'>📌 <strong>UK:</strong> {uk_meaning}</div>", unsafe_allow_html=True)
+
+    # ── Yield levels table — US and UK side by side ─────────────────────────
+    st.markdown("##### Yield Levels")
+    tl1, tl2, tl3, tl4 = st.columns(4)
+    for col, tenor in zip([tl1, tl2, tl3, tl4], ["2Y", "5Y", "10Y", "30Y"]):
+        us_y  = curve[tenor]
+        uk_y  = uk_curve[tenor]
+        diff  = uk_y - us_y
+        diff_c = "#00ff88" if diff < 0 else "#ff6b35"
+        with col:
+            st.markdown(
+                f"<div class='card'>"
+                f"<div class='label'>{tenor}</div>"
+                f"<div style='font-size:13px;line-height:1.9;'>"
+                f"🇺🇸 {us_y:.2f}%<br>"
+                f"🇬🇧 <span style='color:{_uk_val_color};'>{uk_y:.2f}%{_uk_val_suffix}</span><br>"
+                f"<span style='color:{diff_c};font-size:11px;'>Δ {diff:+.2f}%</span>"
+                f"</div></div>",
+                unsafe_allow_html=True,
+            )
 
     fig_yc = go.Figure()
     fig_yc.add_trace(go.Scatter(
@@ -1920,8 +1950,12 @@ with tabs[0]:
     st.plotly_chart(fig_yc, use_container_width=True)
     st.caption("Blue = US Treasuries. Orange = UK Gilts. Shaded area = UK–US yield differential. When UK sits above US across the curve, UK rates are higher — typically signals tighter BoE policy or a higher UK inflation risk premium.")
 
-    if is_inverted:
-        st.error("⚠️ Yield curve inverted. 2-year yield above the 10-year. Has preceded every US recession in 50 years. Expect more demand for gold, USD and bonds, less for equities.")
+    if us_inv and uk_inv:
+        st.error("⚠️ Both curves inverted. US 2Y above 10Y; UK 2Y above 10Y. Both markets pricing in recession risk. Expect demand for gold, government bonds, USD and GBP defensives over equities.")
+    elif us_inv:
+        st.error("⚠️ US yield curve inverted. 2-year above 10-year. Has preceded every US recession in 50 years. Expect demand for gold, USD and bonds over equities.")
+    elif uk_inv:
+        st.error("⚠️ UK gilt curve inverted. 2-year above 10-year. Markets pricing in UK recession risk or peak BoE rates. Expect demand for UK gilts and defensive assets.")
 
     st.markdown("---")
 
@@ -1952,8 +1986,8 @@ with tabs[0]:
 
 CURRENT US TREASURY YIELD CURVE:
 - 2Y: {curve["2Y"]:.2f}%, 5Y: {curve["5Y"]:.2f}%, 10Y: {curve["10Y"]:.2f}%, 30Y: {curve["30Y"]:.2f}%
-- 2s10s spread: {slope_2s10s:+.2f}% ({"INVERTED" if is_inverted else "positive"})
-- 5s30s spread: {slope_5s30s:+.2f}%, Shape: {curve_shape}
+- 2s10s spread: {us_2s10s:+.2f}% ({"INVERTED" if us_inv else "positive"})
+- 5s30s spread: {us_5s30s:+.2f}%, Shape: {us_shape}
 
 CURRENT UK GILT YIELD CURVE:
 - 2Y: {uk_curve["2Y"]:.2f}%, 5Y: {uk_curve["5Y"]:.2f}%, 10Y: {uk_curve["10Y"]:.2f}%, 30Y: {uk_curve["30Y"]:.2f}%

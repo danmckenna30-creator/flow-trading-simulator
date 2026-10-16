@@ -85,19 +85,33 @@ def _fetch_etf_yield_pct(ticker):
 @st.cache_data(ttl=300)
 def get_yield_curve():
     """
-    Live US Treasury yields via Yahoo Finance CBOE yield indices.
-    5Y/10Y/30Y: ^FVX / ^TNX / ^TYX (return % directly).
-    2Y: linearly interpolated from ^IRX (3M) and ^FVX (5Y).
-    Falls back to static estimates per tenor on any failure.
+    Live US Treasury constant maturity yields via FRED public graph CSV (Fed H.15 release).
+    Series DGS2/DGS5/DGS10/DGS30 — direct reads, no interpolation, no API key required.
+    Data is 1 business day behind (H.15 is published the following day).
+    Falls back to par yields dated 15 Oct 2026 on any failure.
     """
-    fallback = {"2Y": 4.50, "5Y": 4.35, "10Y": 4.30, "30Y": 4.45}
+    from datetime import date, timedelta
+    # Fallback: US Treasury par yields 15 Oct 2026
+    fallback = {"2Y": 4.77, "5Y": 4.91, "10Y": 5.10, "30Y": 5.43}
+    series_map = [("DGS2", "2Y"), ("DGS5", "5Y"), ("DGS10", "10Y"), ("DGS30", "30Y")]
     try:
-        irx = _fetch_cboe_yield("^IRX") or fallback["2Y"]
-        fvx = _fetch_cboe_yield("^FVX") or fallback["5Y"]
-        tnx = _fetch_cboe_yield("^TNX") or fallback["10Y"]
-        tyx = _fetch_cboe_yield("^TYX") or fallback["30Y"]
-        y2y = round(irx + (fvx - irx) * ((2.0 - 0.25) / (5.0 - 0.25)), 3)
-        return {"2Y": y2y, "5Y": fvx, "10Y": tnx, "30Y": tyx, "source": "live"}
+        cosd = (date.today() - timedelta(days=30)).isoformat()
+        results = {}
+        for series, tenor in series_map:
+            r = requests.get(
+                f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series}&cosd={cosd}",
+                timeout=8,
+            )
+            r.raise_for_status()
+            df = pd.read_csv(io.StringIO(r.text))
+            df.columns = ["date", "value"]
+            df = df[df["value"].astype(str) != "."].copy()
+            df["value"] = pd.to_numeric(df["value"], errors="coerce")
+            df = df.dropna(subset=["value"])
+            if df.empty:
+                raise ValueError(f"No data for {series}")
+            results[tenor] = round(float(df["value"].iloc[-1]), 3)
+        return {**results, "source": "live"}
     except Exception:
         return {**fallback, "source": "fallback"}
 
