@@ -1824,8 +1824,6 @@ with tabs[0]:
     st.caption("The yield curve shows what interest rates governments pay to borrow across different time horizons. Its shape is one of the most watched signals in finance. Comparing US Treasuries with UK Gilts reveals transatlantic rate differentials and relative monetary policy stances.")
     if _us_est:
         st.caption("⚠️ US yields: estimated (live Treasury feed unavailable)")
-    normal_yields = [2.5, 2.8, 3.0, 3.2]
-
     slope_2s10s = curve["10Y"] - curve["2Y"]
     slope_5s30s = curve["30Y"] - curve["5Y"]
     is_inverted = slope_2s10s < 0
@@ -1889,23 +1887,17 @@ with tabs[0]:
 
     fig_yc = go.Figure()
     fig_yc.add_trace(go.Scatter(
-        x=maturities, y=normal_yields, mode="lines+markers",
-        name="Normal curve (pre-2022)",
-        line=dict(color="#555555", width=2, dash="dash"),
-        marker=dict(size=7, color="#555555"),
+        x=maturities + maturities[::-1],
+        y=yields + uk_yields[::-1],
+        fill="toself", fillcolor="rgba(180,180,180,0.08)",
+        line=dict(color="rgba(0,0,0,0)"), showlegend=False, hoverinfo="skip"
     ))
     fig_yc.add_trace(go.Scatter(
         x=maturities, y=yields, mode="lines+markers+text",
-        name="Current curve",
+        name="US Treasuries",
         line=dict(color="#00c3ff", width=3),
         marker=dict(size=10, color="#ffffff", line=dict(width=2, color="#00c3ff")),
         text=[f"{y:.2f}%" for y in yields], textposition="top center"
-    ))
-    fig_yc.add_trace(go.Scatter(
-        x=maturities + maturities[::-1],
-        y=yields + normal_yields[::-1],
-        fill="toself", fillcolor="rgba(0,195,255,0.07)",
-        line=dict(color="rgba(0,0,0,0)"), showlegend=False, hoverinfo="skip"
     ))
     _uk_line_color = "#777777" if _uk_est else "#ff6b35"
     _uk_chart_name = "UK Gilts (est.)" if _uk_est else "UK Gilts"
@@ -1926,7 +1918,7 @@ with tabs[0]:
         title="US Treasury vs UK Gilt Yield Curves"
     )
     st.plotly_chart(fig_yc, use_container_width=True)
-    st.caption("Blue = US Treasuries today. Orange = UK Gilts today. Grey dashed = US pre-2022 normal. Shaded blue fill = US deviation from normal. When orange sits above blue across the curve, UK rates are higher than US — typically signals tighter BoE policy or higher UK inflation risk premium.")
+    st.caption("Blue = US Treasuries. Orange = UK Gilts. Shaded area = UK–US yield differential. When UK sits above US across the curve, UK rates are higher — typically signals tighter BoE policy or a higher UK inflation risk premium.")
 
     if is_inverted:
         st.error("⚠️ Yield curve inverted. 2-year yield above the 10-year. Has preceded every US recession in 50 years. Expect more demand for gold, USD and bonds, less for equities.")
