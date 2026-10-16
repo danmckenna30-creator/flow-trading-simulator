@@ -4,6 +4,8 @@ import plotly.express as px
 import plotly.graph_objects as go
 import requests
 import streamlit as st
+import zipfile
+import io
 
 TICKERS = {
     "S&P 500": "^GSPC",
@@ -103,23 +105,39 @@ def get_yield_curve():
 @st.cache_data(ttl=300)
 def get_uk_yield_curve():
     """
-    Live UK gilt yields derived from gilt ETF distribution yields via Yahoo Finance.
-    IGLS.L (0-5yr) → 2Y proxy; avg(IGLT.L, VGOV.L) → 10Y proxy; GLTL.L (15+yr) → 30Y proxy.
-    5Y is linearly interpolated between 2Y and 10Y.
-    Falls back to static estimates per tenor on any failure.
+    Live UK nominal gilt zero-coupon spot yields from the Bank of England.
+    Source: BoE latest-yield-curve-data.zip → 'GLC Nominal daily data current month.xlsx',
+    sheet '4. spot curve'. Spot rates at 0.5-year steps (col N = maturity N*0.5 yr, N=1..80).
+    2Y/5Y/10Y/30Y are read directly at column labels 4/10/20/60.
+    Falls back to hardcoded estimates on any failure.
     """
-    fallback = {"2Y": 4.35, "5Y": 4.30, "10Y": 4.55, "30Y": 5.05}
+    # Fallback values set Oct 2026 (Trading Economics: 2Y=4.72, 10Y=5.37, 30Y=5.83)
+    fallback = {"2Y": 4.72, "5Y": 4.95, "10Y": 5.37, "30Y": 5.83}
     try:
-        igls = _fetch_etf_yield_pct("IGLS.L")
-        iglt = _fetch_etf_yield_pct("IGLT.L")
-        vgov = _fetch_etf_yield_pct("VGOV.L")
-        gltl = _fetch_etf_yield_pct("GLTL.L")
+        url = (
+            "https://www.bankofengland.co.uk/-/media/boe/files/statistics/"
+            "yield-curves/latest-yield-curve-data.zip"
+        )
+        r = requests.get(url, timeout=10, headers={"User-Agent": "Mozilla/5.0"})
+        r.raise_for_status()
 
-        y2  = igls or fallback["2Y"]
-        y10_vals = [v for v in (iglt, vgov) if v]
-        y10 = round(sum(y10_vals) / len(y10_vals), 3) if y10_vals else fallback["10Y"]
-        y30 = gltl or fallback["30Y"]
-        y5  = round((y2 + y10) / 2, 3)
+        z = zipfile.ZipFile(io.BytesIO(r.content))
+        raw = pd.read_excel(
+            io.BytesIO(z.read("GLC Nominal daily data current month.xlsx")),
+            sheet_name="4. spot curve",
+            header=None,
+            skiprows=3,
+        )
+        # Assign integer column labels; col 0 = date, col N = maturity N*0.5 yr
+        raw.columns = range(len(raw.columns))
+        raw[0] = pd.to_datetime(raw[0], dayfirst=True, errors="coerce")
+        raw = raw.dropna(subset=[0]).set_index(0)
+
+        last = raw.iloc[-1]
+        y2  = round(float(last[4]),  3)   # 2.0Y
+        y5  = round(float(last[10]), 3)   # 5.0Y
+        y10 = round(float(last[20]), 3)   # 10.0Y
+        y30 = round(float(last[60]), 3)   # 30.0Y
 
         return {"2Y": y2, "5Y": y5, "10Y": y10, "30Y": y30, "source": "live"}
     except Exception:

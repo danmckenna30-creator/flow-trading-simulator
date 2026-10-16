@@ -1812,11 +1812,6 @@ with tabs[0]:
             st.warning(f"Could not load price history for {selected}. The asset may not be available from Yahoo Finance for this period.")
         st.markdown("---")
 
-    st.markdown("### Yield Curves — US Treasuries & UK Gilts")
-    st.caption("The yield curve shows what interest rates governments pay to borrow across different time horizons. Its shape is one of the most watched signals in finance. Comparing US Treasuries with UK Gilts reveals transatlantic rate differentials and relative monetary policy stances.")
-    if _us_est:
-        st.caption("⚠️ US yields: estimated (live Treasury feed unavailable)")
-
     curve    = get_yield_curve()
     uk_curve = get_uk_yield_curve()
     maturities    = ["2Y", "5Y", "10Y", "30Y"]
@@ -1824,6 +1819,11 @@ with tabs[0]:
     uk_yields     = [uk_curve[m] for m in maturities]
     _us_est = curve.get("source") == "fallback"
     _uk_est = uk_curve.get("source") == "fallback"
+
+    st.markdown("### Yield Curves — US Treasuries & UK Gilts")
+    st.caption("The yield curve shows what interest rates governments pay to borrow across different time horizons. Its shape is one of the most watched signals in finance. Comparing US Treasuries with UK Gilts reveals transatlantic rate differentials and relative monetary policy stances.")
+    if _us_est:
+        st.caption("⚠️ US yields: estimated (live Treasury feed unavailable)")
     normal_yields = [2.5, 2.8, 3.0, 3.2]
 
     slope_2s10s = curve["10Y"] - curve["2Y"]
@@ -1865,17 +1865,27 @@ with tabs[0]:
     _diff_10y  = uk_curve["10Y"] - curve["10Y"]
     _diff_c    = "#ff6b35" if abs(_diff_10y) > 0.25 else "#FFDC00"
     st.markdown("##### 🇬🇧 UK Gilt Yields")
+    _uk_val_color  = "#777777" if _uk_est else "#ff6b35"
+    _uk_val_suffix = " <span style='font-size:11px;color:#777;'>(est.)</span>" if _uk_est else ""
     if _uk_est:
-        st.caption("⚠️ UK yields: estimated (live gilt data unavailable)")
+        st.markdown(
+            "<div style='background:#2a1010;border:1px solid #cc3333;border-radius:6px;"
+            "padding:10px 14px;margin:2px 0 10px 0;color:#ffaaaa;'>"
+            "<strong>⚠️ ESTIMATED DATA — live BoE feed unavailable.</strong> "
+            "Values are hardcoded estimates from Oct 2026 and do not reflect current market rates."
+            "</div>",
+            unsafe_allow_html=True,
+        )
     uk1, uk2, uk3, uk4 = st.columns(4)
     with uk1:
-        st.markdown(f"<div class='card'><div class='label'>UK 2Y Gilt</div><div class='big-number' style='color:#ff6b35;'>{uk_curve['2Y']:.2f}%</div><div class='label' style='font-size:10px;'>US 2Y: {curve['2Y']:.2f}%</div></div>", unsafe_allow_html=True)
+        st.markdown(f"<div class='card'><div class='label'>UK 2Y Gilt</div><div class='big-number' style='color:{_uk_val_color};'>{uk_curve['2Y']:.2f}%{_uk_val_suffix}</div><div class='label' style='font-size:10px;'>US 2Y: {curve['2Y']:.2f}%</div></div>", unsafe_allow_html=True)
     with uk2:
-        st.markdown(f"<div class='card'><div class='label'>UK 10Y Gilt</div><div class='big-number' style='color:#ff6b35;'>{uk_curve['10Y']:.2f}%</div><div class='label' style='font-size:10px;'>US 10Y: {curve['10Y']:.2f}%</div></div>", unsafe_allow_html=True)
+        st.markdown(f"<div class='card'><div class='label'>UK 10Y Gilt</div><div class='big-number' style='color:{_uk_val_color};'>{uk_curve['10Y']:.2f}%{_uk_val_suffix}</div><div class='label' style='font-size:10px;'>US 10Y: {curve['10Y']:.2f}%</div></div>", unsafe_allow_html=True)
     with uk3:
-        st.markdown(f"<div class='card'><div class='label'>UK 30Y Gilt</div><div class='big-number' style='color:#ff6b35;'>{uk_curve['30Y']:.2f}%</div><div class='label' style='font-size:10px;'>US 30Y: {curve['30Y']:.2f}%</div></div>", unsafe_allow_html=True)
+        st.markdown(f"<div class='card'><div class='label'>UK 30Y Gilt</div><div class='big-number' style='color:{_uk_val_color};'>{uk_curve['30Y']:.2f}%{_uk_val_suffix}</div><div class='label' style='font-size:10px;'>US 30Y: {curve['30Y']:.2f}%</div></div>", unsafe_allow_html=True)
     with uk4:
-        st.markdown(f"<div class='card'><div class='label'>UK 2s10s</div><div class='big-number' style='color:{_uk_sc};'>{_uk_slope:+.2f}%</div><div class='label' style='font-size:10px;'>UK−US 10Y diff: <span style='color:{_diff_c};'>{_diff_10y:+.2f}%</span></div></div>", unsafe_allow_html=True)
+        _uk_slope_color = _uk_val_color if _uk_est else _uk_sc
+        st.markdown(f"<div class='card'><div class='label'>UK 2s10s</div><div class='big-number' style='color:{_uk_slope_color};'>{_uk_slope:+.2f}%{_uk_val_suffix}</div><div class='label' style='font-size:10px;'>UK−US 10Y diff: <span style='color:{_diff_c};'>{_diff_10y:+.2f}%</span></div></div>", unsafe_allow_html=True)
 
     fig_yc = go.Figure()
     fig_yc.add_trace(go.Scatter(
@@ -1897,11 +1907,13 @@ with tabs[0]:
         fill="toself", fillcolor="rgba(0,195,255,0.07)",
         line=dict(color="rgba(0,0,0,0)"), showlegend=False, hoverinfo="skip"
     ))
+    _uk_line_color = "#777777" if _uk_est else "#ff6b35"
+    _uk_chart_name = "UK Gilts (est.)" if _uk_est else "UK Gilts"
     fig_yc.add_trace(go.Scatter(
         x=maturities, y=uk_yields, mode="lines+markers+text",
-        name="UK Gilts",
-        line=dict(color="#ff6b35", width=2.5),
-        marker=dict(size=10, color="#ffffff", line=dict(width=2, color="#ff6b35")),
+        name=_uk_chart_name,
+        line=dict(color=_uk_line_color, width=2.5, dash="dot" if _uk_est else "solid"),
+        marker=dict(size=10, color="#ffffff", line=dict(width=2, color=_uk_line_color)),
         text=[f"{y:.2f}%" for y in uk_yields], textposition="bottom center"
     ))
     fig_yc.update_layout(
