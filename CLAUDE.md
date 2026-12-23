@@ -1,0 +1,24 @@
+# Macro Finance Terminal: rules for working on this repo
+
+Dan is learning as he builds. He knows markets and is not a strong coder. Explain changes in plain English, and plan
+before editing.
+
+## Layout
+- `dashboard.py` sets up the page list and sign-in. Nothing else.
+- `terminal/` holds the logic. `feeds.py`, `signals.py`, `flow.py` and `ideas.py` are plain Python and must never import
+  Streamlit, so algos and tests can use them.
+- `terminal/live.py` caches the feeds for pages. `ui.py` is the shared look. `ai.py` is the only place that calls OpenAI.
+- `views/` has one short file per page. Pages show results. They don't do the maths.
+- `data/` holds stored yield history and written content.
+- `algo_lab/` is where backtesting and strategies will go. Its page will be `views/algo_lab.py`, added to `dashboard.py`.
+
+## Rules
+- Run `python -m pytest` before saying anything is finished. Every fix or feature comes with a test.
+- Never invent market data. If a feed fails, use older data with its real date, or say it is missing.
+- Correlations use returns, never price levels. Compare two series only on days both were published.
+- Every random process takes a seed. P&L must always equal cash plus positions.
+- Strategy signals use data up to today's close, and trades fill at the next open. Never tune on the final test period.
+- Escape anything from outside (headlines, user text) before putting it in HTML.
+- Keys live in `.streamlit/secrets.toml` or the environment. Never print or commit them. Broker keys never go in this repo.
+- Use `ui.chart` for charts and `ui.strip` for figures so pages match. Sentence case, no emoji, plain words.
+- `main` deploys to the live app straight away. Work on a branch.

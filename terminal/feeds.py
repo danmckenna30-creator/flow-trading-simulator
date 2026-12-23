@@ -1,0 +1,227 @@
+"""Market data. Plain Python, no Streamlit, so algos and tests can use it too.
+
+Every function returns data with real dates on it. Nothing here invents a number
+when a feed fails: you get older data with its true date, or an empty result.
+"""
+from __future__ import annotations
+
+import io
+import logging
+import zipfile
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, datetime
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import requests
+
+from .config import INSTRUMENTS, TENORS
+
+log = logging.getLogger(__name__)
+DATA = Path(__file__).resolve().parents[1] / "data"
+FRED = "https://fred.stlouisfed.org/graph/fredgraph.csv"
+BOE = "https://www.bankofengland.co.uk/-/media/boe/files/statistics/yield-curves/"
+HEADERS = {"User-Agent": "Mozilla/5.0"}
+
+
+# ── Prices ─────────────────────────────────────────────────────────────────
+
+def yahoo(tickers: list[str], period: str = "2y", field: str = "Close") -> pd.DataFrame:
+    """Daily prices for many tickers in one request, one column per ticker."""
+    import yfinance as yf
+    raw = yf.download(tickers, period=period, auto_adjust=True, progress=False, threads=True, group_by="column")
+    if raw is None or raw.empty:
+        return pd.DataFrame()
+    frame = raw[field]
+    frame = frame.to_frame(tickers[0]) if isinstance(frame, pd.Series) else frame
+    frame.index = pd.to_datetime(frame.index).tz_localize(None).normalize()
+    return frame.groupby(level=0).last().dropna(how="all").dropna(axis=1, how="all")
+
+
+def yahoo_bars(ticker: str, start: str) -> pd.DataFrame:
+    """Daily high, low and close since a date, for checking stops and targets."""
+    import yfinance as yf
+    raw = yf.Ticker(ticker).history(start=start, auto_adjust=False)
+    if raw is None or raw.empty:
+        return pd.DataFrame()
+    raw.index = pd.to_datetime(raw.index).tz_localize(None).normalize()
+    return raw[["High", "Low", "Close"]].dropna()
+
+
+def fred(series: list[str], start: str = "2005-01-01") -> pd.DataFrame:
+    """One request per series, in parallel. Asking for several at once is slower,
+    because FRED then ignores the start date and sends everything since 1962."""
+    def one(name):
+        r = requests.get(FRED, params={"id": name, "cosd": start}, timeout=15)
+        r.raise_for_status()
+        frame = pd.read_csv(io.StringIO(r.text), na_values=["."], index_col=0, parse_dates=True)
+        return frame.iloc[:, 0].astype(float).rename(name)
+
+    with ThreadPoolExecutor(8) as pool:
+        frame = pd.concat(pool.map(one, series), axis=1).sort_index()
+    frame.index.name = "date"
+    return frame.dropna(how="all")
+
+
+def price_history(period: str = "2y") -> tuple[pd.DataFrame, dict[str, str]]:
+    """Closes for every instrument, named, plus where each column came from."""
+    try:
+        frame = yahoo([i.ticker for i in INSTRUMENTS], period)
+    except Exception as e:
+        log.warning("Yahoo failed: %s", type(e).__name__)
+        frame = pd.DataFrame()
+    frame = frame.rename(columns={i.ticker: i.name for i in INSTRUMENTS})
+    source = {c: "Yahoo Finance" for c in frame.columns}
+
+    # FRED fills in whole markets Yahoo could not send, and single days it left blank.
+    recent = frame.tail(6).iloc[:-1] if len(frame) else frame
+    missing = [i for i in INSTRUMENTS if i.fred and i.name not in frame.columns]
+    patchy = [i for i in INSTRUMENTS if i.fred and i.name in frame.columns and recent[i.name].isna().any()]
+    if missing or patchy:
+        years = pd.DateOffset(years=2) if missing else pd.DateOffset(days=14)
+        try:
+            backup = fred([i.fred for i in missing + patchy], (pd.Timestamp.today() - years).date().isoformat())
+            backup = backup.rename(columns={i.fred: i.name for i in missing + patchy})
+            frame = frame.combine_first(backup) if len(frame) else backup
+            source.update({i.name: "FRED" for i in missing if i.name in backup})
+        except Exception as e:
+            log.warning("FRED backup failed: %s", type(e).__name__)
+    order = [i.name for i in INSTRUMENTS if i.name in frame.columns]
+    return frame[order].sort_index(), source
+
+
+def snapshot(prices: pd.DataFrame, today: date | None = None) -> pd.DataFrame:
+    """Last price, daily move and how unusual that move is, per instrument.
+
+    z is today's move divided by the standard deviation of the previous 60 daily
+    moves, so 2 means twice a normal day whatever the market. If a day is missing,
+    `days` says how many days the move covers and z allows for it.
+    """
+    today = pd.Timestamp(today or date.today())
+    rows = []
+    for name in prices.columns:
+        s = prices[name].dropna()
+        if len(s) < 2:
+            continue
+        moves = s.pct_change().dropna()
+        usual = moves.iloc[-61:-1].std() if len(moves) > 20 else np.nan
+        change = moves.iloc[-1]
+        age = len(pd.bdate_range(s.index[-1], today)) - 1
+        span = max(len(pd.bdate_range(s.index[-2], s.index[-1])) - 1, 1)  # more than 1 if a day is missing
+        rows.append({"name": name, "last": s.iloc[-1], "change": change * 100,
+                     "z": change / (usual * np.sqrt(span)) if usual and usual > 0 else np.nan,
+                     "days": span, "date": s.index[-1], "stale": age > 3})
+    return pd.DataFrame(rows).set_index("name") if rows else pd.DataFrame(
+        columns=["last", "change", "z", "days", "date", "stale"])
+
+
+# ── Yields ─────────────────────────────────────────────────────────────────
+
+def _stored(name: str) -> pd.DataFrame:
+    return pd.read_csv(DATA / name, index_col="date", parse_dates=True)
+
+
+def _merge(*frames: pd.DataFrame) -> pd.DataFrame:
+    """Stack histories. Where two cover the same day, the later argument wins."""
+    out = pd.concat([f for f in frames if not f.empty])
+    return out[~out.index.duplicated(keep="last")].sort_index()
+
+
+def us_curve() -> pd.DataFrame:
+    """US Treasury constant-maturity yields, in %. Published one business day late."""
+    stored = _stored("ust_curve.csv")
+    try:
+        live = fred(["DGS2", "DGS5", "DGS10", "DGS30"], stored.index[-1].date().isoformat())
+        live.columns = TENORS
+        return _merge(stored, live.dropna(subset=["2Y", "10Y"]))
+    except Exception as e:
+        log.warning("FRED yields failed: %s", type(e).__name__)
+        return stored
+
+
+def _boe_sheet(blob: bytes, sheet: str) -> pd.DataFrame:
+    """Read one Bank of England curve sheet: dates down, maturity in years across."""
+    raw = pd.read_excel(io.BytesIO(blob), sheet_name=sheet, header=None)
+    header = raw.index[raw[0].astype(str).str.strip().str.lower() == "years:"][0]
+    years = pd.to_numeric(raw.loc[header].iloc[1:], errors="coerce")
+    body = raw.loc[header + 1:]
+    body = body[body[0].map(lambda v: isinstance(v, (datetime, pd.Timestamp)))]
+    frame = body.iloc[:, 1:].apply(pd.to_numeric, errors="coerce")
+    frame.columns = [round(float(y), 4) if pd.notna(y) else np.nan for y in years]
+    frame.index = pd.DatetimeIndex(pd.to_datetime(body[0].tolist()), name="date")
+    return frame.loc[:, frame.columns.notna()].dropna(how="all")
+
+
+def _boe_zip(name: str, timeout: int) -> zipfile.ZipFile:
+    r = requests.get(BOE + name, timeout=timeout, headers=HEADERS)
+    r.raise_for_status()
+    return zipfile.ZipFile(io.BytesIO(r.content))
+
+
+def _tenors(curve: pd.DataFrame) -> pd.DataFrame:
+    return pd.DataFrame({t: curve[float(t[:-1])] for t in TENORS if float(t[:-1]) in curve}).dropna(subset=["2Y", "10Y"])
+
+
+def gilt_curve() -> pd.DataFrame:
+    """UK nominal gilt spot yields, in %, from the Bank of England.
+
+    History ships with the repo and the current month is fetched live. If a month
+    has ended since the stored file was built, the gap is filled from the Bank's
+    archive, which is a 40MB download, so run scripts/update_yields.py now and then.
+    """
+    stored = _stored("gilt_curve.csv")
+    try:
+        latest = _boe_zip("latest-yield-curve-data.zip", 20)
+        month = _tenors(_boe_sheet(latest.read("GLC Nominal daily data current month.xlsx"), "4. spot curve"))
+    except Exception as e:
+        log.warning("Bank of England yields failed: %s", type(e).__name__)
+        return stored
+    if not month.empty and len(pd.bdate_range(stored.index[-1], month.index[0])) > 7:
+        try:
+            stored = _merge(stored, gilt_archive(since_2025_only=True))
+        except Exception as e:
+            log.warning("Bank of England archive failed: %s", type(e).__name__)
+    return _merge(stored, month).round(3)
+
+
+def gilt_archive(since_2025_only: bool = False) -> pd.DataFrame:
+    """The Bank's full archive of daily gilt yields. Slow: 40MB."""
+    z = _boe_zip("glcnominalddata.zip", 180)
+    names = [n for n in z.namelist() if "present" in n or (not since_2025_only and ("2005" in n or "2016" in n))]
+    return _merge(*(_tenors(_boe_sheet(z.read(n), "4. spot curve")) for n in sorted(names))).round(3)
+
+
+def sonia_forwards() -> pd.DataFrame:
+    """Where the swap market expects SONIA to be, by month ahead, in %.
+
+    Bank of England instantaneous forward OIS curve. Columns are months from today.
+    These include a term premium, so they are not a pure rate forecast.
+    """
+    try:
+        latest = _boe_zip("latest-yield-curve-data.zip", 20)
+        frame = _boe_sheet_months(latest.read("OIS daily data current month.xlsx"))
+        return frame
+    except Exception as e:
+        log.warning("SONIA forwards failed: %s", type(e).__name__)
+        return pd.DataFrame()
+
+
+def _boe_sheet_months(blob: bytes) -> pd.DataFrame:
+    """The short-end sheet writes its header as formulas, so number the months."""
+    raw = pd.read_excel(io.BytesIO(blob), sheet_name="1. fwds, short end", header=None)
+    body = raw[raw[0].map(lambda v: isinstance(v, (datetime, pd.Timestamp)))]
+    frame = body.iloc[:, 1:].apply(pd.to_numeric, errors="coerce")
+    frame.columns = range(1, frame.shape[1] + 1)
+    frame.index = pd.DatetimeIndex(pd.to_datetime(body[0].tolist()), name="date")
+    return frame.dropna(how="all")
+
+
+def sonia() -> pd.Series:
+    """The overnight rate itself, from the Bank of England via FRED."""
+    start = (pd.Timestamp.today() - pd.DateOffset(years=2)).date().isoformat()
+    try:
+        return fred(["IUDSOIA"], start).iloc[:, 0].dropna()
+    except Exception as e:
+        log.warning("SONIA failed: %s", type(e).__name__)
+        return pd.Series(dtype=float)

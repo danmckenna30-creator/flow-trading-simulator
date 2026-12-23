@@ -1,0 +1,667 @@
+{
+ "questions": {
+  "S&T": {
+   "Beginner": [
+    {
+     "q": "What is a market maker and how do they make money?",
+     "hint": "Think about bid/offer spreads and inventory risk."
+    },
+    {
+     "q": "What is the difference between a broker and a dealer?",
+     "hint": "One acts as agent, one acts as principal."
+    },
+    {
+     "q": "What does 'going long' and 'going short' mean?",
+     "hint": "Think about your expectation of price direction."
+    },
+    {
+     "q": "What is the VIX and why do traders watch it?",
+     "hint": "It measures implied volatility of S&P 500 options."
+    },
+    {
+     "q": "Explain the difference between equities and bonds in one sentence.",
+     "hint": "Think about ownership vs lending."
+    },
+    {
+     "q": "What is a bid-offer spread and why does it exist?",
+     "hint": "Compensation for providing liquidity and taking risk."
+    },
+    {
+     "q": "Why would a company issue bonds instead of equity?",
+     "hint": "Think about cost of capital and dilution."
+    },
+    {
+     "q": "What does it mean to hedge a position?",
+     "hint": "Reducing risk by taking an offsetting position."
+    },
+    {
+     "q": "What is a futures contract?",
+     "hint": "An agreement to buy or sell an asset at a future date and price."
+    },
+    {
+     "q": "What is the difference between a primary and secondary market?",
+     "hint": "Where securities are first issued vs where they are traded afterwards."
+    }
+   ],
+   "Intermediate": [
+    {
+     "q": "Walk me through how a flow trader manages inventory risk after a large client trade.",
+     "hint": "Think about hedging, timing, slippage, and market impact."
+    },
+    {
+     "q": "What is the 2s10s spread and what does it tell you about the economy?",
+     "hint": "Difference between 2Y and 10Y yields — shape of the curve matters."
+    },
+    {
+     "q": "A client wants to buy $50m of S&P 500. You quote them. What risks are you taking on?",
+     "hint": "Inventory, market impact, timing, delta risk."
+    },
+    {
+     "q": "Explain how a repo transaction works.",
+     "hint": "Short-term borrowing using securities as collateral."
+    },
+    {
+     "q": "What is toxic flow and why does it cause losses for market makers?",
+     "hint": "Clients who know more than you do, so the price moves against you after you trade."
+    },
+    {
+     "q": "What happens to bond prices when interest rates rise?",
+     "hint": "Inverse relationship — duration tells you how much."
+    },
+    {
+     "q": "What is duration and why does it matter for a rates trader?",
+     "hint": "Sensitivity of bond price to changes in yield."
+    },
+    {
+     "q": "Explain the carry trade in FX markets.",
+     "hint": "Borrow in low-rate currency, invest in high-rate currency."
+    },
+    {
+     "q": "What is a credit default swap (CDS) and who uses them?",
+     "hint": "Insurance against credit default — used to hedge or speculate."
+    },
+    {
+     "q": "How does market impact affect a large hedge execution?",
+     "hint": "Your own trade moves the market against you."
+    }
+   ],
+   "Advanced": [
+    {
+     "q": "Explain delta-gamma hedging and when gamma becomes dangerous.",
+     "hint": "Think about convexity and large moves near expiry."
+    },
+    {
+     "q": "What is the vol surface and why isn't it flat?",
+     "hint": "Implied vol varies by strike and expiry — skew and term structure."
+    },
+    {
+     "q": "How would you price a variance swap and why would a client want one?",
+     "hint": "Payoff based on realised vs implied variance."
+    },
+    {
+     "q": "Walk me through the risks of being short gamma heading into a major data release.",
+     "hint": "Large moves hurt you — think about vega, gamma, theta trade-offs."
+    },
+    {
+     "q": "What is a synthetic CDO and how did it contribute to the 2008 crisis?",
+     "hint": "Tranched exposure to credit risk via CDS — correlation assumptions broke down."
+    },
+    {
+     "q": "Explain the difference between historical VaR and parametric VaR. Which do you prefer?",
+     "hint": "Fat tails, normality assumptions, look-back periods."
+    },
+    {
+     "q": "What is basis risk and give a real trading example where it caused a large loss.",
+     "hint": "When your hedge doesn't perfectly offset your position — think Metallgesellschaft or LTCM."
+    },
+    {
+     "q": "How would you structure a trade to profit from a steepening yield curve?",
+     "hint": "Long the short end, short the long end, sized so each leg has the same DV01. Swaps or futures both work."
+    },
+    {
+     "q": "What is the difference between DV01 and duration?",
+     "hint": "DV01 is dollar value of 1bp move — duration is percentage sensitivity."
+    },
+    {
+     "q": "Explain how a central bank's quantitative easing programme affects FX markets.",
+     "hint": "Money supply, real yields, capital flows, carry dynamics."
+    }
+   ]
+  },
+  "IBD": {
+   "Beginner": [
+    {
+     "q": "What is investment banking and how does it differ from commercial banking?",
+     "hint": "Capital markets, advisory vs lending and deposits."
+    },
+    {
+     "q": "What is an IPO and why would a company pursue one?",
+     "hint": "First sale of shares to the public — access to capital, liquidity for founders."
+    },
+    {
+     "q": "What are the three main valuation methodologies?",
+     "hint": "DCF, comparable companies, precedent transactions."
+    },
+    {
+     "q": "What does EBITDA stand for and why do bankers use it?",
+     "hint": "Earnings before interest, tax, depreciation and amortisation. A rough proxy for cash earnings that ignores capex and working capital."
+    },
+    {
+     "q": "What is the difference between enterprise value and equity value?",
+     "hint": "EV includes debt; equity value is what shareholders own."
+    },
+    {
+     "q": "What is a merger vs an acquisition?",
+     "hint": "Merger = two companies combining as equals. Acquisition = one buys the other."
+    },
+    {
+     "q": "What is leveraged buyout (LBO)?",
+     "hint": "Acquisition using mostly debt — PE firms buy companies this way."
+    },
+    {
+     "q": "What is a pitch book?",
+     "hint": "A presentation bankers prepare to win mandates or present ideas to clients."
+    },
+    {
+     "q": "What does 'accretive' mean in the context of M&A?",
+     "hint": "The deal increases acquirer's EPS after completion."
+    },
+    {
+     "q": "What is a fairness opinion?",
+     "hint": "Independent assessment that the terms of a transaction are fair — typically required by a board."
+    }
+   ],
+   "Intermediate": [
+    {
+     "q": "Walk me through a DCF valuation step by step.",
+     "hint": "Project FCF, choose discount rate (WACC), terminal value, discount back to present."
+    },
+    {
+     "q": "What is WACC and how do you calculate it?",
+     "hint": "Weighted average of cost of equity and after-tax cost of debt."
+    },
+    {
+     "q": "Why might two comparable companies trade at different EV/EBITDA multiples?",
+     "hint": "Growth rate, margins, capex intensity, leverage, management quality."
+    },
+    {
+     "q": "How does increasing leverage affect a company's WACC?",
+     "hint": "Cheaper debt reduces WACC but increases equity risk — think Modigliani-Miller."
+    },
+    {
+     "q": "What are synergies in M&A and how do you value them?",
+     "hint": "Revenue synergies and cost synergies — be sceptical, they're often overstated."
+    },
+    {
+     "q": "Walk me through how an LBO model works.",
+     "hint": "Entry, financing structure, operating model, exit multiple, returns to PE sponsor."
+    },
+    {
+     "q": "What is a convertible bond and why would a company issue one?",
+     "hint": "Bond that converts to equity — lower coupon in exchange for upside optionality."
+    },
+    {
+     "q": "What is the difference between a strategic buyer and a financial buyer in M&A?",
+     "hint": "Strategic = industry player seeking synergies. Financial = PE firm seeking returns."
+    },
+    {
+     "q": "How do you determine the appropriate discount rate for a DCF?",
+     "hint": "WACC — cost of equity via CAPM plus after-tax cost of debt, weighted by capital structure."
+    },
+    {
+     "q": "What happens to a company's share price if it announces an all-cash acquisition?",
+     "hint": "The acquirer often falls on worries about overpaying and extra debt. There is no share dilution in an all-cash deal. The target usually jumps towards the offer price."
+    }
+   ],
+   "Advanced": [
+    {
+     "q": "How does the treatment of deferred tax liabilities affect enterprise value in an acquisition?",
+     "hint": "Acquirer inherits DTLs — they reduce equity value in a purchase price allocation."
+    },
+    {
+     "q": "Explain how a cross-border M&A deal creates additional complexity vs a domestic deal.",
+     "hint": "FX risk, regulatory approvals, cultural integration, tax structuring, repatriation issues."
+    },
+    {
+     "q": "What is a poison pill and when would a board deploy one?",
+     "hint": "Shareholder rights plan to dilute hostile acquirer — buys time for negotiation or white knight."
+    },
+    {
+     "q": "Walk me through the tax implications of a stock deal vs a cash deal for the target's shareholders.",
+     "hint": "Cash = immediate capital gains tax. Stock = tax-deferred until shares are sold."
+    },
+    {
+     "q": "How would you advise a client on whether to pursue a hostile takeover vs a friendly approach?",
+     "hint": "Cost, timeline, regulatory risk, board reaction, alternative uses of capital."
+    },
+    {
+     "q": "What is NAV analysis and when is it more appropriate than a DCF or comps?",
+     "hint": "Asset-heavy industries like real estate, mining — value the assets directly."
+    },
+    {
+     "q": "Explain the concept of normalised earnings and when you would adjust EBITDA.",
+     "hint": "Remove one-off items, restructuring charges, stock comp — to get sustainable earnings power."
+    },
+    {
+     "q": "What is a reverse merger and what are its advantages for a private company?",
+     "hint": "Private company merges with a listed shell — faster and cheaper than a full IPO."
+    },
+    {
+     "q": "How does a rights issue affect existing shareholders and why might the market react negatively?",
+     "hint": "Dilution — signals management thinks shares are overvalued or company needs cash urgently."
+    },
+    {
+     "q": "What is the impact of goodwill impairment on financial statements?",
+     "hint": "Non-cash charge — reduces net income and equity, but no cash flow or tax impact."
+    }
+   ]
+  },
+  "Markets": {
+   "Beginner": [
+    {
+     "q": "What is inflation and why do central banks target 2%?",
+     "hint": "Too high = purchasing power erodes. Too low = deflation risk. 2% gives room to cut rates."
+    },
+    {
+     "q": "What is a central bank and what tools does it have?",
+     "hint": "Sets interest rates, controls money supply, lender of last resort."
+    },
+    {
+     "q": "Explain the relationship between interest rates and the economy.",
+     "hint": "Higher rates = more expensive to borrow = slower growth = lower inflation."
+    },
+    {
+     "q": "What is GDP and what does it measure?",
+     "hint": "Total value of goods and services produced in an economy over a period."
+    },
+    {
+     "q": "What is a recession?",
+     "hint": "Often two quarters of falling GDP. In the US, the NBER decides, using jobs, income and output."
+    },
+    {
+     "q": "Why does the dollar strengthen when risk-off sentiment increases?",
+     "hint": "USD is the world's reserve currency — safe haven demand drives flows into USD assets."
+    },
+    {
+     "q": "What is quantitative easing (QE)?",
+     "hint": "Central bank buys bonds to inject money into the economy and push down long-term rates."
+    },
+    {
+     "q": "What is the difference between fiscal policy and monetary policy?",
+     "hint": "Fiscal = government spending/taxes. Monetary = central bank setting rates."
+    },
+    {
+     "q": "Why do oil prices affect inflation?",
+     "hint": "Energy is an input to almost everything — transport, manufacturing, heating."
+    },
+    {
+     "q": "What is a yield and how is it different from a coupon?",
+     "hint": "Coupon is fixed. Yield changes with price — they move inversely."
+    }
+   ],
+   "Intermediate": [
+    {
+     "q": "How does the Fed's dual mandate create tension in policy decisions?",
+     "hint": "Maximise employment AND stable prices — they often conflict, especially with supply shocks."
+    },
+    {
+     "q": "Explain the transmission mechanism of monetary policy.",
+     "hint": "Rate change → bank lending costs → corporate investment → consumer spending → inflation."
+    },
+    {
+     "q": "What is the difference between headline CPI and core CPI and which matters more?",
+     "hint": "Core strips out food and energy — less volatile, better indicator of underlying inflation."
+    },
+    {
+     "q": "How do currency wars start and what are their consequences?",
+     "hint": "Competitive devaluation — each country tries to weaken its currency to boost exports."
+    },
+    {
+     "q": "What is the 'Greenspan put' and has it changed how markets behave?",
+     "hint": "Belief the Fed will cut rates whenever markets fall — moral hazard, risk-taking encouraged."
+    },
+    {
+     "q": "Why does copper sometimes act as a leading economic indicator?",
+     "hint": "Used in construction, manufacturing, electronics — high demand signals growth. 'Dr Copper.'"
+    },
+    {
+     "q": "What is the carry trade and what causes it to unwind violently?",
+     "hint": "Borrow cheap, invest in high yield — unwinds when risk-off hits and funding dries up. Yen 2024."
+    },
+    {
+     "q": "Explain how a strong dollar affects emerging markets.",
+     "hint": "Dollar-denominated debt becomes more expensive, capital flows out, currencies weaken."
+    },
+    {
+     "q": "What caused the 2022 UK gilt crisis and what does it tell us about fiscal credibility?",
+     "hint": "September 2022 mini-budget: unfunded tax cuts hit gilts, LDI pension funds became forced sellers, and the BoE stepped in to buy."
+    },
+    {
+     "q": "What is the difference between a soft landing and a hard landing?",
+     "hint": "Soft = inflation controlled without recession. Hard = recession required to break inflation."
+    }
+   ],
+   "Advanced": [
+    {
+     "q": "Explain the mechanics of the 2008 financial crisis from mortgage origination to systemic collapse.",
+     "hint": "Subprime → securitisation → CDO → AIG → interbank freeze → Lehman → government bailouts."
+    },
+    {
+     "q": "What is the Fisher equation and how does it explain real vs nominal rates?",
+     "hint": "Nominal rate = real rate + expected inflation. Real rates drive investment decisions."
+    },
+    {
+     "q": "How does forward guidance work and what are its limitations?",
+     "hint": "Central bank commits to future policy path — shapes expectations but credibility can be lost."
+    },
+    {
+     "q": "What is secular stagnation and is it still a relevant concept post-COVID?",
+     "hint": "Summers thesis — structurally low r* due to demographics and savings glut. COVID changed some assumptions."
+    },
+    {
+     "q": "Explain the impossible trinity in international economics.",
+     "hint": "Can't have fixed exchange rate, free capital flows, AND independent monetary policy simultaneously."
+    },
+    {
+     "q": "How did the Bank of Japan's yield curve control policy affect global bond markets?",
+     "hint": "It held JGB yields down, so Japanese investors bought foreign bonds and funded carry trades in yen. Loosening the cap pulled some of that money home."
+    },
+    {
+     "q": "What is the neutral rate of interest (r*) and why does disagreement about it matter?",
+     "hint": "The rate that neither stimulates nor restricts — if you don't know r* you don't know if policy is tight."
+    },
+    {
+     "q": "Explain how a sovereign debt crisis develops and what the IMF's role is.",
+     "hint": "Loss of market access → currency collapse → austerity demands → IMF conditionality → political instability."
+    },
+    {
+     "q": "How does the repo market connect monetary policy to broader financial conditions?",
+     "hint": "Overnight funding rate, collateral chains, Fed facilities — September 2019 repo spike as example."
+    },
+    {
+     "q": "What is reflexivity in markets as described by George Soros and give a real example.",
+     "hint": "Market prices affect fundamentals which affect prices — self-reinforcing loops. GBP 1992 or TMT bubble."
+    }
+   ]
+  }
+ },
+ "guides": {
+  "Sales and trading": "**The non-negotiables for S&T interviews:**\n- **Your trade idea** — always have one ready. Asset, direction, entry, target, stop, catalyst, time horizon.\n- **The yield curve** — know the four shapes, what each means, and the current shape.\n- **Risk-on vs risk-off** — be able to name 3 assets that move in each regime and why.\n- **A recent market event** — pick one from the last month and explain the cross-asset impact.\n- **Flow trading mechanics** — bid/offer spread, inventory risk, hedging, toxic flow.\n- **VIX** — what it is, what levels mean, and how traders use it.\n- **One macro view** — \"I think X because Y, and the trade is Z.\"\n\n**Questions that trip people up:**\n- \"If the Fed cuts by 25bps, what happens to gold, the dollar, and 2-year yields — and in what order?\"\n- \"Walk me through what happens to your book if a client sells you $100m of S&P 500.\"\n- \"What's the difference between implied vol and realised vol, and why does it matter?\"\n        ",
+  "Markets and macro": "**What every markets candidate must know:**\n- **Monetary policy transmission** — how does a rate hike actually slow inflation? Walk through the chain.\n- **The Fed's dual mandate** — maximum employment AND price stability. Know the tension between them.\n- **Safe haven assets** — gold, USD, JPY, US Treasuries. Know why each is a safe haven and when they diverge.\n- **Oil and the economy** — why oil is an input to everything and how oil shocks can cause recessions.\n- **The carry trade** — borrow in JPY, invest in high-yield currencies. Know what causes violent unwinds.\n\n**Always read before an interview:**\n- What did the Fed/BoE/ECB say at their last meeting?\n- What is the current state of inflation in the US and UK?\n- What is the 2s10s spread today and is the curve inverted?\n- What happened to markets last week and why?\n        ",
+  "Investment banking": "**The absolute minimum for IBD interviews:**\n- **Walk me through a DCF** — know every step cold. Project FCF → WACC → terminal value → discount.\n- **Three statements** — how do they link? Net income flows to retained earnings and cash flow statement.\n- **What makes a good acquisition target?** — Strong FCF, fragmented market, synergy potential, reasonable price.\n- **EV vs Equity Value** — know when to use each and how to bridge between them.\n- **Dilution/accretion analysis** — can you work out if a deal is accretive in your head?\n\n**Common technical traps:**\n- \"If depreciation increases by \\$10, what happens to the three statements?\"\n- \"Why can two companies with the same EBITDA trade at different multiples?\"\n- \"What happens to EV if you issue new shares?\"\n        "
+ },
+ "events": [
+  {
+   "name": "US Non-Farm Payrolls (NFP)",
+   "country": "US",
+   "when": "Monthly, usually the first Friday",
+   "importance": "High",
+   "surprise": "Weak number: yields and the dollar fall, and shares can go either way. Strong number: yields and the dollar rise. Wages and revisions matter as much as the headline.",
+   "assets": [
+    "S&P 500",
+    "US 10Y",
+    "USD/JPY",
+    "Gold"
+   ]
+  },
+  {
+   "name": "US CPI (Inflation)",
+   "country": "US",
+   "when": "Monthly, mid-month",
+   "importance": "High",
+   "surprise": "Hot: yields and the dollar jump, shares fall. Cool: the reverse. Core matters more than headline.",
+   "assets": [
+    "US 10Y",
+    "S&P 500",
+    "Gold",
+    "EUR/USD"
+   ]
+  },
+  {
+   "name": "Federal Reserve Meeting (FOMC)",
+   "country": "US",
+   "when": "8x per year",
+   "importance": "High",
+   "surprise": "Hawkish surprise = rates up, equities down, USD up. Dovish pivot = equity rally, bonds rally.",
+   "assets": [
+    "US 10Y",
+    "S&P 500",
+    "Gold",
+    "USD/JPY",
+    "EUR/USD"
+   ]
+  },
+  {
+   "name": "US GDP (Advance)",
+   "country": "US",
+   "when": "Quarterly",
+   "importance": "Medium",
+   "surprise": "Strong GDP = risk-on, rates may rise. Weak GDP = recession fears, bonds rally, equities fall.",
+   "assets": [
+    "S&P 500",
+    "US 10Y",
+    "USD/JPY"
+   ]
+  },
+  {
+   "name": "US Jobless Claims",
+   "country": "US",
+   "when": "Weekly (Thursday)",
+   "importance": "Medium",
+   "surprise": "Rising claims = labour market softening, dovish expectations build. Falling = hawkish pressure.",
+   "assets": [
+    "US 10Y",
+    "S&P 500",
+    "USD/JPY"
+   ]
+  },
+  {
+   "name": "US ISM Manufacturing PMI",
+   "country": "US",
+   "when": "Monthly, first business day",
+   "importance": "Medium",
+   "surprise": "The gap to consensus is what moves markets. Above 50 means activity grew, below 50 means it shrank.",
+   "assets": [
+    "S&P 500",
+    "Copper",
+    "USD/JPY"
+   ]
+  },
+  {
+   "name": "US Retail Sales",
+   "country": "US",
+   "when": "Monthly (mid-month)",
+   "importance": "Medium",
+   "surprise": "Strong = consumer resilient, hawkish. Weak = slowdown fears, dovish.",
+   "assets": [
+    "S&P 500",
+    "EUR/USD"
+   ]
+  },
+  {
+   "name": "US PPI (Producer Prices)",
+   "country": "US",
+   "when": "Monthly",
+   "importance": "Low",
+   "surprise": "Leading indicator for CPI. Hot PPI warns inflation pipeline is building.",
+   "assets": [
+    "US 10Y",
+    "Gold"
+   ]
+  },
+  {
+   "name": "ECB Interest Rate Decision",
+   "country": "Euro area",
+   "when": "8x per year",
+   "importance": "High",
+   "surprise": "Hawkish = EUR rallies, European bonds fall. Dovish = EUR falls, peripheral spreads tighten.",
+   "assets": [
+    "EUR/USD",
+    "German Bunds",
+    "Italian BTPs"
+   ]
+  },
+  {
+   "name": "Eurozone CPI (Flash)",
+   "country": "Euro area",
+   "when": "Monthly (end of month)",
+   "importance": "Medium",
+   "surprise": "Hot = ECB hawkish expectations, EUR up. Cool = ECB cut expectations, EUR falls.",
+   "assets": [
+    "EUR/USD",
+    "German Bunds"
+   ]
+  },
+  {
+   "name": "Eurozone GDP (Flash)",
+   "country": "Euro area",
+   "when": "Quarterly",
+   "importance": "Medium",
+   "surprise": "Weak GDP increases ECB cut expectations, EUR falls. Strong = hawkish, EUR up.",
+   "assets": [
+    "EUR/USD",
+    "GBP/USD"
+   ]
+  },
+  {
+   "name": "German IFO Business Climate",
+   "country": "Germany",
+   "when": "Monthly",
+   "importance": "Low",
+   "surprise": "Germany is Europe's largest economy. Weak IFO = European risk-off, EUR falls.",
+   "assets": [
+    "EUR/USD"
+   ]
+  },
+  {
+   "name": "Bank of England Meeting (MPC)",
+   "country": "UK",
+   "when": "8x per year",
+   "importance": "High",
+   "surprise": "Hawkish: the pound rises and gilts sell off, led by the front end. Dovish: the reverse. Watch the vote split.",
+   "assets": [
+    "GBP/USD",
+    "UK gilts",
+    "FTSE 100"
+   ]
+  },
+  {
+   "name": "UK CPI",
+   "country": "UK",
+   "when": "Monthly, usually a Wednesday",
+   "importance": "High",
+   "surprise": "Hot: markets price a higher Bank Rate, front-end gilts fall. Cool: the reverse. Services inflation gets the most attention.",
+   "assets": [
+    "GBP/USD",
+    "UK gilts"
+   ]
+  },
+  {
+   "name": "UK GDP",
+   "country": "UK",
+   "when": "Monthly",
+   "importance": "Low",
+   "surprise": "Weak GDP = recession fears, GBP falls. Strong = BoE stays hawkish, GBP up.",
+   "assets": [
+    "GBP/USD",
+    "UK gilts",
+    "FTSE 100"
+   ]
+  },
+  {
+   "name": "China manufacturing PMI (official and RatingDog, formerly Caixin)",
+   "country": "China",
+   "when": "Monthly, around month end",
+   "importance": "Medium",
+   "surprise": "Strong China PMI = copper rallies, risk-on in Asia, global growth optimism.",
+   "assets": [
+    "Copper",
+    "Brent Crude",
+    "S&P 500"
+   ]
+  },
+  {
+   "name": "China GDP",
+   "country": "China",
+   "when": "Quarterly",
+   "importance": "High",
+   "surprise": "Weak China GDP = global growth fears, commodities sell off, EM currencies fall.",
+   "assets": [
+    "Copper",
+    "Brent Crude",
+    "Gold"
+   ]
+  },
+  {
+   "name": "OPEC+ Meeting",
+   "country": "Global",
+   "when": "Periodic",
+   "importance": "High",
+   "surprise": "Production cut = oil rallies. Production increase = oil falls. Key for energy sector.",
+   "assets": [
+    "Brent Crude",
+    "Natural Gas"
+   ]
+  },
+  {
+   "name": "EIA Crude Oil Inventories",
+   "country": "US",
+   "when": "Weekly (Wednesday)",
+   "importance": "Low",
+   "surprise": "Large inventory build = oil falls (oversupply). Large draw = oil rallies (demand strong).",
+   "assets": [
+    "Brent Crude",
+    "Natural Gas"
+   ]
+  },
+  {
+   "name": "US 10Y Treasury Auction",
+   "country": "US",
+   "when": "Monthly",
+   "importance": "Medium",
+   "surprise": "Weak demand, seen as a tail: yields rise. Strong demand, where it stops through: yields fall.",
+   "assets": [
+    "US 10Y",
+    "US 30Y",
+    "Gold"
+   ]
+  }
+ ],
+ "week": {
+  "Monday": [
+   "Euro area and UK PMIs, some months"
+  ],
+  "Tuesday": [
+   "UK jobs and pay",
+   "US JOLTS job openings, monthly"
+  ],
+  "Wednesday": [
+   "UK CPI, monthly",
+   "US ADP jobs, before payrolls",
+   "US oil inventories, weekly",
+   "FOMC decision or minutes"
+  ],
+  "Thursday": [
+   "US jobless claims, weekly",
+   "ECB decision",
+   "Bank of England decision"
+  ],
+  "Friday": [
+   "US payrolls, usually the first Friday"
+  ]
+ },
+ "quick_fire": [
+  "NFP just came in at 280k vs 190k expected. Walk me through what happens to rates, equities, and the dollar.",
+  "US CPI prints 3.8% vs 3.2% expected. What's your immediate trade?",
+  "The Fed just hiked 25bps but signalled a pause. EUR/USD is up 80 pips. Is that the right move?",
+  "China PMI comes in at 47.2 vs 50.5 expected. What happens to copper and why?",
+  "UK CPI surprises to the upside at 5.2% vs 4.8%. Walk me through the GBP reaction.",
+  "OPEC announces a surprise 1 million barrel/day production cut. What do you buy and what do you sell?",
+  "US 10Y auction comes in with a tail — demand was much weaker than expected. What does this mean for markets?",
+  "The ECB is dovish but the Fed is hawkish. What does that mean for EUR/USD over the next month?",
+  "US GDP comes in at -0.3% for Q2 — two consecutive negative quarters. How does the market react?",
+  "ISM Manufacturing PMI drops to 44.5 — its lowest in two years. What rotations do you expect in equities?",
+  "German IFO drops sharply. You're long EUR/USD. Do you hold or cut?",
+  "The Fed pauses but core CPI is still at 3.5%. What's the market's dilemma and how do you trade it?"
+ ]
+}

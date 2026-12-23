@@ -1,0 +1,19 @@
+[theme]
+base = "dark"
+primaryColor = "#F5B83D"
+backgroundColor = "#101B2B"
+secondaryBackgroundColor = "#1A293D"
+textColor = "#EDF2F7"
+borderColor = "#2E425C"
+linkColor = "#8FC1F7"
+font = "IBM Plex Sans:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+baseRadius = "4px"
+showWidgetBorder = true
+chartCategoricalColors = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b"]
+
+[theme.sidebar]
+backgroundColor = "#0C1522"
+
+[client]
+toolbarMode = "viewer"
+showErrorDetails = false
