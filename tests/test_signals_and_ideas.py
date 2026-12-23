@@ -61,6 +61,34 @@ def test_curve_shape():
     assert [signals.curve_shape(s) for s in (-0.1, 0.1, 0.5, 1.5)] == ["Inverted", "Flat", "Normal", "Steep"]
 
 
+def test_bank_of_england_download_is_retried(monkeypatch):
+    import io
+    import zipfile
+    calls = []
+
+    class Reply:
+        content = b""
+        def raise_for_status(self): pass
+
+    def flaky(*a, **k):
+        calls.append(1)
+        if len(calls) < 3:
+            raise ConnectionError
+        buffer = io.BytesIO()
+        zipfile.ZipFile(buffer, "w").close()
+        Reply.content = buffer.getvalue()
+        return Reply()
+
+    monkeypatch.setattr(feeds.requests, "get", flaky)
+    monkeypatch.setattr(feeds.time, "sleep", lambda s: None)
+    assert feeds.boe_latest() is not None and len(calls) == 3
+
+
+def test_no_download_means_old_gilts_with_their_real_date():
+    assert feeds.gilt_curve(None).index[-1] == feeds._stored("gilt_curve.csv").index[-1]
+    assert feeds.sonia_forwards(None).empty
+
+
 def test_stored_yield_history_is_clean():
     for name in ("gilt_curve.csv", "ust_curve.csv"):
         frame = feeds._stored(name)

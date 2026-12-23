@@ -28,6 +28,7 @@ def world(request, monkeypatch):
     def down(*a, **k):
         raise ConnectionError
 
+    monkeypatch.setattr(feeds.time, "sleep", lambda s: None)
     monkeypatch.setattr(feeds.requests, "get", down)  # yields fall back to stored history
     if up:
         names = [i.name for i in INSTRUMENTS]

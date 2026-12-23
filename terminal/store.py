@@ -13,6 +13,8 @@ from datetime import datetime, timedelta, timezone
 import pandas as pd
 import streamlit as st
 
+from . import signals
+
 log = logging.getLogger(__name__)
 SHEET = "MacroNewsData"
 SCOPES = ["https://www.googleapis.com/auth/spreadsheets", "https://www.googleapis.com/auth/drive"]
@@ -63,16 +65,16 @@ def _safely(what: str, action, default=None):
 
 @st.cache_data(ttl=60, show_spinner=False)
 def load_news() -> pd.DataFrame:
-    """Headlines from the last 24 hours."""
+    """Market headlines from the last 24 hours. Anything off topic stays in the sheet but isn't shown."""
     records = _safely("load news", lambda: _tab("news", NEWS_COLUMNS).get_all_records(), [])
     frame = pd.DataFrame(records, columns=NEWS_COLUMNS if not records else None)
     if frame.empty:
         return frame
     frame["date"] = pd.to_datetime(frame["date"], utc=True, errors="coerce")
     frame["sentiment"] = pd.to_numeric(frame["sentiment"], errors="coerce")
-    frame["relevance"] = pd.to_numeric(frame["relevance"], errors="coerce").fillna(0)
+    frame["relevance"] = [signals.mentions(h, signals.RELEVANT) for h in frame["headline"]]
     recent = frame["date"] >= datetime.now(timezone.utc) - timedelta(hours=24)
-    return frame[recent].sort_values("date", ascending=False).reset_index(drop=True)
+    return frame[recent & (frame["relevance"] > 0)].sort_values("date", ascending=False).reset_index(drop=True)
 
 
 def save_news(rows: list[dict]) -> None:

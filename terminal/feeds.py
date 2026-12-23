@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import io
 import logging
+import time
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
@@ -122,6 +123,10 @@ def _stored(name: str) -> pd.DataFrame:
     return pd.read_csv(DATA / name, index_col="date", parse_dates=True)
 
 
+def business_days_old(frame: pd.DataFrame) -> int:
+    return len(pd.bdate_range(frame.index[-1], pd.Timestamp.today().normalize())) - 1
+
+
 def _merge(*frames: pd.DataFrame) -> pd.DataFrame:
     """Stack histories. Where two cover the same day, the later argument wins."""
     out = pd.concat([f for f in frames if not f.empty])
@@ -153,17 +158,32 @@ def _boe_sheet(blob: bytes, sheet: str) -> pd.DataFrame:
     return frame.loc[:, frame.columns.notna()].dropna(how="all")
 
 
-def _boe_zip(name: str, timeout: int) -> zipfile.ZipFile:
-    r = requests.get(BOE + name, timeout=timeout, headers=HEADERS)
-    r.raise_for_status()
-    return zipfile.ZipFile(io.BytesIO(r.content))
+def _boe_zip(name: str, timeout: int, tries: int = 3) -> zipfile.ZipFile:
+    for attempt in range(tries):
+        try:
+            r = requests.get(BOE + name, timeout=timeout, headers=HEADERS)
+            r.raise_for_status()
+            return zipfile.ZipFile(io.BytesIO(r.content))
+        except Exception:
+            if attempt == tries - 1:
+                raise
+            time.sleep(1 + attempt)
+
+
+def boe_latest() -> zipfile.ZipFile | None:
+    """This month's curves. Gilts and SONIA share one file, so fetch it once."""
+    try:
+        return _boe_zip("latest-yield-curve-data.zip", 20)
+    except Exception as e:
+        log.warning("Bank of England download failed: %s", type(e).__name__)
+        return None
 
 
 def _tenors(curve: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame({t: curve[float(t[:-1])] for t in TENORS if float(t[:-1]) in curve}).dropna(subset=["2Y", "10Y"])
 
 
-def gilt_curve() -> pd.DataFrame:
+def gilt_curve(latest: zipfile.ZipFile | None) -> pd.DataFrame:
     """UK nominal gilt spot yields, in %, from the Bank of England.
 
     History ships with the repo and the current month is fetched live. If a month
@@ -171,8 +191,9 @@ def gilt_curve() -> pd.DataFrame:
     archive, which is a 40MB download, so run scripts/update_yields.py now and then.
     """
     stored = _stored("gilt_curve.csv")
+    if latest is None:
+        return stored
     try:
-        latest = _boe_zip("latest-yield-curve-data.zip", 20)
         month = _tenors(_boe_sheet(latest.read("GLC Nominal daily data current month.xlsx"), "4. spot curve"))
     except Exception as e:
         log.warning("Bank of England yields failed: %s", type(e).__name__)
@@ -192,16 +213,16 @@ def gilt_archive(since_2025_only: bool = False) -> pd.DataFrame:
     return _merge(*(_tenors(_boe_sheet(z.read(n), "4. spot curve")) for n in sorted(names))).round(3)
 
 
-def sonia_forwards() -> pd.DataFrame:
+def sonia_forwards(latest: zipfile.ZipFile | None) -> pd.DataFrame:
     """Where the swap market expects SONIA to be, by month ahead, in %.
 
     Bank of England instantaneous forward OIS curve. Columns are months from today.
     These include a term premium, so they are not a pure rate forecast.
     """
+    if latest is None:
+        return pd.DataFrame()
     try:
-        latest = _boe_zip("latest-yield-curve-data.zip", 20)
-        frame = _boe_sheet_months(latest.read("OIS daily data current month.xlsx"))
-        return frame
+        return _boe_sheet_months(latest.read("OIS daily data current month.xlsx"))
     except Exception as e:
         log.warning("SONIA forwards failed: %s", type(e).__name__)
         return pd.DataFrame()

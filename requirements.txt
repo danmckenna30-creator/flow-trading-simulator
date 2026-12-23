@@ -1,6 +1,6 @@
 streamlit>=1.50,<2
-pandas>=2.2,<4
-numpy>=1.26,<3
+pandas>=2.3,<4
+numpy>=2,<3
 plotly>=6,<8
 requests>=2.32
 yfinance>=0.2.65

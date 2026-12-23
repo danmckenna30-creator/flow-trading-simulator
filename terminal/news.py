@@ -13,6 +13,10 @@ from . import ai, signals, store
 
 log = logging.getLogger(__name__)
 REGIONS = [("gb", "UK", 5), ("us", "US", 5), ("de", "Europe", 3)]
+GNEWS = "https://gnews.io/api/v4/"
+# GNews allows 200 characters. Its general business feed is mostly consumer stories.
+SEARCH = ('"interest rates" OR inflation OR "central bank" OR "Bank of England" OR "Federal Reserve" OR gilts OR '
+          '"bond yields" OR "oil prices" OR "stock market" OR sterling OR tariffs')
 REFRESH_MINUTES = 55  # three requests a run keeps us inside GNews's 100 a day
 
 
@@ -32,21 +36,27 @@ def score_headline(headline: str) -> dict:
             "relevance": signals.mentions(headline, signals.RELEVANT), "topic": signals.topic(headline)}
 
 
+def _articles(country: str, count: int, key: str) -> list[dict]:
+    """Search for macro stories. If the search fails, use the business feed instead."""
+    common = {"lang": "en", "country": country, "max": count, "apikey": key}
+    for endpoint, extra in (("search", {"q": SEARCH, "in": "title"}), ("top-headlines", {"category": "business"})):
+        try:
+            r = requests.get(GNEWS + endpoint, timeout=10, params={**common, **extra})
+            r.raise_for_status()
+            return r.json().get("articles", [])
+        except Exception as e:  # never log the message: it contains the key
+            log.warning("GNews %s %s failed: %s", endpoint, country, type(e).__name__)
+            time.sleep(1.5)
+    return []
+
+
 def _fetch() -> list[dict]:
     key, rows, seen = ai._secret("GNEWS_API_KEY"), [], set()
     if not key:
         return []
     for i, (country, label, count) in enumerate(REGIONS):
         time.sleep(1.5 if i else 0)  # GNews blocks rapid bursts on the free plan
-        try:
-            r = requests.get("https://gnews.io/api/v4/top-headlines", timeout=10, params={
-                "category": "business", "lang": "en", "country": country, "max": count, "apikey": key})
-            r.raise_for_status()
-            articles = r.json().get("articles", [])
-        except Exception as e:  # never log the message: it contains the key
-            log.warning("GNews %s failed: %s", label, type(e).__name__)
-            continue
-        for a in articles:
+        for a in _articles(country, count, key):
             title = (a.get("title") or "").strip()
             if title and title.lower()[:80] not in seen:
                 seen.add(title.lower()[:80])

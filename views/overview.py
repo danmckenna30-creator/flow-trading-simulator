@@ -29,7 +29,8 @@ if not snap.empty:
     else:
         sentences.append("Nothing is moving much more than normal.")
 slope = (uk["10Y"].iloc[-1] - uk["2Y"].iloc[-1]) * 100
-sentences.append(f"The 10-year gilt yields <b>{uk['10Y'].iloc[-1]:.2f}%</b>, "
+when = f"yielded <b>{uk['10Y'].iloc[-1]:.2f}%</b> on {uk.index[-1]:%d %B}"  # published a few days late
+sentences.append(f"The 10-year gilt {when}, "
                  f"<b>{signals.spread_bp(uk['10Y'], us['10Y']).iloc[-1]:+.0f}bp</b> against Treasuries, "
                  f"with UK 2s10s at <b>{slope:.0f}bp</b>.")
 if len(forwards) and len(sonia):
