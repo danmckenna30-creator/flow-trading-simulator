@@ -185,9 +185,9 @@ may sell similar bonds first to make room. Traders call it the auction concessio
 
 | Step | What it does | State |
 | --- | --- | --- |
-| 1 | Draw the average yield for five days either side of an auction | Next |
-| 2 | Compare it with fake auction dates | Next |
-| 3 | Only if it is real: trade each half, with costs | |
+| 1 | Draw the average yield for five days either side of an auction | Done |
+| 2 | Compare it with fake auction dates | Done. Passed |
+| 3 | Only if it is real: trade each half, with costs | Next |
 | 4 | Fair test on gilt auctions, once | |
 
 Rules for steps 1 and 2, written on 24 December 2026 before looking at any yields around auctions:
@@ -209,6 +209,22 @@ Rules for steps 1 and 2, written on 24 December 2026 before looking at any yield
 - Not opened: gilt auctions, and US auctions before 2005.
 - Changed before the run: bonds are sorted by how long they have left and not by what they were first sold as, and test auctions under
   $1bn are dropped. That took out four that were not really 10-year auctions and leaves 246.
+
+Result of steps 1 and 2, run once on 24 December 2026 (246 auctions, February 2005 to October 2026): **passed.**
+
+| | Average | Give or take | Beats | Before 2010 | Since 2010 |
+| --- | --- | --- | --- | --- | --- |
+| Rise before | 2.3bp | 1.5bp | 99.9% | 2.0bp | 2.3bp |
+| Fall after | 0.5bp | 1.7bp | 72% | 4.8bp | -0.5bp |
+| Total (main) | 2.7bp | 2.2bp | 99.8% | 6.8bp | 1.8bp |
+
+- Chance of no real effect: 0.9% on all years, 3% before 2010 and 5% since 2010.
+- The fall after auctions is gone since 2010, as the 2025 paper says. The rise before them is still there.
+- The total was a gain in 60% of auctions. One auction swings by about 18bp, so any single trade is mostly luck.
+- Picking only the rise because it looks best would be choosing after seeing the answer. It has to prove itself on gilt auctions.
+- Biggest open worry: these auctions nearly always fall in the same week of the month, just after the US jobs report, and the fake dates
+  don't. The rise could belong to that week. Check this in step 3 before trusting it.
+- Runs so far: one, with one main number.
 
 ## Later
 
