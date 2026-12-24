@@ -82,7 +82,7 @@ RELEVANT = ["inflation", "rates", "fed", "federal reserve", "fomc", "earnings", 
             "gilts", "ftse", "sterling", "pound", "ecb", "eurozone", "bund", "dax", "oil", "opec", "gold", "copper",
             "sanctions", "tariff", "tariffs", "stocks", "bonds", "dollar", "central bank", "unemployment"]
 # These also turn up in names and everyday stories, such as Sterling, Illinois. Alone they
-# don't make a headline relevant. They need another relevant word, or a word about a move.
+# don't make a headline relevant. They need another relevant word, or a word about a move beside them.
 AMBIGUOUS = ["sterling", "pound", "jobs", "growth", "rates", "copper"]
 MOVES = ["rise", "rises", "rose", "fall", "falls", "fell", "slip", "slips", "jump", "jumps", "climb", "climbs", "drop",
          "drops", "gain", "gains", "slide", "slides", "rally", "rallies", "low", "high", "market", "markets", "traders",
@@ -112,8 +112,11 @@ def mentions(text: str, words: list[str]) -> int:
 def relevance(headline: str) -> int:
     """How many market words a headline has. Zero means it isn't shown."""
     count = mentions(headline, RELEVANT)
-    vague = count == mentions(headline, AMBIGUOUS) == 1 and not mentions(headline, MOVES)
-    return 0 if vague else count
+    if count != 1 or not mentions(headline, AMBIGUOUS):
+        return count
+    # "Sterling falls" is about the pound. "Sterling, Rock Falls" is about two towns.
+    parts = re.split(r"[,;:]", str(headline))
+    return int(any(mentions(part, AMBIGUOUS) and mentions(part, MOVES) for part in parts))
 
 
 def topic(headline: str) -> str:
