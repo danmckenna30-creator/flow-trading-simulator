@@ -1,7 +1,13 @@
 """Macro Finance Terminal. Run with: streamlit run dashboard.py"""
+from pathlib import Path
+
 import streamlit as st
 
-from terminal import ui
+import fresh_code
+
+fresh_code.refresh("terminal", Path(__file__).resolve().parent / "terminal")
+
+from terminal import ui  # noqa: E402  (has to come after the refresh)
 
 st.set_page_config(page_title="Macro Finance Terminal", layout="wide")
 ui.style()
