@@ -58,6 +58,14 @@ First run of steps 3 and 4, 24 December 2026, build data only (March 2006 to Feb
   price would fall between the two, so not having one barely matters for a filter this slow.
 - Handling noise cannot rescue a filter with no trend to find.
 
+Rules for step 5, written on 24 December 2026 before running either exam:
+
+- Mock exam, March 2018 to June 2022: run all three versions with nothing changed. Keep the one with the best return per unit of
+  risk, even if they are close, and drop the others.
+- Final exam, July 2022 onwards: run that one, once. It passes only if it beats buying and holding on return per unit of risk and
+  its yearly return is bigger than luck could explain (two standard errors). Otherwise it fails.
+- We already know yields rose a lot after 2021, which suits a trend algo. One big move is not proof, so say so with the result.
+
 ## 2. Levels calculator (next, and separate)
 
 Dan's idea: estimate where big rule-following funds have to trade, and test whether anything unusual happens there compared with
