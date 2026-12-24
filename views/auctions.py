@@ -11,10 +11,11 @@ def results(newest_yield, newest_auction):
     early, late = sold[sold < auctions.PAPER], sold[sold >= auctions.PAPER]
     return (*(auctions.test(yields, days) for days in (sold, early, late)),
             auctions.same_week(feeds.treasury_since_1979(), feeds.us_auctions("10Y", "1979-01-01")),
-            auction_trade.test(feeds.treasury_history(), feeds.fed_funds(), sold))
+            auction_trade.test(feeds.treasury_history(), feeds.fed_funds(), sold),
+            auctions.gilt_test(feeds.gilt_history()["10Y"], feeds.gilt_auctions()))      # run once, on 24 December 2026
 
 
-every, early, late, week, traded = results(yields.index[-1], sold[-1])
+every, early, late, week, traded, uk = results(yields.index[-1], sold[-1])
 shape, moves, each = every["shape"], every["moves"], every["each"]
 PARTS = {"rise": "Rise before", "fall": "Fall after", "total": "Both added up"}
 
@@ -29,6 +30,19 @@ def dollars(x: float) -> str:
 
 def day(d) -> str:
     return f"{d:%a} {d.day} {d:%b %Y}"
+
+
+def draw(shape, height, key):
+    """The average path around real auctions, over the band where fake dates land."""
+    fig = ui.lines(shape[["real"]].rename(columns={"real": "Real auctions"}), fmt="+.1f", suffix="bp")
+    for edge, fill, name in (("high", None, ""), ("low", "tonexty", "Where 90% of fake dates land")):
+        fig.add_scatter(x=shape.index, y=shape[edge], mode="lines", line=dict(width=0), fill=fill, fillcolor="rgba(154,154,154,.25)",
+                        name=name, showlegend=bool(fill), hoverinfo="skip")
+    fig.data = fig.data[1:] + fig.data[:1]           # draw the real line on top
+    if shape.index[-1] > 0:
+        fig.add_vline(x=0, line=dict(color=ui.RULE, width=1, dash="dash"))
+    fig.update_xaxes(tickvals=list(shape.index), ticktext=["Auction" if k == 0 else f"{k:+d}" for k in shape.index], title="Trading days")
+    ui.chart(fig, height, key=key, right=8 if shape.index[-1] > 0 else 34)      # room for the last label
 
 
 ui.page("Auctions", "Tracking live")
@@ -72,20 +86,16 @@ ui.section("What the tests say", "Every pass mark was written down before the te
 ui.table([{"Test": "Do yields rise into auctions, then fall?", "Result": "Passed" if auctions.passed(every) else "Failed"},
           {"Test": "Is it the auction, or just that week?", "Result": week["verdict"]},
           {"Test": "Does it make money after costs?", "Result": "Passed" if auction_trade.passed(traded) else "Failed"},
-          {"Test": "Does it work on gilt auctions?", "Result": "Not run yet"}], left=("Result",))
+          {"Test": "Does it work on gilt auctions?", "Result": "Passed" if auctions.gilts_passed(uk) else "Failed"}], left=("Result",))
+if not auctions.gilts_passed(uk):
+    ui.read("So this isn't a trade to put real money on. The tracker carries on anyway, to see how the rule behaves on auctions nobody has "
+            "seen yet.")
 
 # ── The shape ──────────────────────────────────────────────────────────────
 
 ui.section("1. The average auction", f"US 10-year yield, bp above or below where it was {auctions.DAYS} trading days before. "
                                   f"{every['count']} auctions, {every['first']:%B %Y} to {every['last']:%B %Y}")
-fig = ui.lines(shape[["real"]].rename(columns={"real": "Real auctions"}), fmt="+.1f", suffix="bp")
-for edge, fill, name in (("high", None, ""), ("low", "tonexty", "Where 90% of fake dates land")):
-    fig.add_scatter(x=shape.index, y=shape[edge], mode="lines", line=dict(width=0), fill=fill, fillcolor="rgba(154,154,154,.25)", name=name,
-                    showlegend=bool(fill), hoverinfo="skip")
-fig.data = fig.data[1:] + fig.data[:1]           # draw the real line on top
-fig.add_vline(x=0, line=dict(color=ui.RULE, width=1, dash="dash"))
-fig.update_xaxes(tickvals=list(shape.index), ticktext=["Auction" if k == 0 else f"{k:+d}" for k in shape.index], title="Trading days")
-ui.chart(fig, 320, key="shape")
+draw(shape, 320, "shape")
 
 passed = auctions.passed(every)
 ui.result("Passed." if passed else "Failed.",
@@ -135,4 +145,23 @@ ui.result("Passed." if ok else "Failed.", f"It made money on {traded['won']:.0%}
           f"{traded['chance_of_nothing']:.0%}. It needed to be under 5%.", "up" if ok else "down")
 ui.source(f"When you're short a bond you pay its interest and earn the overnight rate. Costs are {auction_trade.COST_BP}bp each way. Borrowing "
           "a popular bond can cost more than this. These are the same auctions as test 1, so this isn't fresh evidence.")
-ui.source("Auction dates from the US Treasury. Yields and fed funds from the Federal Reserve through FRED.")
+
+# ── Gilts ──────────────────────────────────────────────────────────────────
+
+ui.section("5. The fair test on gilts", f"UK 10-year yield, bp above or below where it was {auctions.DAYS} trading days before. {uk['count']} "
+                                        f"auctions, {uk['first']:%B %Y} to {uk['last']:%B %Y}")
+draw(uk["shape"], 260, "gilts")
+ok, rise = auctions.gilts_passed(uk), uk["rise"].mean()
+give = 2 * uk["rise"].std() / len(uk["rise"]) ** 0.5
+ui.result("Passed." if ok else "Failed.", f"Yields {'rose' if rise > 0 else 'fell'} {abs(rise):.1f}bp on average into gilt auctions, give or "
+          f"take {give:.1f}bp. " + ("" if ok else "In plain terms, nothing happened."), "up" if ok else "down")
+ui.table([{"To pass": "Beat the fake dates", "Needed": "95%", "Got": f"{uk['beats']:.0%}"},
+          {"To pass": "Chance there's no real rise", "Needed": "Under 5%", "Got": f"{uk['chance_of_nothing']:.0%}"}])
+if rise + give < moves["rise"]:
+    ui.read(f"A rise as big as the US one, {moves['rise']:.1f}bp, would very likely have shown up here. Gilt auctions are spread across the month, so this "
+            "points to the US rise being luck, or being about that week of the month.")
+ui.source(f"Ordinary gilts with 8 to 12 years left. {uk['count'] - uk['compared']} auctions in mid-2020 were so close together that they have no "
+          "quiet day to compare with, so the chart and the first row leave them out. Gilt auctions finish in the morning and the yield is "
+          "from the end of the day, so a rise that came and went within the day wouldn't show.")
+ui.source("Auction dates from the US Treasury and the UK Debt Management Office. Yields from the Federal Reserve through FRED and the Bank "
+          "of England.")

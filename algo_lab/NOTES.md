@@ -178,7 +178,7 @@ Found in step 1, 24 December 2026:
 - A level can jump from one day to the next, because each fund compares with a single old day. Real funds probably use smoother
   rules, so treat levels as zones and not exact points.
 
-## 3. Auctions (tracking live, gilt test still to run)
+## 3. Auctions (tests finished: failed on gilts. Tracking live anyway)
 
 **Question:** do bonds get cheaper before a government auction and bounce after, by enough to beat costs? Banks have to bid, so they
 may sell similar bonds first to make room. Traders call it the auction concession.
@@ -189,7 +189,7 @@ may sell similar bonds first to make room. Traders call it the auction concessio
 | 2 | Compare it with fake auction dates | Done. Passed |
 | 3a | Is it the auction, or just that week of the month? | Done. Can't tell |
 | 3b | Trade the rise, with costs | Done. Failed |
-| 4 | Fair test on gilt auctions, once | Waiting for the true auction dates |
+| 4 | Fair test on gilt auctions, once | Done. Failed |
 | 5 | Track it live, whatever the tests say | Running. First trade 5 to 12 January 2027 |
 
 Rules for steps 1 and 2, written on 24 December 2026 before looking at any yields around auctions:
@@ -286,9 +286,17 @@ Results of steps 3a and 3b, each run once on 24 December 2026:
 - At 1.1bp a trade against swings of 12bp, it would take about 460 auctions, or 39 years, to be fairly sure. Live tracking for a few
   months is for learning how the trade behaves, and can't settle it.
 - Without Dan's decision to track it anyway, the rules would have stopped it here.
-- The gilt test is the best one left, because gilt auctions are spread across the month. The DMO's site put up a check for robots on 24
-  December, so the list has to be downloaded by hand: "Gilt auction results", report D2.1A.
 - Runs so far: three.
+
+Result of step 4, run once on 24 December 2026 (231 gilt auctions, March 2006 to November 2026): **failed.**
+
+- Yields fell 0.3bp on average into the auction, give or take 1.6bp. It beat 37% of fakes, and there is a 62% chance of no real rise.
+- After costs the trade would have lost 1.4bp each time.
+- A rise as big as the US one (2.3bp) is outside that range, so this isn't only a lack of data.
+- Gilt auctions are spread across the month and US ones aren't. So the US rise was probably luck or that week of the month. It could
+  also be that a gilt rise comes and goes within the day, which one yield a day can't show.
+- As a trade, it is closed. Four runs in all. The live tracker carries on unchanged, with no money on it.
+- To update the list, download report D2.1A from the DMO by hand and run scripts/read_gilt_auctions.py.
 
 ## Later
 

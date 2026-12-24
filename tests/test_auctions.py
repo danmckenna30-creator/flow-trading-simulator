@@ -89,5 +89,5 @@ def test_reads_the_dmo_list():
 def test_stored_gilt_auctions_are_usable():
     days = feeds.gilt_auctions()
     assert len(days) == 232 and days.is_unique
-    assert days.dayofweek.isin([1, 2, 3]).all()                 # Tuesdays to Thursdays. Delivery days would include Fridays
+    assert days.day_of_week.isin([1, 2, 3]).all()                 # Tuesdays to Thursdays. Delivery days would include Fridays
     assert days[days <= auctions.GILTS_TO].isin(feeds.gilt_history().index).all()
