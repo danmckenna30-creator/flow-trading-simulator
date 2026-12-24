@@ -305,6 +305,11 @@ def us_auctions(term: str, start: str = "2005-01-01") -> pd.DatetimeIndex:
     return pd.DatetimeIndex(table.loc[(table["term"] == term) & (table["date"] >= start), "date"])
 
 
+def news_dates() -> pd.DataFrame:
+    """Fed decisions, US inflation and US jobs reports, past and scheduled. From the Fed and the Bureau of Labor Statistics."""
+    return pd.read_csv(DATA / "news_dates.csv", parse_dates=["date"])
+
+
 def gilt_auctions(low: int = 8, high: int = 12, start: str = "2005-01-01", smallest: float = 1000) -> pd.DatetimeIndex:
     """The days the UK sold ordinary gilts with about ten years left. Built by scripts/read_gilt_auctions.py."""
     t = pd.read_csv(DATA / "gilt_auctions.csv", parse_dates=["date"])
