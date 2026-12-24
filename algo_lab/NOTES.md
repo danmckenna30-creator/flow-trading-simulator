@@ -306,9 +306,57 @@ Result of step 4, run once on 24 December 2026 (231 gilt auctions, March 2006 to
 - As a trade, it is closed. Four runs in all. The live tracker carries on unchanged, with no money on it.
 - To update the list, download report D2.1A from the DMO by hand and run scripts/read_gilt_auctions.py.
 
+## 4. Momentum calculator (building now)
+
+**Question:** can we tell a price move with a good reason behind it from people chasing, and does the chasing fall back? Dan's idea.
+
+What counts as a good reason, from Dan on 24 December 2026: it came with news, and big players moved first. He wants to look at
+commodities, over about a month, and bet against the chasing.
+
+| Step | What it does | State |
+| --- | --- | --- |
+| 1 | Score every monthly move from 0 (good reason) to 100 (chasing) | Next |
+| 2 | Build years, to 2014: does betting against the chasing make money? | |
+| 3 | Mock exam, 2015 to 2019, only if step 2 passes | |
+| 4 | Final exam, 2020 onwards, once, only if step 3 passes | |
+
+What the research says (* means checked at the source):
+
+- For: speculators buy after rises and prices then slip. The markets they bought most lagged those they sold most by 0.65% over 20 days
+  (Kang, Rouwenhorst and Tang, 26 commodities, 1994 to 2012)*. About half of that came before the report was public.
+- For: following a crowded trend made about 0% over 13 weeks, and an uncrowded one 2.5% (same authors, 1993 to 2019)*.
+- Against: those crowded trends went to about zero and not below, so "stay out" may beat "bet against". Small traders predicted nothing*.
+- Against: simple reversal bets made nothing in 29 commodities (Zhang and Urquhart, 2020). One paper finds short moves carry on.
+- Nobody we found has tested commodity moves with and without news over about a month. So this part is new, and unproven.
+
+Rules, written before building or running anything:
+
+- Thirteen markets: the seven and the six from the levels project. Decide on the last trading day of each month.
+- The move is the last 21 trading days. A normal month is the daily noise over the 60 days before that, scaled up to 21 days.
+- Three parts, all measured in the direction of the move:
+  1. **No news.** How much of the move came on days without news. News days are Fed decisions (that day and the next, because metals
+     close before the Fed speaks), US inflation, US jobs, weekly oil stocks for WTI and weekly gas stocks for natural gas. Any day that
+     moves more than two standard deviations also counts, because we can't get dates for wars, weather or OPEC. The deviation is measured
+     over days 60 to 11 before, as in Mazouz and Wang (2014). There are no crop report dates, so big crop days only count as jumps.
+  2. **Nobody first.** Whether big funds did not buy in the four weeks before the move began, beyond what trend-following would explain.
+     Trend-following is the five look-backs from the levels project with equal shares, so nothing is fitted to the future.
+  3. **Crowded.** Funds' net position, as a share of all open contracts, minus its average over the previous 52 weeks.
+- Funds are the "non-commercial" group in the CFTC's older report, which both main papers use and which goes back before 2000.
+  Positions are only used six days after the Tuesday they describe, because they come out on the Friday evening.
+- Each part becomes a rank from 0 to 100 against the same market's earlier months only, with at least 24 of them. The score is the plain
+  average of the three. No weights to tune.
+- A big move is at least half a normal month. Chasing is a score of 60 or more. Good reason is 40 or less.
+- **Main test:** bet against every big chasing move. Get in at the next day's close, hold until the same point next month, and pay 0.05%
+  each way. Measure profit in normal months, so quiet and wild markets count the same.
+- It passes if both are true: less than a 5% chance that the average profit is zero or less, resampling whole calendar months, and it
+  beats 95% of 1,000 fakes. A fake bets against the same number of big moves in the same markets, picked at random.
+- For information: following and staying out of the chasing moves, and following the good-reason moves.
+- If the build years fail, stop. The mock years and the final years stay closed.
+- Known weaknesses: Yahoo's prices jump when one futures contract rolls into the next. That adds noise, and flatters or hurts some bets.
+  Unscheduled news on an ordinary-sized day gets counted as chasing.
+
 ## Later
 
-- Momentum calculator: how much of a move is explained by Treasuries and rate expectations, and how much is people chasing.
 - Dan's idea: estimate fair value before the official number is known, and trade on the gap. The Bank's yield is a record of
   prices traders already saw, so it can't be used for that. It could work where a number really is news (such as CPI), or where one
   market is slower to move than another it follows.
