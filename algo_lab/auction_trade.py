@@ -43,7 +43,8 @@ def results(curve: pd.DataFrame, overnight: pd.Series, sold, bought, closed: boo
     out = pd.DataFrame({"sold": y.index[sold], "bought": y.index[bought], "in": y.to_numpy()[sold], "out": y.to_numpy()[bought],
                         "move": price / bp, "carry": (interest + funding) / bp, "cost": -COST_BP * (2 if closed else 1)})
     out["net"] = out["move"] + out["carry"] + out["cost"]
-    out["dollars"] = out["net"] * bp / 100 * SIZE
+    out["per_bp"] = bp / 100 * SIZE                                         # dollars
+    out["dollars"] = out["net"] * out["per_bp"]
     return out
 
 

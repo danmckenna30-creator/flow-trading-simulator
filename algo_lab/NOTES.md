@@ -178,7 +178,7 @@ Found in step 1, 24 December 2026:
 - A level can jump from one day to the next, because each fund compares with a single old day. Real funds probably use smoother
   rules, so treat levels as zones and not exact points.
 
-## 3. Auctions (building now)
+## 3. Auctions (tracking live, gilt test still to run)
 
 **Question:** do bonds get cheaper before a government auction and bounce after, by enough to beat costs? Banks have to bid, so they
 may sell similar bonds first to make room. Traders call it the auction concession.
@@ -187,10 +187,10 @@ may sell similar bonds first to make room. Traders call it the auction concessio
 | --- | --- | --- |
 | 1 | Draw the average yield for five days either side of an auction | Done |
 | 2 | Compare it with fake auction dates | Done. Passed |
-| 3a | Is it the auction, or just that week of the month? | Next |
-| 3b | Trade the rise, with costs | Next |
+| 3a | Is it the auction, or just that week of the month? | Done. Can't tell |
+| 3b | Trade the rise, with costs | Done. Failed |
 | 4 | Fair test on gilt auctions, once | Waiting for the true auction dates |
-| 5 | Track it live, whatever the tests say | Next |
+| 5 | Track it live, whatever the tests say | Running. First trade 5 to 12 January 2027 |
 
 Rules for steps 1 and 2, written on 24 December 2026 before looking at any yields around auctions:
 
@@ -265,6 +265,21 @@ Step 5, live:
   Nothing is changed, skipped or added.
 - The page works out each trade from published yields and the Treasury's own calendar, so there is nothing to write down by hand.
 - First look back after the April 2027 auction. By then there will only be four trades, which can't prove or kill the idea.
+
+Results of steps 3a and 3b, each run once on 24 December 2026:
+
+- **3a: can't tell.** 1980 to 2008, 140 months with an auction and 209 without. The rise was +0.2bp with and -1.0bp without. A 26% chance
+  that the gap is nothing.
+- More worrying: with an auction, the rise in those years was close to zero. Yields were far jumpier, so 2bp could be hiding (give or
+  take 3.5bp), but it is a point against the idea.
+- **3b: failed.** Per trade: yields made 2.2bp, interest cost 0.5bp, getting in and out cost 0.6bp, and 1.1bp was left. That is about
+  $10,000 on $10m, winning 56% of the time. It beat 99.9% of fake dates, but there is an 8% chance of no real profit. It needed 5%.
+- At 1.1bp a trade against swings of 12bp, it would take about 460 auctions, or 39 years, to be fairly sure. Live tracking for a few
+  months is for learning how the trade behaves, and can't settle it.
+- Without Dan's decision to track it anyway, the rules would have stopped it here.
+- The gilt test is the best one left, because gilt auctions are spread across the month. The DMO's site put up a check for robots on 24
+  December, so the list has to be downloaded by hand: "Gilt auction results", report D2.1A.
+- Runs so far: three.
 
 ## Later
 

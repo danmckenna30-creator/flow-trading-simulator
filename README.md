@@ -18,7 +18,7 @@ A macro dashboard for UK and US markets, with a gilt and swap market-making simu
 | Flow lab | Run thousands of client trades under different rules: when to hedge, what with, how many dealers, how to quote |
 | Trend algo | A noise filter on 10-year gilt yields, tested on data it had not seen. It failed, and the page shows why |
 | Levels | Where trend funds would switch sides in 10-year gilts, checked against 20 years of reported positions. The map works. Trading on it did not |
-| Auctions | Do US 10-year yields rise into an auction and fall after it? Tested on 246 auctions against fake dates. Work in progress |
+| Auctions | Do US 10-year yields rise into an auction and fall after it? Tested on 246 auctions against fake dates, then tracked live from January 2027 |
 | Trade ideas | Log a call with a target and stop. It is scored against real daily highs and lows |
 
 ## The rates desk

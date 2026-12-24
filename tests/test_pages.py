@@ -56,6 +56,22 @@ def test_page_loads(page, world):
     assert not app.exception, app.exception[0].value
 
 
+def test_auction_tracker_shows_closed_and_open_trades(monkeypatch):
+    import streamlit as st
+    from algo_lab import auction_trade
+    from terminal import live
+    st.cache_data.clear()
+    days = pd.date_range("2026-12-28", "2027-02-05", freq=auction_trade.TRADING_DAY)
+    curve = pd.DataFrame({"5Y": 4.8, "10Y": 5 + np.arange(len(days)) / 100}, days)      # up 1bp every day
+    monkeypatch.setattr(live, "rates", lambda: (None, curve, None, None))
+    monkeypatch.setattr(live, "auction_inputs", lambda: (feeds.fed_funds(), feeds.auction_calendar()["date"]))
+    monkeypatch.setattr(feeds.requests, "get", lambda *a, **k: (_ for _ in ()).throw(ConnectionError()))
+    app = run("auctions.py")
+    assert not app.exception, app.exception[0].value
+    shown = " ".join(m.value for m in app.markdown)
+    assert "Closed" in shown and "1 closed" in shown and "<b class='up'>Open.</b> Sold at" in shown and "10 Feb 2027" in shown
+
+
 def test_entry_point_loads(world):
     app = AppTest.from_file(str(ROOT / "dashboard.py"), default_timeout=60).run()
     assert not app.exception, app.exception[0].value

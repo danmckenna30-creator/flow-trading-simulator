@@ -45,6 +45,12 @@ def rates():
     return r["gilt_curve"], r["us_curve"], r["sonia_forwards"], r["sonia"]
 
 
+@st.cache_data(ttl=3600, show_spinner=False)
+def auction_inputs():
+    """The US overnight rate and the coming 10-year auctions, for the live tracker."""
+    return feeds.fed_funds(latest=True), feeds.auction_calendar()["date"]
+
+
 def flow_market():
     """Today's gilt and swap yields, and how they have moved together over the last year."""
     with st.spinner("Loading yields"):
