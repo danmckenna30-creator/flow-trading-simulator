@@ -26,7 +26,7 @@ nearest = levels_now["away"].abs().idxmin()
 near = levels_now.loc[nearest]
 usual = float(yields.diff().tail(60).std() * 100)
 
-ui.page("Levels", "Step 3 of 4")
+ui.page("Levels", "Finished")
 ui.read("The question: do trend funds have to trade at levels we can work out, and could you get there just before them? This page maps where "
         "they'd switch sides in 10-year gilts, checks the map against what funds really hold, and tests whether prices move when they switch.")
 
@@ -95,9 +95,19 @@ ui.table([{"What counts": way, "2000 to 2014": f"{build['ways'][way]['percent']:
 ui.source("The % is the average move the funds' way, before costs. Beats is how many of 500 sets of fake levels it did better than. Fake levels "
           "sit nearby, where no funds are waiting.")
 main, big = level_test.WEIGHTED, level_test.BIG_ONLY
-ui.read((f"\"{main}\" was the main test, set before running anything. It passed the first years but not the second, so it fails. "
-         if mock["ways"][main]["beats"] < 0.95 else f"\"{main}\" was the main test, and it passed both. ")
-        + (f"\"{big}\" beat the fakes both times. That's promising, but it wasn't the main test and the moves are small, so it needs checking "
-           "on markets nobody has looked at yet." if min(build["ways"][big]["beats"], mock["ways"][big]["beats"]) >= 0.95 else ""))
-ui.source(f"A big switch is a day when at least {level_test.BIG:.0%} of trend money has to change sides. There were {build['big_days']} in the first "
-          f"stretch and {mock['big_days']} in the second. 2020 onwards is still locked.")
+ui.read(f"\"{main}\" was the main test, set before running anything. It passed the first years but not the second, so it failed. \"{big}\" "
+        "beat the fakes both times, so it got one fair test on markets nobody had looked at.")
+
+fresh = test["fresh"]
+result = fresh["ways"][big]
+passed = result["beats"] >= 0.95 and fresh["chance_of_nothing"] < 0.05
+ui.section("The fair test", f"Big switches only, on {', '.join(list(fresh['match'])[:-1]).lower()} and {list(fresh['match'])[-1].lower()}, to 2019")
+ui.result("Passed." if passed else "Failed.", f"Prices moved {result['percent']:+.2f}% the funds' way on average over {level_test.AHEAD} days. "
+          "In plain terms, " + ("they kept going." if passed else "nothing happened."), "up" if passed else "down")
+ui.table([{"To pass": "Beat the fake levels", "Needed": "95%", "Got": f"{result['beats']:.0%}"},
+          {"To pass": "Chance there's no real effect", "Needed": "Under 5%", "Got": f"{fresh['chance_of_nothing']:.0%}"}])
+ui.read(f"So the good result on the first seven markets was most likely luck. The map itself still works: in these new markets it matches what "
+        f"funds really held with a score of {np.mean(list(fresh['match'].values())):.2f}, against {fresh['best_placebo']:.2f} for the best "
+        "placebo. We can tell where funds trade, but not make money from it this way.")
+ui.source(f"A big switch is a day when at least {level_test.BIG:.0%} of trend money has to change sides. There were {fresh['big_days']:,} in this "
+          "test. How prices behaved from 2020 onwards was never tested.")

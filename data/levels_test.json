@@ -62,5 +62,47 @@
   },
   "from": "2015-01-02",
   "to": "2019-12-31"
+ },
+ "fresh": {
+  "switch_days": 6249,
+  "big_days": 1063,
+  "chance_of_nothing": 0.334,
+  "ways": {
+   "All levels the same": {
+    "real": 0.0378802510287774,
+    "fake_low": -0.015086419909350321,
+    "fake_middle": 0.018949583324244554,
+    "fake_high": 0.053663640298692104,
+    "beats": 0.82,
+    "percent": 0.042221093884886166
+   },
+   "Weighted by money": {
+    "real": 0.041784756645192364,
+    "fake_low": -0.024867731136243357,
+    "fake_middle": 0.011431446961885028,
+    "fake_high": 0.052365930515346444,
+    "beats": 0.886,
+    "percent": 0.0480777783331273
+   },
+   "Big switches only": {
+    "real": 0.02423268776787166,
+    "fake_low": -0.0675337676258696,
+    "fake_middle": 0.009661057419688174,
+    "fake_high": 0.08924326414939546,
+    "beats": 0.626,
+    "percent": 0.005236574710128919
+   }
+  },
+  "from": "1997-10-29",
+  "to": "2019-12-31",
+  "match": {
+   "Coffee": 0.774,
+   "Cotton": 0.725,
+   "Live cattle": 0.59,
+   "Platinum": 0.47,
+   "Soybeans": 0.646,
+   "Sugar": 0.713
+  },
+  "best_placebo": 0.13
  }
 }

@@ -91,7 +91,7 @@ Final exam, run once on 24 December 2026 (July 2022 to November 2026), "Trade no
 - The project is closed. Don't go back and adjust it: all the data has now been seen. The fading average was never tested.
 - For later algos, gilt data to November 2026 is no longer unseen. Data after that is, and so are markets not looked at yet.
 
-## 2. Levels calculator (building now)
+## 2. Levels calculator (finished: the map works, the trade doesn't)
 
 **Question:** do big rule-following funds have to trade at levels we can work out, and could you make money by getting there just
 before them? Public information only.
@@ -100,8 +100,8 @@ before them? Public information only.
 | --- | --- | --- |
 | 1 | Map the levels, and check the map against what funds really held | Done |
 | 2 | Add up how much trend money is forced to switch each day | Done |
-| 3 | Test whether the price keeps going, compared with fake levels | Main test passed the build years, failed the mock |
-| 4 | Only if it does: trade it, with costs, and sit the exams | |
+| 3 | Test whether the price keeps going, compared with fake levels | Done. Failed |
+| 4 | Only if it does: trade it, with costs, and sit the exams | Not reached |
 
 Decided for step 1 on 24 December 2026, before running it:
 
@@ -160,6 +160,15 @@ The one fair test of "Big switches only", written on 24 December 2026 before run
   effect is zero or less. The second is there because the fakes made the last results look too certain.
 - If it passes, step 4 works out how to trade it after costs. If it fails, the trading idea is closed and the map stays.
 - Alongside, and not part of the pass mark: does the map match what funds held in these markets too?
+
+Result of the fresh test, run once on 24 December 2026 (six markets, to the end of 2019, 1,063 big switches): **failed.**
+
+- Beat 63% of the fakes. It needed 95%.
+- Resampling months gives a 33% chance of no real effect. It needed under 5%.
+- The average move was 0.005% over five days, which is nothing.
+- So the good result on the first seven markets was most likely luck. Without this test we would have believed it.
+- The map still matches real holdings in these six markets: 0.65, against 0.13 for the best placebo.
+- The trading idea is closed. Three runs in all. How prices behaved from 2020 onwards was never tested, so that stays unseen.
 
 Found in step 1, 24 December 2026:
 
