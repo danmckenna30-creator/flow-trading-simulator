@@ -91,12 +91,31 @@ Final exam, run once on 24 December 2026 (July 2022 to November 2026), "Trade no
 - The project is closed. Don't go back and adjust it: all the data has now been seen. The fading average was never tested.
 - For later algos, gilt data to November 2026 is no longer unseen. Data after that is, and so are markets not looked at yet.
 
-## 2. Levels calculator (next, and separate)
+## 2. Levels calculator (building now)
 
-Dan's idea: estimate where big rule-following funds have to trade, and test whether anything unusual happens there compared with
-random levels. Public information only.
+**Question:** do big rule-following funds have to trade at levels we can work out, and could you make money by getting there just
+before them? Public information only.
 
-Ideas to test: the yield where trend funds using common look-backs would switch sides, and gilt auction dates.
+| Step | What it does | State |
+| --- | --- | --- |
+| 1 | Map the levels, and check the map against what funds really held | |
+| 2 | Find the clusters, where several switch at nearly the same yield | |
+| 3 | Test whether anything happens there, compared with random levels | |
+| 4 | Only if it does: trade it, with costs, and sit the exams | |
+
+Decided for step 1 on 24 December 2026, before running it:
+
+- Five types of trend fund, looking back 20, 50, 100, 200 and 250 days. Each is long if the price is above where it was then, and
+  short if below.
+- What funds really held: the CFTC's weekly "managed money" positions, longs minus shorts, as a share of all open contracts.
+- Seven markets: gold, silver, copper, WTI crude, natural gas, corn and wheat. Prices are front-month futures from Yahoo.
+- Each market is put on the same scale first. Then find the mix of the five types, none below zero, that best matches real positions
+  up to the end of 2018. The same mix is used for every market.
+- Check that mix from 2019 onwards. It is only useful if it beats a placebo: the same mix, but with each market's signals taken from
+  the wrong years.
+- Nothing here looks at profit.
+- Assumption: funds trade gilts much as they trade these markets. Nobody publishes positions in gilts, so this can't be checked.
+- Gilts have been seen up to November 2026. The final exam, if it gets that far, is on US Treasuries.
 
 ## Later
 
