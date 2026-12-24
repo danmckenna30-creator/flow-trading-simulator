@@ -374,7 +374,7 @@ Dan's idea, moved from commodities because shares have more small investors and 
 | Step | What it does | State |
 | --- | --- | --- |
 | 1 | Collect company lists, prices, news filings and off-exchange trading | Done |
-| 2 | Check the signal on counts only: how many rides, and in which companies | |
+| 2 | Check the signal on counts only: how many rides, and in which companies | Done. 2,398 rides, nothing changed |
 | 3 | Early years: compare the ways of getting off | |
 | 4 | Middle years, with only the best one | |
 | 5 | Final years, once | |
