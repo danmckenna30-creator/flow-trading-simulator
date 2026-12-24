@@ -306,7 +306,7 @@ Result of step 4, run once on 24 December 2026 (231 gilt auctions, March 2006 to
 - As a trade, it is closed. Four runs in all. The live tracker carries on unchanged, with no money on it.
 - To update the list, download report D2.1A from the DMO by hand and run scripts/read_gilt_auctions.py.
 
-## 4. Momentum calculator (building now)
+## 4. Momentum calculator (finished: the build years failed)
 
 **Question:** can we tell a price move with a good reason behind it from people chasing, and does the chasing fall back? Dan's idea.
 
@@ -315,10 +315,10 @@ commodities, over about a month, and bet against the chasing.
 
 | Step | What it does | State |
 | --- | --- | --- |
-| 1 | Score every monthly move from 0 (good reason) to 100 (chasing) | Next |
-| 2 | Build years, to 2014: does betting against the chasing make money? | |
-| 3 | Mock exam, 2015 to 2019, only if step 2 passes | |
-| 4 | Final exam, 2020 onwards, once, only if step 3 passes | |
+| 1 | Score every monthly move from 0 (good reason) to 100 (chasing) | Done |
+| 2 | Build years, to 2014: does betting against the chasing make money? | Done. Failed |
+| 3 | Mock exam, 2015 to 2019, only if step 2 passes | Not opened |
+| 4 | Final exam, 2020 onwards, once, only if step 3 passes | Not opened |
 
 What the research says (* means checked at the source):
 
@@ -354,6 +354,17 @@ Rules, written before building or running anything:
 - If the build years fail, stop. The mock years and the final years stay closed.
 - Known weaknesses: Yahoo's prices jump when one futures contract rolls into the next. That adds noise, and flatters or hurts some bets.
   Unscheduled news on an ordinary-sized day gets counted as chasing.
+
+Result of step 2, run once on 24 December 2026 (978 big moves from December 2001 to November 2014, 261 of them chasing): **failed.**
+
+- Betting against chasing lost 0.07 of a normal month per bet, give or take 0.15. That is -0.5% a month after costs, winning 49%.
+- It beat 34% of random bets and needed 95%. An 81% chance of no real profit, and it needed under 5%.
+- Everything else was near zero too: following the chasing +0.04, following the good-reason moves -0.06. So the score didn't sort moves
+  into good and bad at all.
+- Seen before the profits: the top score was wheat in July 2012, which was the US drought. Slow-building news with no fixed date looks
+  like chasing to this score. That is its main fault.
+- One run. 2015 onwards is unopened for this idea, so a properly different version could still get a fair test there.
+- Ideas for a new version, not started: real headlines, or first copying the published result by ranking markets against each other.
 
 ## Later
 

@@ -23,6 +23,12 @@ CHASING, REASON = 60, 40
 COST = 0.05                         # % each way
 PARTS = {"quiet": "No news", "nobody": "Nobody first", "crowded": "Crowded"}
 
+# The CFTC's code and Yahoo's ticker for each market.
+MARKETS = {"Gold": ("088691", "GC=F"), "Silver": ("084691", "SI=F"), "Platinum": ("076651", "PL=F"), "Copper": ("085692", "HG=F"),
+           "WTI crude": ("067651", "CL=F"), "Natural gas": ("023651", "NG=F"), "Corn": ("002602", "ZC=F"), "Wheat": ("001602", "ZW=F"),
+           "Soybeans": ("005602", "ZS=F"), "Sugar": ("080732", "SB=F"), "Coffee": ("083731", "KC=F"), "Cotton": ("033661", "CT=F"),
+           "Live cattle": ("057642", "LE=F")}
+
 
 # ── News ───────────────────────────────────────────────────────────────────
 
@@ -111,6 +117,15 @@ def score(table: pd.DataFrame) -> pd.DataFrame:
     out = pd.DataFrame({k: [rank(v, table[k].to_numpy()[:i]) for i, v in enumerate(table[k])] for k in PARTS}, table.index)
     out["score"] = out.mean(axis=1, skipna=False)
     return out
+
+
+def now(prices: pd.Series, held: pd.Series, market: str, dates: pd.DataFrame) -> dict:
+    """Today's reading: the last month's move, ranked against every finished month."""
+    daily = parts(prices, held, market, dates)
+    before, last = daily.iloc[month_ends(daily.index)], daily.iloc[-1]
+    ranks = {k: rank(last[k], before[k].to_numpy()) for k in PARTS}
+    return {"market": market, "date": daily.index[-1], "move": float(np.expm1(last["move"] / 100) * 100), "big": bool(last["size"] >= BIG),
+            **ranks, "score": float(np.mean(list(ranks.values())))}
 
 
 # ── Betting on it ──────────────────────────────────────────────────────────

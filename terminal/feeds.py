@@ -24,6 +24,7 @@ log = logging.getLogger(__name__)
 DATA = Path(__file__).resolve().parents[1] / "data"
 FRED = "https://fred.stlouisfed.org/graph/fredgraph.csv"
 BOE = "https://www.bankofengland.co.uk/-/media/boe/files/statistics/yield-curves/"
+CFTC = "https://publicreporting.cftc.gov/resource/6dca-aqww.json"
 CALENDAR = "https://home.treasury.gov/system/files/221/Tentative-Auction-Schedule.xml"
 HEADERS = {"User-Agent": "Mozilla/5.0"}
 
@@ -303,6 +304,20 @@ def us_auctions(term: str, start: str = "2005-01-01") -> pd.DatetimeIndex:
     """The days the US sold bonds of one length, such as 10Y. Built by scripts/update_auctions.py."""
     table = pd.read_csv(DATA / "us_auctions.csv", parse_dates=["date"])
     return pd.DatetimeIndex(table.loc[(table["term"] == term) & (table["date"] >= start), "date"])
+
+
+def speculators(code: str) -> pd.Series:
+    """Net position of the CFTC's non-commercial group in one market, as a share of all open contracts, each week."""
+    long, short, every = "noncomm_positions_long_all", "noncomm_positions_short_all", "open_interest_all"
+    r = requests.get(CFTC, timeout=60, params={
+        "$select": f"report_date_as_yyyy_mm_dd,{long},{short},{every}", "$where": f"cftc_contract_market_code='{code}'",
+        "$order": "report_date_as_yyyy_mm_dd", "$limit": 5000})
+    r.raise_for_status()
+    t = pd.DataFrame(r.json())
+    t.index = pd.to_datetime(t.pop("report_date_as_yyyy_mm_dd"))
+    t = t.astype(float)
+    held = (t[long] - t[short]) / t[every]
+    return held[~held.index.duplicated()].rename("held")
 
 
 def news_dates() -> pd.DataFrame:

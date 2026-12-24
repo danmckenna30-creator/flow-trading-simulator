@@ -103,3 +103,16 @@ def test_news_dates_are_usable():
     assert set(t["news"]) == {"Fed", "Inflation", "Jobs"} and not t.duplicated().any()
     jobs = t[t["news"] == "Jobs"]["date"]
     assert (jobs.dt.day_of_week == 4).mean() > 0.95 and t["date"].max() > pd.Timestamp("2027-06-01")
+
+
+def test_todays_reading_matches_the_monthly_score():
+    price, held = market(5, pd.bdate_range("2000-08-01", "2014-11-03"))          # one day into a new month
+    monthly = m.months(price.iloc[:-1], held, "Gold", NONE)
+    reading = m.now(price, held, "Gold", NONE)
+    assert 0 <= reading["score"] <= 100 and reading["date"] == price.index[-1] and len(monthly) > 150
+    assert reading["move"] == pytest.approx((price.iloc[-1] / price.iloc[-1 - m.MONTH] - 1) * 100)
+
+
+def test_markets_match_the_levels_project():
+    from scripts.update_positions import FRESH, MARKETS
+    assert m.MARKETS == {**MARKETS, **FRESH}

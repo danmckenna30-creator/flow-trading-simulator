@@ -51,6 +51,16 @@ def auction_inputs():
     return feeds.fed_funds(latest=True), feeds.auction_calendar()["date"]
 
 
+@st.cache_data(ttl=6 * 3600, show_spinner="Loading commodity prices and fund positions")
+def commodity_history(markets: dict):
+    """Every price and weekly fund position for each market. A market with either one missing is left out."""
+    with ThreadPoolExecutor(8) as pool:
+        frame = pool.submit(feeds.yahoo, [t for _, t in markets.values()], "max")
+        funds = {m: pool.submit(feeds.speculators, code) for m, (code, _) in markets.items()}
+    prices = frame.result() if frame.exception() is None else {}
+    return {m: (prices[t].dropna(), funds[m].result()) for m, (_, t) in markets.items() if t in prices and funds[m].exception() is None}
+
+
 def flow_market():
     """Today's gilt and swap yields, and how they have moved together over the last year."""
     with st.spinner("Loading yields"):

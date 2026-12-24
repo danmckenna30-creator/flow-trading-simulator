@@ -9,37 +9,18 @@ import sys
 from pathlib import Path
 
 import pandas as pd
-import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from algo_lab import momentum  # noqa: E402
-from scripts.update_positions import FRESH, MARKETS  # noqa: E402
 from terminal import feeds  # noqa: E402
-
-OLDER = "https://publicreporting.cftc.gov/resource/6dca-aqww.json"
-EVERY = {**MARKETS, **FRESH}
-
-
-def speculators(code: str) -> pd.Series:
-    """Net position of the CFTC's non-commercial group, as a share of all open contracts, each week."""
-    long, short, every = "noncomm_positions_long_all", "noncomm_positions_short_all", "open_interest_all"
-    r = requests.get(OLDER, timeout=60, params={
-        "$select": f"report_date_as_yyyy_mm_dd,{long},{short},{every}", "$where": f"cftc_contract_market_code='{code}'",
-        "$order": "report_date_as_yyyy_mm_dd", "$limit": 5000})
-    r.raise_for_status()
-    t = pd.DataFrame(r.json())
-    t.index = pd.to_datetime(t.pop("report_date_as_yyyy_mm_dd"))
-    t = t.astype(float)
-    held = (t[long] - t[short]) / t[every]
-    return held[~held.index.duplicated()].rename("held")
 
 
 def table(until: pd.Timestamp) -> pd.DataFrame:
     """Every market's months, cut off at a date before anything is worked out."""
-    prices, dates = feeds.yahoo([t for _, t in EVERY.values()], "max"), feeds.news_dates()
+    prices, dates = feeds.yahoo([t for _, t in momentum.MARKETS.values()], "max"), feeds.news_dates()
     parts = []
-    for market, (code, ticker) in EVERY.items():
-        price, held = prices[ticker].dropna().loc[:until], speculators(code).loc[:until]
+    for market, (code, ticker) in momentum.MARKETS.items():
+        price, held = prices[ticker].dropna().loc[:until], feeds.speculators(code).loc[:until]
         parts.append(momentum.months(price, held, market, dates))
     return pd.concat(parts).sort_index()
 

@@ -1,0 +1,23 @@
+{
+ "build": {
+  "months": 2255,
+  "big": 978,
+  "bets": 261,
+  "from": "1997-10-31",
+  "to": "2014-12-01",
+  "profit": -0.07242379910013556,
+  "give": 0.15096972805215675,
+  "percent": -0.46032033984126186,
+  "won": 0.4942528735632184,
+  "beats": 0.345,
+  "fake": -0.04650147841300292,
+  "chance_of_nothing": 0.8065,
+  "others": {
+   "Follow chasing moves": 0.04352107133338512,
+   "Follow good-reason moves": -0.0569367693428356,
+   "Bet against good-reason moves": 0.02689910447122015,
+   "Bet against every big move": -0.04841129355328373
+  },
+  "reasons": 247
+ }
+}
