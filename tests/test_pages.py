@@ -1,4 +1,5 @@
 """Every page has to load without an error, with and without working feeds."""
+import json
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -129,6 +130,65 @@ def test_typing_an_idea(monkeypatch):
     app = button(app, "Let the AI have a go at reading it").click().run()
     assert not app.exception and "Buy gold at the close on a Friday" in text() and "The AI read this one" in text()
     st.cache_resource.clear()
+
+
+def test_changing_a_test_and_running_it_forward(monkeypatch):
+    import streamlit as st
+    from algo_lab import adapt
+    from terminal import ai, live, store
+    st.cache_data.clear(), st.cache_resource.clear()
+    monkeypatch.setattr(feeds.requests, "get", lambda *a, **k: (_ for _ in ()).throw(ConnectionError()))
+    monkeypatch.setattr(feeds, "yahoo", lambda *a: pd.DataFrame())
+    saved = {}
+    monkeypatch.setattr(store, "save_user", lambda user, key, value: bool(saved.update({key: json.loads(json.dumps(value))})) or True)
+    text = lambda: " ".join(m.value for m in app.markdown)
+
+    def test_it(words):
+        app.text_input[0].set_value(words)
+        return button(app, "Test the change").click().run()
+
+    app = run("auctions.py")
+    assert "What if we changed it?" in text() and "Would it have been better?" not in text()
+    app = test_it("buy after the auction and juggle")
+    assert not app.exception and "I can&#x27;t test that yet." in text() and "juggle" in text() and "adapt_log" not in saved
+    app = test_it("use 5-year bonds and buy after the auction")
+    assert not app.exception and "US 5-year bonds" in text() and "Does it need that exact number?" in text() and "Sign in to run this from today" in text()
+    assert saved == {}                                                                       # a guest has nowhere to save it
+    app = test_it("only when the VIX is above 20")                                              # the prices are down
+    assert not app.exception and "didn&#x27;t load" in text()
+
+    app = run("auctions.py", username="dan")
+    app = test_it("sell 3 days before")
+    assert not app.exception and len(saved["adapt_log"]["Auctions"]) == 1 and saved["adapt_log"]["Auctions"][0]["seen"] == 7
+    app = button(app, "Run it from today").click().run()
+    assert not app.exception, app.exception[0].value
+    kept = saved["running"][0]
+    assert adapt.load(kept["key"])["enter"] == -3 and kept["since"] == str(pd.Timestamp.now(tz="Europe/London").date())
+    assert "Your versions, from the day you made them" in text() and "already running" in text()
+
+    monkeypatch.setattr(live, "followed", lambda *a: {"yours": {"closed": 2, "open": 1, "profit": 4.2, "line": pd.Series([1.0, 4.2], pd.to_datetime(["2027-01-12", "2027-02-10"]))},
+                                                     "original": {"closed": 1, "open": 0, "profit": -1.0, "line": pd.Series(dtype=float)}})
+    app = run("auctions.py", username="dan", running=saved["running"])
+    assert not app.exception and "+4.20bp" in text() and "-1.00bp" in text()
+    app = run("lab.py", username="dan", running=saved["running"])                               # and all of them are on the lab page
+    assert not app.exception and "Auctions. Sell 3 trading days before" in text()
+
+    monkeypatch.setattr(ai, "ready", lambda: True)
+    monkeypatch.setattr(ai, "ask", lambda *a, **k: {"changes": {"enter": -7}})
+    app = run("auctions.py")
+    app = test_it("jump in a tad sooner")
+    app = button(app, "Let the AI have a go at reading it").click().run()
+    assert not app.exception and "Sell 7 trading days before" in text() and "The AI read this one" in text()
+    st.cache_data.clear(), st.cache_resource.clear()
+
+
+@pytest.mark.parametrize("page,words", [("trend.py", "only buy"), ("crowd.py", "sell after a week")])
+def test_the_box_works_on_other_pages(page, words, world):
+    app = run(page)
+    app.text_input[0].set_value(words)
+    app = button(app, "Test the change").click().run()
+    assert not app.exception, app.exception[0].value
+    assert "Is it the idea, or just luck?" in " ".join(m.value for m in app.markdown)
 
 
 def test_playing_the_crowd_game(monkeypatch):

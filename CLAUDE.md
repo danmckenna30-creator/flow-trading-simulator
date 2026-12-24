@@ -13,7 +13,8 @@ before editing.
 - `data/` holds stored yield history and written content.
 - `algo_lab/` holds the algos, in plain Python. One file and one page each, so they stay separate (`trend.py` and
   `views/trend.py`). `NOTES.md` there says what is being built, what was decided before seeing results, and what is next.
-  `periods.py` keeps the final test data locked.
+  `periods.py` keeps the final test data locked. `ask.py` reads ideas typed into the lab. `adapt.py` and `adapt_run.py` handle
+  changes typed at the bottom of a test page, through `terminal/adapt_box.py`.
 
 ## Rules
 - Run `python -m pytest` before saying anything is finished. Every fix or feature comes with a test.

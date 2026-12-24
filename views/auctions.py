@@ -1,7 +1,7 @@
 import streamlit as st
 
 from algo_lab import auction_trade, auctions
-from terminal import feeds, live, ui
+from terminal import adapt_box, feeds, live, ui
 
 yields, sold = feeds.treasury_history()["10Y"], feeds.us_auctions("10Y")
 
@@ -165,3 +165,5 @@ ui.source(f"Ordinary gilts with 8 to 12 years left. {uk['count'] - uk['compared'
           "from the end of the day, so a rise that came and went within the day wouldn't show.")
 ui.source("Auction dates from the US Treasury and the UK Debt Management Office. Yields from the Federal Reserve through FRED and the Bank "
           "of England.")
+
+adapt_box.show("Auctions")

@@ -24,6 +24,12 @@ NEVER, LEAVES, SLIPS, TIME, SLICES, IN_OUT = ("Never get off early", "Crowd leav
 WAYS = [LEAVES, SLIPS, TIME, SLICES, IN_OUT]        # the five being compared
 NOW, AFTER = "Bet against straight away", "Bet against after getting off"
 
+# More ways, for changing the idea on the Crowd page. They weren't part of the test.
+AFTER_DAYS = {f"Sell after {n} days": n for n in (5, 21, 42)}
+SMALL_SLIPS = {f"Price slips {n}%": n / 100 for n in (5, 20)}
+GAINS = {f"Sell once it's up {n}%": n / 100 for n in (10, 20)}
+MORE = [*AFTER_DAYS, *SMALL_SLIPS, *GAINS]
+
 
 # ── The signal ─────────────────────────────────────────────────────────────
 
@@ -140,6 +146,14 @@ def in_and_out(price: np.ndarray, other: np.ndarray, cost: float) -> tuple[float
     return made, last
 
 
+def more_exits(price: np.ndarray) -> dict[str, int]:
+    """The same as exits, for the ways in MORE."""
+    last, peak = len(price) - 1, np.maximum.accumulate(price)
+    act = lambda hit: min(int(np.argmax(hit)) + 1, last) if hit.any() else last
+    return {way: min(days, last) for way, days in AFTER_DAYS.items()} | {way: act(price <= peak * (1 - slip)) for way, slip in SMALL_SLIPS.items()} | \
+        {way: act(price >= price[0] * (1 + gain)) for way, gain in GAINS.items()}
+
+
 def ride(price: np.ndarray, other: np.ndarray, crowd: np.ndarray, size: str) -> dict[str, float]:
     """Profit in % for every way of getting off, compared with similar shares, after costs.
 
@@ -149,6 +163,7 @@ def ride(price: np.ndarray, other: np.ndarray, crowd: np.ndarray, size: str) -> 
     gain = lambda a, b: price[b] / price[a] - other[b] / other[a]
     off = exits(price[:end + 1], crowd[:end + 1])
     out = {way: gain(0, day) - 2 * cost for way, day in off.items()}
+    out |= {way: gain(0, day) - 2 * cost for way, day in more_exits(price[:end + 1]).items()}
     out[SLICES] = float(np.mean([out[w] for w in (LEAVES, SLIPS, TIME)]))
     out[IN_OUT], off[IN_OUT] = in_and_out(price[:end + 1], other[:end + 1], cost)
     off[SLICES] = max(off[w] for w in (LEAVES, SLIPS, TIME))

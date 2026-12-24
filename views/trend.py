@@ -3,7 +3,7 @@ import pandas as pd
 import streamlit as st
 
 from algo_lab import backtest, gilts, periods, trend
-from terminal import feeds, ui
+from terminal import adapt_box, feeds, ui
 
 everything, sonia = feeds.gilt_history(), feeds.sonia_history()
 history = periods.period(everything, "build")
@@ -138,3 +138,5 @@ ui.table([{"Exam": "Mock", "Data": f"{days[0]:%B %Y} to {days[-1]:%B %Y}", "What
           {"Exam": "Final", "Data": f"{periods.TUNE_END + pd.Timedelta(days=1):%B %Y} to {periods.FINAL_END:%B %Y}",
            "What happens": "One version, once"}], left=("Data", "What happens"))
 ui.source("Yields from the Bank of England, SONIA through FRED.")
+
+adapt_box.show("Trend")

@@ -1,5 +1,6 @@
 name: Daily crowds
-# Looks for new crowds in US shares after each trading day, and saves them to data/crowd_live.json.
+# Looks for new crowds in US shares after each trading day, and saves them to data/crowd_live.json and crowd_days.jsonl.
+# Also keeps the list of US bond auctions up to date, so versions being followed never miss one.
 # To stop it: Actions tab, Daily crowds, then "Disable workflow".
 on:
   schedule:
@@ -22,10 +23,11 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt
+      - run: python scripts/update_auctions.py || echo "The auction dates didn't load, so the stored ones were kept."
       - run: python scripts/update_crowd.py
       - name: Save what it found
         run: |
-          git add data/crowd_live.json
+          git add data/crowd_live.json data/crowd_days.jsonl data/us_auctions.csv data/us_auction_calendar.csv
           git diff --cached --quiet && exit 0
           git -c user.name="Daily crowds" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Crowds: daily update"
           git pull --rebase origin main

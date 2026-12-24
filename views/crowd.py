@@ -3,7 +3,7 @@ import json
 import pandas as pd
 
 from algo_lab import crowd
-from terminal import feeds, ui
+from terminal import adapt_box, feeds, ui
 
 store = json.loads((feeds.DATA / "crowd_test.json").read_text())       # run on 24 December 2026
 test, search = store["early"], store["search"]
@@ -84,3 +84,5 @@ ui.table([{"Sign": "Big climb", "Meaning": "Up at least a normal month's move mo
 ui.source("Known gap: about 3 in 10 companies from the old lists are missing, mostly because they were bought or went bust and have no price now. The rules were "
           "written down first. The first run compared shares with future index members by mistake, so it was fixed and run again. 2020 onwards "
           "was never tested. Off-exchange trading from FINRA, filings from the SEC, prices from Yahoo Finance, lists from Wikipedia.")
+
+adapt_box.show("Crowd")

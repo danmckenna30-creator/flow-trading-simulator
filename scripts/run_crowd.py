@@ -82,13 +82,13 @@ def on_random_days(data: dict) -> pd.DataFrame:
 
 
 def save_rides(data: dict):
-    """Only dates and results are kept. No prices and no company names."""
-    ways, parts = [crowd.NEVER, *crowd.WAYS, crowd.NOW], []
+    """Only dates, sectors and results are kept. No prices and no company names."""
+    ways, parts = [crowd.NEVER, *crowd.WAYS, crowd.NOW, *crowd.MORE], []
     for (window, climb, size), t in [*every_version(data), ((0, 0, 0), on_random_days(data))]:
-        parts.append(t[["start", "size", *ways]].assign(window=window, climb=climb, crowd=size))
+        parts.append(t[["start", "size", *ways]].assign(sector=t["share"].map(data["sector"]), window=window, climb=climb, crowd=size))
     table = pd.concat(parts, ignore_index=True)
     table[ways] = table[ways].round(2).astype("float32")
-    table["size"] = table["size"].astype("category")
+    table[["size", "sector"]] = table[["size", "sector"]].astype("category")
     table.astype({"window": "int8", "climb": "float32", "crowd": "float32"}).to_parquet(feeds.DATA / "crowd_rides.parquet", compression="zstd")
     print(len(table), "rides")
 

@@ -1,10 +1,13 @@
+import json
+from dataclasses import asdict
+
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
 from algo_lab import ask, lab, running
-from terminal import ai, feeds, live, store, ui
+from terminal import adapt_box, ai, feeds, live, store, ui
 
 S = st.session_state
 
@@ -102,6 +105,8 @@ def typed():
     ui.source(f"{result.trades.index[0]:%B %Y} to {result.trades.index[-1]:%B %Y}. One trade at a time. Bonds leave out interest, shares leave out dividends, "
               "and commodity prices jump a little when one contract rolls into the next.")
     sealed(rule, entry, clear, series, dates, unit)
+    ui.section("Test it going forward", "On prices that haven't happened yet, which is the one test you can't fit to the past")
+    adapt_box.button("Typed", json.dumps(asdict(rule)), rule.says(), unit)
     tried()
 
 
@@ -208,3 +213,5 @@ for name in lab.IDEAS:
 ui.table(rows, left=("Now",), tones=("Profit",), hide=("Trades",))
 ui.source("None of these passed their tests, so expect about nothing. They were frozen on the day, to see what happens on data nobody has seen. "
           f"Crowd is updated every weekday after the US close, and has US shares to {pd.Timestamp(crowds['newest']):%d %B}.")
+
+adapt_box.running()

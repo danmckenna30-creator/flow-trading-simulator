@@ -45,11 +45,11 @@ def main():
     table.to_csv(feeds.DATA / "us_auctions.csv", index=False)
     print(table.groupby("term").size().to_dict(), table["date"].min(), table["date"].max())
 
-    coming = feeds.auction_calendar()
+    coming = pd.concat([feeds.auction_calendar(term).assign(term=term) for term in TERMS.values()])
     if coming.empty:
         raise SystemExit("No calendar came back, so the stored one was left alone.")
-    coming.to_csv(feeds.DATA / "us_auction_calendar.csv", index=False)
-    print("Coming up:", [f"{d:%d %b %Y}" for d in coming["date"]])
+    coming.sort_values(["date", "term"]).to_csv(feeds.DATA / "us_auction_calendar.csv", index=False)
+    print("Coming up:", coming.groupby("term")["date"].agg(["min", "max", "size"]).to_string())
 
 
 if __name__ == "__main__":

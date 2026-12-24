@@ -526,6 +526,26 @@ Dan's idea, 24 December 2026: spotting hype takes human judgement, so mix the tw
 - Three scores for every crowd shown: Dan, the computer riding all of them, and both, which rides only the ones Dan would ride.
 - The same job runs the best Crowd version from section 5 live in the algo lab.
 
+## 8. Changing a finished test
+
+Dan's idea, 24 December 2026: at the bottom of every test, ask "why don't we change it like this", see with graphs why it would or
+wouldn't work, and test it going forward.
+
+- `adapt.py` reads the words into a changed version of the test and shows what's different. Anything it can't follow, or any number or
+  market it didn't use, stops it. `adapt_run.py` runs it next to the original. `terminal/adapt_box.py` is the box.
+- With nothing changed, all five give exactly the trades the original tests did. There's a test for that.
+- Conditions on prices are read the evening before getting in. Random versions have to meet the same conditions, so the check is about the
+  idea and not the condition. Emergency Fed meetings can't be avoided, because nobody knew. A stop is seen at a close and acted on at the next.
+- The gap from the original is judged quarter by quarter, side by side, because the two versions share most of their trades.
+- "Does it need that exact number?" shows the settings either side. Each one shown counts as a try, because Dan has seen it.
+- A trend on a new market stops at the end of 2019 and also has to beat just holding, for its risk. 100 days on the S&P 500, only buying,
+  clears the bar at 0.50% a month, but holding made 0.59% before dividends. So the trend gives a smoother ride, not more money.
+- No sealed year opens from this box. Something that clears the bar still needs its fair test written down here first.
+- "Run it from today" saves the version and the date to Dan's account. Only trades that start after that day count. It works for ideas typed
+  in the lab too. The daily job logs every share's crowds under all 30 settings in `crowd_days.jsonl`, so changed crowd versions can be
+  followed. Gilt auctions can't be, because there's no live list.
+- Seven more ways of getting off a crowd were added to the stored rides for this. They weren't part of the crowd test.
+
 ## Later
 
 - Dan's idea: estimate fair value before the official number is known, and trade on the gap. The Bank's yield is a record of

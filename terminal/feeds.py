@@ -344,6 +344,23 @@ def crowd_live() -> dict:
     return json.loads((DATA / "crowd_live.json").read_text())
 
 
+def crowd_days(path: Path | None = None) -> list[dict]:
+    """Every trading day since December 2026: how each share moved, and which had a crowd under each setting."""
+    path, out, header = path or DATA / "crowd_days.jsonl", [], None
+    if not path.exists():
+        return out
+    for line in path.read_text().splitlines():
+        x = json.loads(line)
+        if "shares" in x:
+            header = x
+            continue
+        names = header["shares"]
+        out.append({"day": x["day"], "moves": {n: v / 100 for n, v in zip(names, x["moves"])}, "crowd": {n: v / 10 for n, v in zip(names, x["crowd"])},
+                    "similar": {s: v / 100 for s, v in x["similar"].items()},
+                    "found": [{"ticker": names[k], "sector": header["sectors"][k], "size": header["sizes"][k], "fits": fits} for k, fits in x["found"]]})
+    return out
+
+
 def gilt_auctions(low: int = 8, high: int = 12, start: str = "2005-01-01", smallest: float = 1000) -> pd.DatetimeIndex:
     """The days the UK sold ordinary gilts with about ten years left. Built by scripts/read_gilt_auctions.py."""
     t = pd.read_csv(DATA / "gilt_auctions.csv", parse_dates=["date"])
@@ -351,20 +368,23 @@ def gilt_auctions(low: int = 8, high: int = 12, start: str = "2005-01-01", small
     return pd.DatetimeIndex(t["date"].unique()).sort_values()
 
 
-def auction_calendar() -> pd.DataFrame:
-    """Ordinary 10-year auctions in the US Treasury's own calendar, a few months ahead.
+def auction_calendar(term: str = "10Y") -> pd.DataFrame:
+    """Ordinary auctions of one length in the US Treasury's own calendar, a few months ahead.
 
     Each new calendar drops the old dates, so the stored copy is kept and the new one replaces
     only the stretch it covers. If the download fails, the stored copy is used as it is.
     """
     path = DATA / "us_auction_calendar.csv"
     stored = pd.read_csv(path, parse_dates=["date"]) if path.exists() else pd.DataFrame({"date": pd.to_datetime([])})
+    if "term" in stored:
+        stored = stored.loc[stored["term"] == term, ["date"]].reset_index(drop=True)
     try:
         r = requests.get(CALENDAR, timeout=20, headers=HEADERS)
         r.raise_for_status()
         root = ET.fromstring(r.content)
         rows = [{e.tag: e.text for e in row} for row in root.iter("AuctionCalendarDate")]
-        dates = pd.to_datetime([w["AuctionDate"] for w in rows if w.get("SecurityTermWeekYear") == "10-Year" and w.get("TIPS") == "N"])
+        dates = pd.to_datetime([w["AuctionDate"] for w in rows if w.get("SecurityTermWeekYear") == f"{term[:-1]}-Year" and w.get("TIPS") == "N"
+                                and w.get("FloatingRate") != "Y"])
         first, last = pd.Timestamp(root.findtext("StartDate")), pd.Timestamp(root.findtext("EndDate"))
         kept = stored["date"][(stored["date"] < first) | (stored["date"] > last)]
         return pd.DataFrame({"date": sorted({*kept, *dates})})

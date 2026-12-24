@@ -3,6 +3,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import astuple
 
+import pandas as pd
 import streamlit as st
 
 from . import feeds, flow, flow_lab
@@ -67,7 +68,7 @@ def lab_data() -> dict:
     from algo_lab import lab, momentum
     data = {"gilts": feeds.gilt_history(), "sonia": feeds.sonia_history(), "treasuries": feeds.treasury_history(), "fed_funds": feeds.fed_funds(),
             "auctions": {b: feeds.us_auctions(b) for b in lab.BOND_YEARS}, "mix": lab.mix_of_funds(feeds.fund_positions()),
-            "rides": feeds.crowd_rides()}
+            "rides": feeds.crowd_rides(), "gilt_auctions": feeds.gilt_auctions(), "news": feeds.news_dates()}
     history = commodity_history(momentum.MARKETS)
     if len(history) == len(momentum.MARKETS):
         data["history"] = history
@@ -88,6 +89,57 @@ def ask_data() -> tuple[dict, dict]:
         prices = {}
     series |= {m.name: prices[m.ticker].where(lambda x: x > 0).dropna() for m in ask.MARKETS if m.ticker and m.ticker in prices}
     return series, ask.events_from(feeds.news_dates(), {b: feeds.us_auctions(b) for b in lab.BOND_YEARS})
+
+
+@st.cache_resource(ttl=6 * 3600, show_spinner=False)
+def calendar() -> dict:
+    """Past news and auctions, without waiting for any prices."""
+    from algo_lab import ask, lab
+    return ask.events_from(feeds.news_dates(), {b: feeds.us_auctions(b) for b in lab.BOND_YEARS})
+
+
+@st.cache_resource(ttl=6 * 3600, show_spinner="Running the backtests", max_entries=200)
+def adapted(key: str) -> dict:
+    """A changed version of a test next to the original. missing names any prices that didn't load."""
+    from algo_lab import adapt, adapt_run
+    version, data = adapt.load(key), lab_data()
+    if version.idea in ("Levels", "Momentum") and "history" not in data:
+        return {"missing": "the commodities"}
+    series, dates = ask_data() if adapt_run.needs_prices(version) else ({}, calendar())
+    if gone := adapt_run.markets_needed(version) - set(series):
+        return {"missing": " and ".join(sorted(gone))}
+    return adapt_run.compare(version, data, series, dates)
+
+
+@st.cache_resource(ttl=3600, show_spinner="Loading the newest prices")
+def newest() -> tuple[dict, dict, dict]:
+    """The same as lab_data and ask_data, with everything up to the last close. Only for following versions from the day they were made."""
+    from algo_lab import ask, lab
+    data, (gilts, treasuries, _, overnight) = dict(lab_data()), rates()
+    old = data["sonia"]
+    coming = {b: feeds.us_auctions(b).union(pd.DatetimeIndex(feeds.auction_calendar(b)["date"])) for b in lab.BOND_YEARS}
+    data |= {"gilts": gilts, "treasuries": treasuries, "sonia": pd.concat([old, overnight[overnight.index > old.index[-1]]]) if len(overnight) else old,
+             "fed_funds": feeds.fed_funds(latest=True), "auctions": coming, "crowd_days": feeds.crowd_days()}
+    series = {m.name: data[m.curve[0]][m.curve[1]].dropna() for m in ask.MARKETS if m.bond}
+    return data, ask_data()[0] | series, ask.events_from(feeds.news_dates(), coming)
+
+
+@st.cache_resource(ttl=3600, show_spinner=False, max_entries=200)
+def followed(idea: str, key: str, since: str) -> dict:
+    """How a version has done since the day it was made. idea is "Typed" for one typed into the lab."""
+    import json
+
+    from algo_lab import adapt, adapt_run, ask
+    data, series, dates = newest()
+    if idea == "Typed":
+        rule = ask.load(json.loads(key))
+        if {rule.market, *(w.market for w in rule.when if w.market)} - set(series):
+            return {}
+        return {"yours": adapt_run.score(ask.follow(rule, series, dates, pd.Timestamp(since)))}
+    version = adapt.load(key)
+    if version.idea in ("Levels", "Momentum") and "history" not in data or adapt_run.markets_needed(version) - set(series):
+        return {}
+    return adapt_run.follow(version, data, series, dates, pd.Timestamp(since))
 
 
 def flow_market():

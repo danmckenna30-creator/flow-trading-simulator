@@ -17,6 +17,7 @@ A macro dashboard for UK and US markets, with a gilt and swap market-making simu
 | Flow simulator | Price gilt and swap trades against rival dealers, hedge the risk, and see where the P&L came from |
 | Flow lab | Run thousands of client trades under different rules: when to hedge, what with, how many dealers, how to quote |
 | Algo lab | Type a trading idea in plain words and see how it would have done and where it falls short. The best version of each finished idea runs live on practice money |
+| Every test page | Has a box at the bottom to type a change, see it next to the original, and run it from today |
 | Crowd game | The computer finds shares small investors are piling into, you call it, and both get scored. 300 past cases to practise on, and live ones every week |
 | Trend algo | A noise filter on 10-year gilt yields, tested on data it had not seen. It failed, and the page shows why |
 | Levels | Where trend funds would switch sides in 10-year gilts, checked against 20 years of reported positions. The map works. Trading on it did not |

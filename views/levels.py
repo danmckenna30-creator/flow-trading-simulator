@@ -5,7 +5,7 @@ import pandas as pd
 import streamlit as st
 
 from algo_lab import fund_match, level_test, levels
-from terminal import feeds, live, ui
+from terminal import adapt_box, feeds, live, ui
 
 yields = live.rates()[0]["10Y"].dropna()
 table = feeds.fund_positions()
@@ -111,3 +111,5 @@ ui.read(f"So the good result on the first seven markets was most likely luck. Th
         "placebo. We can tell where funds trade, but not make money from it this way.")
 ui.source(f"A big switch is a day when at least {level_test.BIG:.0%} of trend money has to change sides. There were {fresh['big_days']:,} in this "
           "test. How prices behaved from 2020 onwards was never tested.")
+
+adapt_box.show("Levels")

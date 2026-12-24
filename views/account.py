@@ -17,7 +17,7 @@ def matches(username: str, password: str) -> bool:
 
 if S.get("username"):
     ui.page("Account")
-    ui.read(f"Signed in as {S['username']}. Your trade ideas, crowd calls, lab ideas and practice scores are saved.")
+    ui.read(f"Signed in as {S['username']}. Your trade ideas, crowd calls, lab ideas, running versions and practice scores are saved.")
     if st.button("Sign out"):
         S.clear()
         st.rerun()
@@ -33,7 +33,7 @@ else:
                 st.error("Too many tries. Reload the page to start again.")
             elif matches(name, password):
                 S.update(username=name, tries=0, **{
-                    k: v for k, v in store.load_user(name).items() if k in ("trade_ideas", "prep_scores", "crowd_calls", "live_calls", "lab_log")})
+                    k: v for k, v in store.load_user(name).items() if k in ("trade_ideas", "prep_scores", "crowd_calls", "live_calls", "lab_log", "adapt_log", "running")})
                 st.rerun()
             else:
                 st.error("That username and password don't match.")

@@ -3,7 +3,7 @@ import json
 import numpy as np
 
 from algo_lab import momentum
-from terminal import feeds, live, ui
+from terminal import adapt_box, feeds, live, ui
 
 test = json.loads((feeds.DATA / "momentum_test.json").read_text())["build"]       # run once, on 24 December 2026
 ok = momentum.passed(test)
@@ -67,3 +67,5 @@ ui.table([{"Part": "No news", "High when": "Most of the move came on days with n
           {"Part": "Crowded", "High when": "Funds hold far more than their average over the last year"}], left=("High when",))
 ui.source("The rules were written down before the test was run. It failed on the first years, so 2015 onwards was never tested. Prices from "
           "Yahoo Finance, positions from the CFTC, news dates from the Federal Reserve and the Bureau of Labor Statistics.")
+
+adapt_box.show("Momentum")

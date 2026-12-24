@@ -445,6 +445,30 @@ def backtest(rule: Rule, series: dict, dates: dict, sealed: bool = False) -> lab
     return lab.Result(lab.table(days[spots], made[spots], 2 * m.cost), lab.pick_random([(pool[~np.isnan(pool)], len(spots))]))
 
 
+def follow(rule: Rule, series: dict, dates: dict, since: pd.Timestamp) -> pd.DataFrame:
+    """The trades that started after a date, one at a time. The last one may still be open, and counts at the last price."""
+    m, x = BY_NAME[rule.market], series[rule.market].dropna()
+    hit = np.logical_and.reduce([fired(w, x.index, series, dates) for w in rule.when])
+    wait = 0 if all(w.kind in ("weekday", "month", "event") for w in rule.when) else 1
+    v, sign, rows, free = x.to_numpy(), 1 if rule.side == "buy" else -1, [], x.index.searchsorted(since, side="right")
+    for enter in np.flatnonzero(hit) + wait:
+        if enter < free or enter >= len(v):
+            continue
+        leave = min(enter + rule.hold, len(v) - 1)
+        made = (v[enter] - v[leave]) * 100 if m.bond else (v[leave] / v[enter] - 1) * 100
+        rows.append({"start": x.index[enter], "end": x.index[leave], "gross": sign * made, "cost": 2 * m.cost, "open": enter + rule.hold >= len(v)})
+        free = enter + rule.hold
+    return pd.DataFrame(rows, columns=["start", "end", "gross", "cost", "open"])
+
+
+def load(plain: dict) -> Rule:
+    """A saved rule, checked again."""
+    rule = Rule(plain["side"], plain["market"], int(plain["hold"]), tuple(When(**w) for w in plain["when"]))
+    if bad := check(rule):
+        raise ValueError(bad[0])
+    return rule
+
+
 def events_from(news: pd.DataFrame, sold: dict) -> dict:
     out = {name: news.loc[news["news"] == key, "date"] for name, key in NEWS.items()}
     out |= {f"{name}, planned": news.loc[(news["news"] == key) & news["planned"], "date"] for name, key in NEWS.items()}
