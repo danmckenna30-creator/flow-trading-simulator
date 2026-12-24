@@ -187,8 +187,10 @@ may sell similar bonds first to make room. Traders call it the auction concessio
 | --- | --- | --- |
 | 1 | Draw the average yield for five days either side of an auction | Done |
 | 2 | Compare it with fake auction dates | Done. Passed |
-| 3 | Only if it is real: trade each half, with costs | Next |
-| 4 | Fair test on gilt auctions, once | |
+| 3a | Is it the auction, or just that week of the month? | Next |
+| 3b | Trade the rise, with costs | Next |
+| 4 | Fair test on gilt auctions, once | Waiting for the true auction dates |
+| 5 | Track it live, whatever the tests say | Next |
 
 Rules for steps 1 and 2, written on 24 December 2026 before looking at any yields around auctions:
 
@@ -225,6 +227,44 @@ Result of steps 1 and 2, run once on 24 December 2026 (246 auctions, February 20
 - Biggest open worry: these auctions nearly always fall in the same week of the month, just after the US jobs report, and the fake dates
   don't. The rise could belong to that week. Check this in step 3 before trusting it.
 - Runs so far: one, with one main number.
+
+Rules for the next steps, written on 24 December 2026 before running any of them. The trade is now the rise only: sell at the close
+five trading days before the auction, buy back at the close on auction day.
+
+Step 3a, same week of the month:
+
+- 1980 to 2008, when the US only sold 10-years in some months. These yields before 2005 have not been looked at.
+- Months with an auction use the auction day. Months without one use a stand-in: the same trading day of the month as the nearest
+  auction. Drop stand-ins within five trading days of a real auction.
+- Measure the rise over the five days, divided by a normal day's move over the 60 days before it starts, because yields moved far more
+  in the 1980s.
+- The main number is the average rise in months with an auction minus the average in months without. Resample both groups.
+- **It's the auction** if there is less than a 5% chance that the gap is zero or less. **It's just the week** if the gap fails that but
+  months without an auction rise too, with less than a 5% chance of nothing. Otherwise **can't tell**.
+- With about 140 months against 200, a gap as big as the one since 2005 would only show up clearly about half the time. So "can't
+  tell" is a likely answer and is not the same as "no".
+
+Step 3b, costs, on the 246 auctions already seen, so this is about costs and is not new evidence:
+
+- Pay 0.3bp to sell and 0.3bp to buy back. While short, pay the bond's interest and earn the overnight rate (fed funds).
+- It passes if the average profit after all that has less than a 5% chance of being zero or less, and beats 95% of the same trade on
+  fake dates.
+
+Step 4, gilts, once:
+
+- Ordinary gilt auctions since 2005 of at least 1bn pounds, where the gilt has 8 to 12 years left, by calendar year. True auction dates,
+  not the day the gilts were delivered. The list of gilts issued gives the delivery day, so it can't be used as it is.
+- The rise only, on the Bank of England's 10-year yield. Same fake dates as before. Resample whole months, because some auctions are
+  close together.
+- It passes if it beats 95% of fakes and has less than a 5% chance of nothing.
+
+Step 5, live:
+
+- It runs whatever steps 3 and 4 say. Dan's idea.
+- The rule is frozen on 24 December 2026: every ordinary US 10-year auction after that date, short $10m, five trading days, same costs.
+  Nothing is changed, skipped or added.
+- The page works out each trade from published yields and the Treasury's own calendar, so there is nothing to write down by hand.
+- First look back after the April 2027 auction. By then there will only be four trades, which can't prove or kill the idea.
 
 ## Later
 
