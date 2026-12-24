@@ -4,14 +4,16 @@ Dan is learning as he builds. He knows markets and is not a strong coder. Explai
 before editing.
 
 ## Layout
-- `dashboard.py` sets up the page list. Nothing else. It calls `fresh_code.py` first, so a push replaces the `terminal/` code
-  Streamlit keeps in memory.
+- `dashboard.py` sets up the page list. Nothing else. It calls `fresh_code.py` first, so a push replaces the `terminal/` and
+  `algo_lab/` code Streamlit keeps in memory.
 - `terminal/` holds the logic. `feeds.py`, `signals.py`, `flow.py`, `flow_lab.py` and `ideas.py` are plain Python and must never
   import Streamlit, so algos and tests can use them. `flow.py` is the rates desk you play. `flow_lab.py` runs it many times.
 - `terminal/live.py` caches the feeds for pages. `ui.py` is the shared look. `ai.py` is the only place that calls OpenAI.
 - `views/` has one short file per page. Pages show results. They don't do the maths.
 - `data/` holds stored yield history and written content.
-- `algo_lab/` is where backtesting and strategies will go. Its page will be `views/algo_lab.py`, added to `dashboard.py`.
+- `algo_lab/` holds the algos, in plain Python. One file and one page each, so they stay separate (`trend.py` and
+  `views/trend.py`). `NOTES.md` there says what is being built, what was decided before seeing results, and what is next.
+  `periods.py` keeps the final test data locked.
 
 ## Rules
 - Run `python -m pytest` before saying anything is finished. Every fix or feature comes with a test.

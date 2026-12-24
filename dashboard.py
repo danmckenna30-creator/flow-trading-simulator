@@ -5,7 +5,8 @@ import streamlit as st
 
 import fresh_code
 
-fresh_code.refresh("terminal", Path(__file__).resolve().parent / "terminal")
+for folder in ("terminal", "algo_lab"):
+    fresh_code.refresh(folder, Path(__file__).resolve().parent / folder)
 
 from terminal import ui  # noqa: E402  (has to come after the refresh)
 
@@ -21,6 +22,7 @@ pages = [
     st.Page("views/equities.py", title="Equities"),
     st.Page("views/flow.py", title="Flow simulator", url_path="flow"),
     st.Page("views/flow_lab.py", title="Flow lab", url_path="flow-lab"),
+    st.Page("views/trend.py", title="Trend algo", url_path="trend"),
     st.Page("views/ideas.py", title="Trade ideas", url_path="ideas"),
 ]
 if signed_in:

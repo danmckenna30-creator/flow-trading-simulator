@@ -1,4 +1,4 @@
-"""Make sure a visitor gets the newest version of terminal/ after a push.
+"""Make sure a visitor gets the newest logic after a push.
 
 Streamlit re-reads the page files on every visit, but keeps imported folders in memory
 until the server restarts. So after a push, new pages could run with old logic. This

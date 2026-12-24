@@ -16,6 +16,7 @@ A macro dashboard for UK and US markets, with a gilt and swap market-making simu
 | Commodities, Equities | Performance, volatility, sector rotation and market breadth |
 | Flow simulator | Price gilt and swap trades against rival dealers, hedge the risk, and see where the P&L came from |
 | Flow lab | Run thousands of client trades under different rules: when to hedge, what with, how many dealers, how to quote |
+| Trend algo | A noise filter on 10-year gilt yields, built and tested one step at a time. Work in progress |
 | Trade ideas | Log a call with a target and stop. It is scored against real daily highs and lows |
 
 ## The rates desk

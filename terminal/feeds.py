@@ -265,6 +265,16 @@ def _boe_sheet_months(blob: bytes) -> pd.DataFrame:
     return frame.dropna(how="all")
 
 
+def sonia_history() -> pd.Series:
+    """The overnight rate since December 2004, stored with the app. The algos use it as the cost of borrowing."""
+    return _stored("sonia.csv")["sonia"]
+
+
+def gilt_history() -> pd.DataFrame:
+    """Gilt yields since 2005, stored with the app, so a backtest gives the same answer every time."""
+    return _stored("gilt_curve.csv")
+
+
 def sonia() -> pd.Series:
     """The overnight rate itself, from the Bank of England via FRED."""
     start = (pd.Timestamp.today() - pd.DateOffset(years=2)).date().isoformat()
