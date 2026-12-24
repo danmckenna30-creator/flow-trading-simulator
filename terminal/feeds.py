@@ -322,7 +322,10 @@ def speculators(code: str) -> pd.Series:
 
 
 def news_dates() -> pd.DataFrame:
-    """Fed decisions, US inflation and US jobs reports, past and scheduled. From the Fed and the Bureau of Labor Statistics."""
+    """Fed decisions, US inflation and US jobs reports, past and scheduled. From the Fed and the Bureau of Labor Statistics.
+
+    planned is False for the Fed's emergency announcements, which nobody could have known about beforehand.
+    """
     return pd.read_csv(DATA / "news_dates.csv", parse_dates=["date"])
 
 

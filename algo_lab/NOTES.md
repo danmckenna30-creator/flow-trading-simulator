@@ -500,6 +500,17 @@ Dan's idea, 24 December 2026: one page where the best version of each idea runs 
 - Its fair tests are still sealed: US 5-year auctions before 2005, and gilts at month end. Write the rules before opening either.
 - Crowd is kept up to date by the daily job in section 7.
 
+**Typing an idea (`ask.py`), 24 December 2026.** Dan's idea: the finished ideas are already solved, so type a new one instead of changing boxes.
+
+- `read()` turns the words into a rule and says it back before any result. Anything it can't follow is named, never guessed. The app's AI can
+  have a go when it's stuck, but it only fills in the same form, and that's checked the same way.
+- Price triggers are seen at the close and traded at the next close. Calendar ones are known ahead, so they trade at that day's close. One
+  trade at a time. Emergency Fed meetings don't count for "before a Fed meeting", because nobody knew.
+- Everything runs up to the end of 2019 and gets the same six checks. Every different idea typed counts as a try.
+- 2020 onwards opens only for an idea that passes all six, and only once. To pass: makes money, beats 95% of random picks, under a 5%
+  chance of luck. Auction ideas can't have that go, because auctions after 2019 have already been looked at.
+- UK bonds at month end are refused, because that's the sealed test above.
+
 ## 7. Crowd game: the computer finds it, Dan decides
 
 Dan's idea, 24 December 2026: spotting hype takes human judgement, so mix the two.

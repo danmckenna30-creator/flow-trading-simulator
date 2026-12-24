@@ -79,7 +79,7 @@ def test_lab_counts_tries_and_can_be_put_back(monkeypatch):
     monkeypatch.setattr(feeds, "yahoo", lambda *a: pd.DataFrame())
     from algo_lab import lab
     tried = lab.IDEAS["Crowd"].tried
-    app = run("lab.py")
+    app = run("lab.py", lab_view="Finished ideas")
     text = lambda: " ".join(m.value for m in app.markdown)
     assert not app.exception and "0 by you just now" in text() and str(tried) in text()
     pick = lambda label: next(s for s in app.selectbox if s.label == label)
@@ -88,6 +88,46 @@ def test_lab_counts_tries_and_can_be_put_back(monkeypatch):
     assert not app.exception and "1 by you just now" in text() and str(tried + 1) in text()
     app = button(app, "Put our best version back").click().run()
     assert not app.exception and pick("Wait for, days").value == 21 and "1 by you just now" in text()
+    st.cache_resource.clear()
+
+
+def test_typing_an_idea(monkeypatch):
+    import streamlit as st
+    from algo_lab import ask
+    from terminal import ai, live, store
+    st.cache_resource.clear()
+    days, saved = pd.bdate_range("1995-01-02", "2024-12-31"), {}
+    rng = np.random.default_rng(1)
+    series = {m.name: pd.Series(100 * np.exp(np.cumsum(rng.normal(0, .01, len(days)))), days) for m in ask.MARKETS}
+    month = pd.Series(range(len(days)), days).groupby(days.to_period("M")).last()
+    gain = np.zeros(len(days))
+    gain[np.minimum(month.to_numpy()[:-1] + 1, len(days) - 1)] = 0.03                   # a real effect: up 3% just after month end
+    series["gold"] *= np.exp(np.cumsum(gain))
+    monkeypatch.setattr(live, "ask_data", lambda: (series, ask.events_from(feeds.news_dates(), {})))
+    monkeypatch.setattr(store, "save_user", lambda user, key, value: bool(saved.update({key: [dict(v) for v in value]})) or True)
+    app = run("lab.py", username="dan")
+    text = lambda: " ".join(m.value for m in app.markdown)
+
+    def test_it(words):
+        app.text_input[0].set_value(words)
+        return button(app, "Test it").click().run()
+
+    app = test_it("buy gold when it rains")
+    assert not app.exception and "didn" in text() and "when it rains" in text() and "lab_log" not in saved
+    app = test_it("Sell silver on Mondays, hold 1 day")
+    assert not app.exception and "Sell silver at the close on a Monday" in text() and "Falls short on" in text() and "stay shut" in text()
+    app = test_it("buy gold at month end, hold 2 days")
+    assert not app.exception and "Clears the bar" in text() and len(saved["lab_log"]) == 2
+    app = button(app, "Give it its one go at 2020 onwards").click().run()
+    assert not app.exception and saved["lab_log"][1]["sealed"]["passed"] and "That was its one go" in text()
+    assert not [b for b in app.button if "one go" in b.label]
+    app = test_it("buy gold at the end of the month and hold for 2 days")                # the same idea, so not a new try
+    assert len(saved["lab_log"]) == 2
+    monkeypatch.setattr(ai, "ready", lambda: True)
+    monkeypatch.setattr(ai, "ask", lambda *a, **k: {"side": "buy", "market": "gold", "hold": 3, "when": [{"kind": "weekday", "event": "Friday"}]})
+    app = test_it("get me some shiny stuff before the weekend")
+    app = button(app, "Let the AI have a go at reading it").click().run()
+    assert not app.exception and "Buy gold at the close on a Friday" in text() and "The AI read this one" in text()
     st.cache_resource.clear()
 
 

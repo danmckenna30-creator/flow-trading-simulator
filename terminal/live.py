@@ -76,6 +76,20 @@ def lab_data() -> dict:
     return data
 
 
+@st.cache_resource(ttl=6 * 3600, show_spinner="Loading prices for the lab")
+def ask_data() -> tuple[dict, dict]:
+    """Every market you can type into the lab, and the dates of everything on the calendar."""
+    from algo_lab import ask, lab
+    curves = {"treasuries": feeds.treasury_history(), "gilts": feeds.gilt_history()}
+    series = {m.name: curves[m.curve[0]][m.curve[1]].dropna() for m in ask.MARKETS if m.bond}
+    try:
+        prices = feeds.yahoo([m.ticker for m in ask.MARKETS if m.ticker], "max")
+    except Exception:
+        prices = {}
+    series |= {m.name: prices[m.ticker].where(lambda x: x > 0).dropna() for m in ask.MARKETS if m.ticker and m.ticker in prices}
+    return series, ask.events_from(feeds.news_dates(), {b: feeds.us_auctions(b) for b in lab.BOND_YEARS})
+
+
 def flow_market():
     """Today's gilt and swap yields, and how they have moved together over the last year."""
     with st.spinner("Loading yields"):

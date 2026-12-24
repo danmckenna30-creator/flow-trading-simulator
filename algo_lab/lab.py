@@ -87,7 +87,7 @@ def checks(j: dict, unit: str) -> list[dict]:
         {"check": "Still makes money after costs", "ok": j["average"] > 0, "why": f"Costs take {cost:.2f}{unit}, leaving {show(j['average'])}"},
         {"check": "Beats random picks", "ok": j["beats"] >= 0.95, "why": f"Better than {j['beats']:.0%} of random versions. It needs 95%"},
         {"check": "More than luck", "ok": j["luck"] < j["needed"],
-         "why": f"{luck(j['luck'])} chance it's luck. After {j['tries']} versions tried, it needs to be under {100 * j['needed']:.2g}%"},
+         "why": f"Chance it's luck: {luck(j['luck'])}. After {j['tries']} version{'s' if j['tries'] > 1 else ''} tried, it needs to be under {100 * j['needed']:.2g}%"},
         {"check": "Not down to one good year", "ok": j["without_best"] > 0, "why": f"{show(j['without_best'])} a trade without {j['best_year']}"},
         {"check": "Still working lately", "ok": j["lately"] > 0, "why": f"{show(j['lately'])} a trade since {j['since']:%B %Y}, the last third"}]
 
