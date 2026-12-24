@@ -258,6 +258,15 @@ Step 4, gilts, once:
   close together.
 - It passes if it beats 95% of fakes and has less than a 5% chance of nothing.
 
+Added to step 4 on 24 December 2026, after seeing the auction dates and before looking at any yields around them:
+
+- 231 auctions from 2006 to November 2026, from the DMO's list that Dan downloaded.
+- From April to September 2020 there were so many that 20 of them have no fake day in the same quarter. They are left out of the
+  comparison with fakes, on both sides, and kept in when resampling months. Both parts still have to pass.
+- For information only: the same trade after costs, borrowing at SONIA.
+- Known weaknesses: gilt auctions finish in the morning and the Bank's yield is from the end of the day, so some of any rise may
+  already have gone. The Bank of England was also buying or selling gilts for many of these years. Gilts often follow US yields.
+
 Step 5, live:
 
 - It runs whatever steps 3 and 4 say. Dan's idea.

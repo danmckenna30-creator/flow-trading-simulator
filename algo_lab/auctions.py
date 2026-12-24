@@ -102,3 +102,35 @@ def same_week(yields: pd.Series, auctions, first: str = "1980-01", last: str = "
            "chance_gap": float((a - b <= 0).mean()), "chance_sold": float((a <= 0).mean()), "chance_none": float((b <= 0).mean())}
     out["verdict"] = AUCTION if out["chance_gap"] < 0.05 else WEEK if out["chance_none"] < 0.05 else UNSURE
     return out
+
+
+# ── Step 4: gilts ──────────────────────────────────────────────────────────
+
+GILTS_TO = pd.Timestamp("2026-11-30")
+
+
+def chance_by_month(values: pd.Series, runs: int = 10_000, seed: int = 1) -> float:
+    """Like chance_of_nothing, but resamples whole months, because some gilt auctions are days apart."""
+    months = values.groupby(values.index.to_period("M")).agg(["sum", "count"]).to_numpy()
+    total = months[np.random.default_rng(seed).integers(len(months), size=(runs, len(months)))].sum(axis=1)
+    return float((total[:, 0] / total[:, 1] <= 0).mean())
+
+
+def gilt_test(yields: pd.Series, sold, sets: int = 1000, seed: int = 1) -> dict:
+    """The rise into gilt auctions, next to fake dates. Only the days up to the auction are looked at."""
+    y = yields[yields.index <= GILTS_TO].dropna()
+    path = pd.DataFrame({k: (y.shift(-k) - y.shift(DAYS)) * 100 for k in range(-DAYS, 1)}).dropna()
+    days = pd.DatetimeIndex(sold)
+    days = days[days.isin(path.index)]
+    choices, rng = fake_choices(path.index, days), np.random.default_rng(seed)
+    kept = [k for k, c in enumerate(choices) if len(c)]          # the rest have no quiet day in the same quarter
+    shapes = path.to_numpy()[np.column_stack([rng.choice(choices[k], sets) for k in kept])].mean(axis=1)
+    rise, compared = path.loc[days, 0], path.loc[days[kept]]
+    shape = pd.DataFrame({"real": compared.mean(), "low": np.percentile(shapes, 5, axis=0), "high": np.percentile(shapes, 95, axis=0)})
+    return {"count": len(days), "compared": len(kept), "first": days[0], "last": days[-1], "rise": rise, "shape": shape,
+            "fake": float(shapes[:, -1].mean()), "beats": float((compared[0].mean() > shapes[:, -1]).mean()),
+            "chance_of_nothing": chance_by_month(rise)}
+
+
+def gilts_passed(result: dict) -> bool:
+    return bool(result["beats"] >= 0.95 and result["chance_of_nothing"] < 0.05)
