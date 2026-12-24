@@ -1,4 +1,4 @@
-"""Refresh the list of US Treasury auctions stored in data/.
+"""Refresh the lists of past and coming US Treasury auctions stored in data/.
 
     python scripts/update_auctions.py
 
@@ -34,7 +34,7 @@ def term(text: str) -> str | None:
 def main():
     r = requests.get(URL, timeout=60, params={
         "fields": ",".join([*FIELDS, "inflation_index_security", "floating_rate"]),
-        "filter": "auction_date:gte:2005-01-01,security_type:in:(Note,Bond)", "page[size]": 10000, "sort": "auction_date"})
+        "filter": "auction_date:gte:1979-01-01,security_type:in:(Note,Bond)", "page[size]": 10000, "sort": "auction_date"})
     r.raise_for_status()
     raw = pd.DataFrame(r.json()["data"])
     plain = raw[(raw["inflation_index_security"] != "Yes") & (raw["floating_rate"] != "Yes")]
@@ -44,6 +44,12 @@ def main():
     table = table[held].dropna(subset=["term"])
     table.to_csv(feeds.DATA / "us_auctions.csv", index=False)
     print(table.groupby("term").size().to_dict(), table["date"].min(), table["date"].max())
+
+    coming = feeds.auction_calendar()
+    if coming.empty:
+        raise SystemExit("No calendar came back, so the stored one was left alone.")
+    coming.to_csv(feeds.DATA / "us_auction_calendar.csv", index=False)
+    print("Coming up:", [f"{d:%d %b %Y}" for d in coming["date"]])
 
 
 if __name__ == "__main__":

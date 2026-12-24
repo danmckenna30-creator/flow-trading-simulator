@@ -64,3 +64,41 @@ def test(yields: pd.Series, auctions, sets: int = 1000, seed: int = 1) -> dict:
 
 def passed(result: dict) -> bool:
     return bool(result["beats"]["total"] >= 0.95 and result["chance_of_nothing"] < 0.05)
+
+
+# ── Step 3a: is it the auction, or just that week of the month? ─────────────
+
+NOISE_DAYS = 60
+AUCTION, WEEK, UNSURE = "It's the auction", "It's just the week", "Can't tell"
+
+
+def stand_ins(days: pd.DatetimeIndex, auctions: pd.DatetimeIndex, first: str, last: str) -> pd.DatetimeIndex:
+    """One day for each month without an auction: the same trading day of the month as the nearest auction."""
+    months, out = days.to_period("M"), []
+    spots = days.get_indexer(auctions)
+    nth = pd.Series(range(len(days)), days).groupby(months).cumcount()
+    for month in pd.period_range(first, last, freq="M").difference(auctions.to_period("M")):
+        inside = np.flatnonzero(months == month)
+        if len(inside):
+            nearest = auctions[np.abs(auctions - (month.start_time + pd.Timedelta(days=14))).argmin()]
+            spot = inside[min(nth[nearest], len(inside) - 1)]
+            if np.abs(spots - spot).min() > DAYS:
+                out.append(days[spot])
+    return pd.DatetimeIndex(out)
+
+
+def same_week(yields: pd.Series, auctions, first: str = "1980-01", last: str = "2008-12", runs: int = 10_000, seed: int = 1) -> dict:
+    """The rise into auctions, next to the same week in months that had none."""
+    usual = yields.diff().rolling(NOISE_DAYS).std().shift(DAYS) * 100
+    rise = (yields - yields.shift(DAYS)) * 100
+    table = pd.DataFrame({"rise": rise, "size": rise / usual}).dropna()
+    auctions = pd.DatetimeIndex(auctions)
+    auctions = auctions[(auctions.to_period("M") >= first) & (auctions.to_period("M") <= last) & auctions.isin(table.index)]
+    sold, none = table.loc[auctions], table.loc[stand_ins(table.index, auctions, first, last)]
+
+    rng = np.random.default_rng(seed)
+    a, b = (t["size"].to_numpy()[rng.integers(len(t), size=(runs, len(t)))].mean(axis=1) for t in (sold, none))
+    out = {"sold": sold, "none": none, "gap": float(sold["size"].mean() - none["size"].mean()),
+           "chance_gap": float((a - b <= 0).mean()), "chance_sold": float((a <= 0).mean()), "chance_none": float((b <= 0).mean())}
+    out["verdict"] = AUCTION if out["chance_gap"] < 0.05 else WEEK if out["chance_none"] < 0.05 else UNSURE
+    return out

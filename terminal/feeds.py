@@ -8,6 +8,7 @@ from __future__ import annotations
 import io
 import logging
 import time
+import xml.etree.ElementTree as ET
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
@@ -23,6 +24,7 @@ log = logging.getLogger(__name__)
 DATA = Path(__file__).resolve().parents[1] / "data"
 FRED = "https://fred.stlouisfed.org/graph/fredgraph.csv"
 BOE = "https://www.bankofengland.co.uk/-/media/boe/files/statistics/yield-curves/"
+CALENDAR = "https://home.treasury.gov/system/files/221/Tentative-Auction-Schedule.xml"
 HEADERS = {"User-Agent": "Mozilla/5.0"}
 
 
@@ -280,10 +282,49 @@ def treasury_history() -> pd.DataFrame:
     return _stored("ust_curve.csv")
 
 
-def us_auctions(term: str) -> pd.DatetimeIndex:
+def treasury_since_1979() -> pd.Series:
+    """The 10-year yield alone, going back further, for checks that need the years before 2005."""
+    return pd.concat([_stored("ust_10y_early.csv")["10Y"], treasury_history()["10Y"]]).dropna()
+
+
+def fed_funds(latest: bool = False) -> pd.Series:
+    """The US overnight rate, stored with the app. latest adds the newest days if FRED answers."""
+    stored = _stored("fed_funds.csv")
+    if latest:
+        try:
+            new = fred(["DFF"], stored.index[-1].date().isoformat()).dropna().set_axis(["fed_funds"], axis=1)
+            stored = _merge(stored, new)
+        except Exception as e:
+            log.warning("Fed funds failed: %s", type(e).__name__)
+    return stored["fed_funds"]
+
+
+def us_auctions(term: str, start: str = "2005-01-01") -> pd.DatetimeIndex:
     """The days the US sold bonds of one length, such as 10Y. Built by scripts/update_auctions.py."""
     table = pd.read_csv(DATA / "us_auctions.csv", parse_dates=["date"])
-    return pd.DatetimeIndex(table.loc[table["term"] == term, "date"])
+    return pd.DatetimeIndex(table.loc[(table["term"] == term) & (table["date"] >= start), "date"])
+
+
+def auction_calendar() -> pd.DataFrame:
+    """Ordinary 10-year auctions in the US Treasury's own calendar, a few months ahead.
+
+    Each new calendar drops the old dates, so the stored copy is kept and the new one replaces
+    only the stretch it covers. If the download fails, the stored copy is used as it is.
+    """
+    path = DATA / "us_auction_calendar.csv"
+    stored = pd.read_csv(path, parse_dates=["date"]) if path.exists() else pd.DataFrame({"date": pd.to_datetime([])})
+    try:
+        r = requests.get(CALENDAR, timeout=20, headers=HEADERS)
+        r.raise_for_status()
+        root = ET.fromstring(r.content)
+        rows = [{e.tag: e.text for e in row} for row in root.iter("AuctionCalendarDate")]
+        dates = pd.to_datetime([w["AuctionDate"] for w in rows if w.get("SecurityTermWeekYear") == "10-Year" and w.get("TIPS") == "N"])
+        first, last = pd.Timestamp(root.findtext("StartDate")), pd.Timestamp(root.findtext("EndDate"))
+        kept = stored["date"][(stored["date"] < first) | (stored["date"] > last)]
+        return pd.DataFrame({"date": sorted({*kept, *dates})})
+    except Exception as e:
+        log.warning("Auction calendar failed: %s", type(e).__name__)
+        return stored
 
 
 def fund_positions() -> pd.DataFrame:
