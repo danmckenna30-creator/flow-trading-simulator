@@ -366,6 +366,48 @@ Result of step 2, run once on 24 December 2026 (978 big moves from December 2001
 - One run. 2015 onwards is unopened for this idea, so a properly different version could still get a fair test there.
 - Ideas for a new version, not started: real headlines, or first copying the published result by ranking markets against each other.
 
+## 5. Riding the crowd in shares (collecting data)
+
+**Question:** when a share climbs with no news and a crowd piling in, can you ride it, get off before it falls, and then bet against it?
+Dan's idea, moved from commodities because shares have more small investors and company news can be checked.
+
+| Step | What it does | State |
+| --- | --- | --- |
+| 1 | Collect company lists, prices, news filings and Wikipedia lookups | Lists done |
+| 2 | Check the signal on counts only: how many rides, and in which companies | |
+| 3 | Early years: compare the ways of getting off | |
+| 4 | Middle years, with only the best one | |
+| 5 | Final years, once | |
+
+Plan, written on 24 December 2026 before looking at any returns. The sizes in the signal can still change in step 2, using counts only:
+
+- US companies in the S&P 500 (big) and the S&P 400 and 600 (smaller), using the list as it stood each July. That avoids picking
+  today's survivors.
+- Climbs only, because small investors mostly buy what grabs them and can only sell what they own.
+- A ride starts when all three are true. **Big climb:** up over 21 trading days by at least a normal month more than its sector.
+  **No news:** less than half of that came around a company filing, counted from four trading days before to one day after, because
+  companies have four business days to file. **Crowd:** Wikipedia lookups over five days are at least double their usual, which is the
+  middle value of the eight weeks before, as in Da, Engelberg and Gao (2011).
+- Get in at the next day's close. Every ride ends within 63 trading days.
+- Ways of getting off:
+  1. The crowd leaves: five-day lookups fall to half their peak.
+  2. The price slips: 10% below its highest close, as in Han, Zhou and Zhu.
+  3. Time's up: ten trading days, about how long the Google effect lasted.
+  4. Slices: a third at each of those.
+  5. In and out, Dan's version: sell after a 20% gain, get back in once it is up another sixth, and repeat, with the 10% slip rule too.
+- To compare with: never getting off early, betting against it straight away, and betting against it only after getting off.
+- Riding and betting against from the same day are mirror images, so only the timing can make both work.
+- The best way of getting off in the early years, by average profit for the risk, is the only one that goes on. Say how many were tried.
+- Built-in check: papers find this is stronger in smaller companies. If it only works in big ones, be suspicious.
+- Rough split: early years to the end of 2019, middle years 2020 to 2022, final years 2023 onwards.
+
+Known problems:
+
+- **Missing companies.** Of 60 picked at random from each 2016 list, Yahoo has July 2016 prices for 44 big and 42 smaller ones. For 2022
+  it is 53 and 47. Some only changed ticker and can be found. The rest were bought or went bust, and leaving them out can skew things.
+- The S&P 600 lists start in 2019 and are patchy until 2024, so they need cleaning or leaving out.
+- Wikipedia lookups start in July 2015.
+
 ## Later
 
 - Dan's idea: estimate fair value before the official number is known, and trade on the gap. The Bank's yield is a record of
