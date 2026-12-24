@@ -151,6 +151,15 @@ Results of step 3, 24 December 2026. Two runs, three ways each. "Beats" is the s
   for the mock. The fakes make it look more certain than that.
 - 2020 onwards has not been opened.
 
+The one fair test of "Big switches only", written on 24 December 2026 before running it:
+
+- Seven markets nobody has looked at here: sugar, coffee, cotton, cocoa, soybeans, platinum and live cattle.
+- One way, one run, every year to the end of 2019. Same mix, same 30%, same 5 days, same kind of fake levels. Nothing changed.
+- It passes only if both are true: it beats 95% of the fakes, and resampling whole months gives less than a 5% chance that the true
+  effect is zero or less. The second is there because the fakes made the last results look too certain.
+- If it passes, step 4 works out how to trade it after costs. If it fails, the trading idea is closed and the map stays.
+- Alongside, and not part of the pass mark: does the map match what funds held in these markets too?
+
 Found in step 1, 24 December 2026:
 
 - Share of trend money by look-back: 20 days 12%, 50 days 23%, 100 days 20%, 200 days 13%, 250 days 32%.
