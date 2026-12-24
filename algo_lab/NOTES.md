@@ -10,8 +10,8 @@ One algo at a time. Each gets its own file here and its own page in the app.
 | --- | --- | --- |
 | 1 | Turn yields into profit | Done |
 | 2 | Run the filter: buy or sell | Done |
-| 3 | Trade smaller when it is noisy | |
-| 4 | Trade a day late and pay costs | |
+| 3 | Handle noisy times: normal, smaller or sit out | Done |
+| 4 | Trade a day late and pay costs | Done |
 | 5 | Test on data it has not seen | |
 
 Decided before seeing any results:
@@ -42,6 +42,21 @@ Found so far, on 2005 to February 2018 only:
   So there is no sign that 10-year gilts trended more than chance. Expect little from the algo, and don't change the look-back to
   chase a better score.
 - Profit check: price moves match a real gilt fund (IGLT) at 2.60% a year against 2.55%, 2008 to February 2018.
+
+First run of steps 3 and 4, 24 December 2026, build data only (March 2006 to February 2018), after costs:
+
+| Version | A year | Risk a year | Return per unit of risk |
+| --- | --- | --- | --- |
+| Trade normally | 1.5% | 7.1% | 0.21 |
+| Smaller when noisy | 1.3% | 7.1% | 0.19 |
+| Sit out when noisy | 0.7% | 5.5% | 0.13 |
+| Buy and hold | 4.8% | 7.1% | 0.68 |
+
+- Luck alone could move any of these by about 4% a year, so none of the three is clearly better than zero, or than each other.
+- All three lost to buying and holding. Yields fell for most of this period, which suited holding.
+- Delay check, trading normally: 1.35% a year trading instantly at the deciding close, 1.49% at the next close. An opening
+  price would fall between the two, so not having one barely matters for a filter this slow.
+- Handling noise cannot rescue a filter with no trend to find.
 
 ## 2. Levels calculator (next, and separate)
 

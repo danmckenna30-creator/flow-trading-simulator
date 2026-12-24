@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from algo_lab import gilts, periods, trend
+from algo_lab import backtest, gilts, periods, trend
 from terminal import feeds
 
 
@@ -86,3 +86,79 @@ def test_stored_history_is_complete_enough_to_backtest():
     y, s = feeds.gilt_history()["10Y"], feeds.sonia_history()
     assert not y.isna().any() and y.index.is_unique and y.index.is_monotonic_increasing
     assert s.index[0] < y.index[0] and not s.isna().any()
+
+
+# ── Step 3 ─────────────────────────────────────────────────────────────────
+
+def calm_then_wild(seed=0):
+    rng = np.random.default_rng(seed)
+    moves = np.concatenate([rng.normal(0, 0.05, 700), rng.normal(0, 0.10, 300)])
+    return pd.Series(moves.cumsum() + 5, index=pd.bdate_range("2005-01-03", periods=1000))
+
+
+def test_positions_shrink_or_stop_when_it_gets_noisy():
+    p = trend.positions(calm_then_wild())
+    calm, wild = p.iloc[:200].abs().mean(), p.iloc[-150:].abs().mean()
+    assert (p[trend.NORMAL].abs() == 1).all()
+    assert wild[trend.SMALLER] == pytest.approx(0.5, abs=0.1) and calm[trend.SMALLER] == pytest.approx(1, abs=0.15)
+    assert wild[trend.SIT_OUT] == 0 and calm[trend.SIT_OUT] > 0.4
+    assert p.abs().max().max() <= trend.BIGGEST
+
+
+def test_position_sizes_never_use_the_future():
+    y = calm_then_wild()
+    known = trend.positions(y.iloc[:800])
+    pd.testing.assert_frame_equal(trend.positions(y).iloc[:len(known)], known)
+
+
+# ── Step 4 ─────────────────────────────────────────────────────────────────
+
+DAYS = pd.bdate_range("2020-01-06", periods=6)          # Monday to the next Monday
+
+
+def daily(*values):
+    return pd.Series(values, index=DAYS, dtype=float)
+
+
+def test_a_decision_waits_a_day_before_it_trades():
+    wanted, profit = daily(0, 1, 1, 1, 1, 1), daily(1, 10, 100, 1000, 10000, 100000)
+    r = backtest.run(wanted, profit, daily(*[0.08] * 6), cost_bp=0)
+    # Decided on Tuesday's close, traded at Wednesday's close, so Thursday is the first day that counts.
+    assert r["net"].tolist() == [0, 0, 0, 1000, 10000, 100000]
+
+
+def test_every_trade_pays_and_a_flip_pays_twice():
+    r = backtest.run(daily(1, 1, -1, -1, 0, 0), daily(*[0.0] * 6), daily(*[0.08] * 6), cost_bp=0.3)
+    assert r["traded"].tolist() == [0, 1, 0, 2, 0, 1]
+    assert -r["net"].sum() == pytest.approx(4 * 0.3 * 0.08)
+
+
+def test_profit_equals_cash_plus_positions():
+    """Keep the books a second way: a bank balance, and the value of what is held."""
+    rng = np.random.default_rng(3)
+    index = pd.bdate_range("2020-01-01", periods=300)
+    price = pd.Series(100 + rng.normal(0, 0.4, 300).cumsum(), index)
+    wanted = pd.Series(rng.choice([-1.0, 0.0, 0.5, 1.0], 300), index)
+    r = backtest.run(wanted, price.diff().fillna(0), pd.Series(0.08, index))
+    cash = units = 0.0
+    for k in range(300):
+        target = wanted.iloc[k - 1] if k else 0.0
+        cash -= (target - units) * price.iloc[k] + abs(target - units) * backtest.COST_BP * 0.08
+        units = target
+        assert cash + units * price.iloc[k] == pytest.approx(r["net"].iloc[:k + 1].sum())
+
+
+def test_scores():
+    net = pd.Series([1.0, -3.0, 1.0, 2.0] * 63)
+    s = backtest.score(pd.DataFrame({"net": net, "cost": 0.01, "held": 1.0}))
+    assert s["years"] == 1 and s["return"] == pytest.approx(63) and s["cost"] == pytest.approx(2.52)
+    assert s["worst_fall"] == pytest.approx(-3) and s["ratio"] == pytest.approx(63 / (net.std() * 252 ** 0.5))
+
+
+def test_every_version_is_compared_over_the_same_days():
+    history = periods.period(feeds.gilt_history(), "build")
+    r = trend.compare(history, feeds.sonia_history())
+    first = r[trend.NORMAL].index
+    assert all(x.index.equals(first) for x in r.values()) and first[-1] <= periods.BUILD_END
+    assert r[trend.HOLD]["traded"].sum() == 1 and (r[trend.NORMAL]["held"].iloc[2:].abs() == 1).all()
+    assert set(r) == {trend.NORMAL, trend.SMALLER, trend.SIT_OUT, trend.HOLD}

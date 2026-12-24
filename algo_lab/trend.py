@@ -1,4 +1,4 @@
-"""Step 2. The filter that turns noisy yields into buy or sell.
+"""Steps 2 and 3. The filter that turns noisy yields into buy or sell, and how much to trade.
 
 Today's yield minus the yield 100 days ago is the sum of the last 100 daily moves. Divide by
 100 and it is their average. Averaging is a low-pass filter: the day-to-day noise mostly
@@ -9,7 +9,16 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-LOOKBACK = 100      # days. Chosen before seeing any results. See NOTES.md
+from . import backtest, gilts
+
+# All chosen before seeing any results. See NOTES.md
+LOOKBACK = 100         # days
+NOISE_DAYS = 60        # days used to measure how noisy it is now
+USUAL_NOISE = 5.0      # bp a day
+BIGGEST = 2.0          # never hold more than this many units
+
+NORMAL, SMALLER, SIT_OUT = "Trade normally", "Smaller when noisy", "Sit out when noisy"
+HOLD = "Buy and hold"
 
 
 def drift(yields: pd.Series, lookback: int = LOOKBACK) -> pd.Series:
@@ -47,3 +56,32 @@ def range_from_noise(yields: pd.Series, lookback: int = LOOKBACK, runs: int = 40
         fake = pd.Series(np.cumsum(rng.standard_normal(len(yields))) / 100)
         scores.append(signal_to_noise(fake, lookback))
     return tuple(np.percentile(scores, [5, 95]))
+
+
+# ── Step 3: how much ───────────────────────────────────────────────────────
+
+def noise(yields: pd.Series) -> pd.Series:
+    """How much yields have wobbled a day lately, in bp."""
+    return (yields.diff() * 100).rolling(NOISE_DAYS).std()
+
+
+def positions(yields: pd.Series) -> pd.DataFrame:
+    """The position each version wants at each close. +1 is one unit bought, -1 is one unit sold.
+
+    They all make the same call on direction. Only the size changes. They start together, once
+    there is a year of noise to compare with.
+    """
+    now, call = noise(yields), decide(yields)
+    noisiest_quarter = now.expanding(min_periods=250).quantile(0.75)      # only days seen so far
+    out = pd.DataFrame({NORMAL: call,
+                        SMALLER: call * (USUAL_NOISE / now).clip(upper=BIGGEST),
+                        SIT_OUT: call.where(now <= noisiest_quarter, 0.0)})
+    return out[noisiest_quarter.reindex(out.index).notna()]
+
+
+def compare(history: pd.DataFrame, sonia: pd.Series) -> dict[str, pd.DataFrame]:
+    """Every version, and buying and holding, over exactly the same days."""
+    yields, wanted = history["10Y"], positions(history["10Y"])
+    profit = gilts.daily_profit(history, sonia)["total"].loc[wanted.index[0]:]
+    wanted[HOLD] = 1.0
+    return {name: backtest.run(wanted[name], profit, gilts.value_of_a_bp(yields)) for name in wanted}

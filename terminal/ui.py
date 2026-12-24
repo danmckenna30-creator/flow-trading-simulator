@@ -37,6 +37,7 @@ table.t {{ width: 100%; border-collapse: collapse; font-size: .9rem; margin: 0; 
 .t td {{ text-align: right; border: 0; border-bottom: 1px solid {LINE}; padding: .17rem 0 .17rem .8rem; line-height: 1.45; }}
 .t td.n {{ font-family: {NUMBERS}; font-size: .86rem; white-space: nowrap; }}
 .t th.l, .t td.l {{ text-align: left; padding-left: 0; }}
+.t th.l:not(:first-child), .t td.l:not(:first-child) {{ padding-left: .9rem; }}
 .t tr.g td {{ color: {AMBER}; font-weight: 600; text-align: left; padding: .5rem 0 .15rem; }}
 .t tr.total td {{ border-top: 1px solid {RULE}; font-weight: 600; }}
 .t svg {{ display: block; margin-left: auto; }}

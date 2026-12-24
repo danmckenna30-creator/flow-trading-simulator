@@ -25,6 +25,12 @@ def bond_price(yield_pct, coupon_pct, years: float = YEARS):
     return np.asarray(coupon_pct, float) / 2 * annuity + 100 * discount
 
 
+def value_of_a_bp(yield_pct: pd.Series) -> pd.Series:
+    """How much the price moves, in %, when the yield moves 1bp."""
+    up, down = bond_price(yield_pct + 0.005, yield_pct), bond_price(yield_pct - 0.005, yield_pct)
+    return pd.Series(down - up, yield_pct.index)
+
+
 def daily_profit(gilts: pd.DataFrame, sonia: pd.Series) -> pd.DataFrame:
     """Each row is the profit from the previous close to that day's close."""
     y = gilts["10Y"]
