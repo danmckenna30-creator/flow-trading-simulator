@@ -3,6 +3,7 @@ import os
 import sys
 
 import fresh_code
+import fresh_pages
 
 
 def test_a_push_replaces_the_code_in_memory(tmp_path, monkeypatch):
@@ -34,3 +35,27 @@ def test_code_loaded_before_this_check_existed_is_replaced_too(tmp_path, monkeyp
     importlib.import_module("unmarked_package")
     assert fresh_code.refresh("unmarked_package", folder)
     del sys.modules["unmarked_package"]
+
+
+def test_a_push_replaces_the_pages_in_memory(tmp_path, monkeypatch):
+    (tmp_path / "views").mkdir()
+    for name in ("dashboard.py", "views/one.py"):
+        (tmp_path / name).write_text("old")
+    cleared = []
+    monkeypatch.setattr(fresh_pages, "_seen", {})
+    monkeypatch.setattr(fresh_pages, "_forget", lambda: cleared.append(1))
+    assert not fresh_pages.refresh(tmp_path) and len(cleared) == 1
+    assert not fresh_pages.refresh(tmp_path) and len(cleared) == 1
+    page = tmp_path / "views/one.py"
+    later = page.stat().st_mtime_ns + 5_000_000_000
+    os.utime(page, ns=(later, later))
+    assert fresh_pages.refresh(tmp_path) and len(cleared) == 2
+    assert not fresh_pages.refresh(tmp_path)
+    (tmp_path / "views/two.py").write_text("a new page")
+    assert fresh_pages.refresh(tmp_path)
+
+
+def test_streamlit_still_keeps_page_files_where_we_clear_them():
+    from streamlit.runtime import Runtime
+    import inspect
+    assert "self._script_cache = ScriptCache()" in inspect.getsource(Runtime.__init__)

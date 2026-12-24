@@ -4,8 +4,8 @@ Dan is learning as he builds. He knows markets and is not a strong coder. Explai
 before editing.
 
 ## Layout
-- `dashboard.py` sets up the page list. Nothing else. It calls `fresh_code.py` first, so a push replaces the `terminal/` and
-  `algo_lab/` code Streamlit keeps in memory.
+- `dashboard.py` sets up the page list. Nothing else. It calls `fresh_pages.py` and `fresh_code.py` first, so a push
+  replaces the pages and code Streamlit keeps in memory.
 - `terminal/` holds the logic. `feeds.py`, `signals.py`, `flow.py`, `flow_lab.py` and `ideas.py` are plain Python and must never
   import Streamlit, so algos and tests can use them. `flow.py` is the rates desk you play. `flow_lab.py` runs it many times.
 - `terminal/live.py` caches the feeds for pages. `ui.py` is the shared look. `ai.py` is the only place that calls OpenAI.

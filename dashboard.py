@@ -4,9 +4,12 @@ from pathlib import Path
 import streamlit as st
 
 import fresh_code
+import fresh_pages
 
+ROOT = Path(__file__).resolve().parent
+fresh_pages.refresh(ROOT)
 for folder in ("terminal", "algo_lab"):
-    fresh_code.refresh(folder, Path(__file__).resolve().parent / folder)
+    fresh_code.refresh(folder, ROOT / folder)
 
 from terminal import ui  # noqa: E402  (has to come after the refresh)
 
