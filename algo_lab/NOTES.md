@@ -68,4 +68,7 @@ Ideas to test: the yield where trend funds using common look-backs would switch 
 ## Later
 
 - Momentum calculator: how much of a move is explained by Treasuries and rate expectations, and how much is people chasing.
+- Dan's idea: estimate fair value before the official number is known, and trade on the gap. The Bank's yield is a record of
+  prices traders already saw, so it can't be used for that. It could work where a number really is news (such as CPI), or where one
+  market is slower to move than another it follows.
 - A model with more inputs, added one at a time and kept only if they help on unseen data.
