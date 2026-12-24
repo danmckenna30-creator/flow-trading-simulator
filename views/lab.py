@@ -19,7 +19,8 @@ ui.section("Running live", "Profit so far, % of the amount traded, after costs. 
 gilts, treasuries, _, sonia = live.rates()
 funds, calendar = live.auction_inputs()
 overnight = pd.concat([data["sonia"], sonia[sonia.index > data["sonia"].index[-1]]]) if len(sonia) else data["sonia"]
-books = {"Trend": running.trend_book(gilts, overnight), "Auctions": running.auctions_book(treasuries, funds, calendar)}
+crowds = feeds.crowd_live()
+books = {"Crowd": running.crowd_book(crowds["best"]), "Trend": running.trend_book(gilts, overnight), "Auctions": running.auctions_book(treasuries, funds, calendar)}
 if "history" in data:
     books |= {"Levels": running.levels_book(data["commodities"], data["mix"]), "Momentum": running.momentum_book(data["history"], feeds.news_dates())}
 
@@ -35,10 +36,10 @@ for name in lab.IDEAS:
         rows.append({"Idea": name, "Now": b["doing"], "Trades": f"{b['closed'] + b['open']}",
                      "Profit": (f"{b['profit']:+.2f}%" if b["closed"] + b["open"] else "-", b["profit"])})
     else:
-        rows.append({"Idea": name, "Now": "Not running yet" if name == "Crowd" else "Prices didn't load", "Trades": "-", "Profit": "-"})
+        rows.append({"Idea": name, "Now": "Prices didn't load", "Trades": "-", "Profit": "-"})
 ui.table(rows, left=("Now",), tones=("Profit",), hide=("Trades",))
 ui.source("None of these passed their tests, so expect about nothing. They were frozen on the day, to see what happens on data nobody has seen. "
-          "Crowd needs a daily download of every US share, so it isn't running yet.")
+          f"Crowd is updated every weekday after the US close, and has US shares to {pd.Timestamp(crowds['newest']):%d %B}.")
 
 # ── Try it yourself ────────────────────────────────────────────────────────
 

@@ -154,13 +154,15 @@ def load_user(username: str) -> dict:
     return _safely("load user", action, {})
 
 
-def save_user(username: str, key: str, value) -> None:
+def save_user(username: str, key: str, value) -> bool:
+    """True if it was saved."""
     def action():
         tab = _tab("user_data", ["username", "key", "value"])
         text = json.dumps(value)
         for i, r in enumerate(tab.get_all_records(), start=2):
             if str(r["username"]) == username and r["key"] == key:
                 tab.update_cell(i, 3, text)
-                return
+                return True
         tab.append_row([username, key, text])
-    _safely("save user", action)
+        return True
+    return _safely("save user", action, False)

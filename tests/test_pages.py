@@ -91,6 +91,42 @@ def test_lab_counts_tries_and_can_be_put_back(monkeypatch):
     st.cache_resource.clear()
 
 
+def test_playing_the_crowd_game(monkeypatch):
+    from algo_lab import judge
+    from terminal import store
+    saved = {}
+    monkeypatch.setattr(store, "save_user", lambda user, key, value: bool(saved.update({key: list(value)})) or True)
+    cases = feeds.crowd_cases()
+    app = run("judge.py", username="dan")
+    text = lambda: " ".join(m.value for m in app.markdown)
+    for k in range(3):
+        assert not app.exception and cases[k]["name"] not in text() and cases[k]["day"][:4] + "</" not in text()       # still hidden
+        app = button(app, "Lock it in").click().run()
+        assert app.error                                             # nothing picked yet
+        app.radio[0].set_value(judge.CALLS[k])
+        app.selectbox[0].set_value(judge.REASONS[k])
+        app = button(app, "Lock it in").click().run()
+        assert not app.exception and cases[k]["ticker"] in text() and saved["crowd_calls"][k][:2] == [k, judge.CALLS[k]]
+        app = button(app, "Next one").click().run()
+    app = run("judge.py", username="dan", crowd_calls=saved["crowd_calls"], judge_view="Scores")
+    assert not app.exception and "Computer" in " ".join(m.value for m in app.markdown)
+
+
+def test_calling_a_live_crowd(monkeypatch):
+    from algo_lab import judge
+    days = [str(d.date()) for d in pd.bdate_range("2026-08-03", periods=judge.BEFORE + 2)]
+    case = {"ticker": "ABC", "name": "ABC Company", "day": days[-2], "days": days, "start": judge.BEFORE, "size": "big", "sector": "Energy",
+            "price": [100.0] * len(days), "similar": [100.0] * len(days), "crowd": [1.0] * (judge.BEFORE + 1)}
+    monkeypatch.setattr(feeds, "crowd_live", lambda: {"newest": days[-1], "shares": 800, "game": [case], "best": [case]})
+    app = run("judge.py", judge_view="Live")
+    assert not app.exception and "ABC" in str(app.selectbox[0].options)
+    app.radio[0].set_value(judge.AGAINST)
+    app.selectbox[1].set_value(judge.REASONS[0])
+    app = button(app, "Lock it in").click().run()
+    assert not app.exception and app.session_state["live_calls"][0][:2] == [f"ABC {days[-2]}", judge.AGAINST]
+    assert "Waiting for the next close" in " ".join(m.value for m in app.markdown) and "Nothing to call" in " ".join(m.value for m in app.markdown)
+
+
 def test_entry_point_loads(world):
     app = AppTest.from_file(str(ROOT / "dashboard.py"), default_timeout=60).run()
     assert not app.exception, app.exception[0].value

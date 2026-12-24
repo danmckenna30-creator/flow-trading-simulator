@@ -8,7 +8,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from . import auction_trade, backtest, gilts, level_test, momentum, trend
+from . import auction_trade, backtest, crowd, gilts, level_test, momentum, trend
 
 FROZEN = pd.Timestamp("2026-12-24")
 
@@ -72,3 +72,16 @@ def momentum_book(history: dict, dates: pd.DataFrame) -> dict:
                                "profit": months["side"].iloc[k] * (price.iloc[leave] / price.iloc[spot + 1] - 1) * 100 - 2 * momentum.COST})
     count = sum(t["open"] for t in trades)
     return book(f"In {count} market{'s' if count != 1 else ''}" if count else "Picks at each month end", trades)
+
+
+def crowd_book(found: list[dict]) -> dict:
+    """Ride every crowd the best version finds, with in and out. Followed by scripts/update_crowd.py."""
+    trades = []
+    for c in found:
+        price, similar = (np.array(c[k][c["start"] + 1:][:crowd.LONGEST + 1]) for k in ("price", "similar"))      # in at the next close
+        if len(price) == 0:
+            continue
+        made, day = crowd.in_and_out(price, similar, crowd.COST[c["size"]])
+        trades.append({"open": len(price) <= crowd.LONGEST and day == len(price) - 1, "profit": made * 100})
+    count = sum(t["open"] for t in trades)
+    return book(f"Riding {count} share{'s' if count != 1 else ''}" if count else "Waiting for a crowd", trades)

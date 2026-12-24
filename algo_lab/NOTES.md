@@ -498,7 +498,22 @@ Dan's idea, 24 December 2026: one page where the best version of each idea runs 
 - This isn't proof yet. 5-year auctions are always near the end of the month, when index funds have to buy longer bonds, so it may be
   about month end and not the auction. The yield also switches to the new bond around then, which could make a small fake move.
 - Its fair tests are still sealed: US 5-year auctions before 2005, and gilts at month end. Write the rules before opening either.
-- Crowd isn't live yet. It needs prices and off-exchange trading for about 900 shares every day.
+- Crowd is kept up to date by the daily job in section 7.
+
+## 7. Crowd game: the computer finds it, Dan decides
+
+Dan's idea, 24 December 2026: spotting hype takes human judgement, so mix the two.
+
+- The computer finds early crowds: five days of climbing by at least a normal move, no news, and a crowd three times usual. Dan rides,
+  skips or bets against each one, says how sure he is and why, and can't change it.
+- **Practice:** 300 of the 1,112 past crowds from 2010 to 2019, picked at random, with the name and date hidden so hindsight can't help.
+  2020 onwards is not used. A practice call gets in at the next close and is scored 21 trading days later, against similar shares.
+- **Live:** scripts/update_crowd.py runs every weekday on GitHub and adds new crowds to data/crowd_live.json. It never changes one it has
+  written down. There are three trading days to make a call.
+- **Judging:** 57% of the practice crowds went on to lag, so always betting against gets 57% right with no skill. Dan's calls are
+  compared with the same calls dealt out at random, and need to beat 95% of those. Don't read much into it before about 100 calls.
+- Three scores for every crowd shown: Dan, the computer riding all of them, and both, which rides only the ones Dan would ride.
+- The same job runs the best Crowd version from section 5 live in the algo lab.
 
 ## Later
 

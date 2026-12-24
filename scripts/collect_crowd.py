@@ -42,8 +42,11 @@ def read_day(text: str) -> pd.Series:
     return pd.to_numeric(table.set_index("share")["total"], errors="coerce").dropna()
 
 
-def trading(folder: Path):
+def trading(folder: Path, days=None):
+    """Every day since 2010, or just the days asked for."""
     folder.mkdir(parents=True, exist_ok=True)
+    if days is None:
+        days = pd.bdate_range("2010-01-04", pd.Timestamp.today().normalize() - pd.offsets.BDay(1))
 
     def one(day):
         path = folder / f"{day:%Y%m%d}.pkl"
@@ -58,7 +61,7 @@ def trading(folder: Path):
             pd.concat(parts).groupby(level=0).sum().astype("float32").to_pickle(path)
 
     with ThreadPoolExecutor(6) as pool:
-        list(pool.map(one, pd.bdate_range("2010-01-04", pd.Timestamp.today().normalize() - pd.offsets.BDay(1))))
+        list(pool.map(one, days))
 
 
 # ── Filings ────────────────────────────────────────────────────────────────
@@ -88,7 +91,7 @@ def filings(folder: Path, numbers):
         if found and len(old) <= TOO_MANY:
             pages = [found["filings"]["recent"], *(p for p in map(get, old) if p)]
             days = [d for p in pages for d, form in zip(p["filingDate"], p["form"]) if form in NEWS]
-        path.write_text(json.dumps({"tickers": found["tickers"] if found else [], "days": days}))
+        path.write_text(json.dumps({"tickers": found["tickers"] if found else [], "name": found["name"] if found else None, "days": days}))
 
     with ThreadPoolExecutor(6) as pool:
         list(pool.map(one, numbers))

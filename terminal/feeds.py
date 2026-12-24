@@ -6,6 +6,7 @@ when a feed fails: you get older data with its true date, or an empty result.
 from __future__ import annotations
 
 import io
+import json
 import logging
 import time
 import xml.etree.ElementTree as ET
@@ -328,6 +329,16 @@ def news_dates() -> pd.DataFrame:
 def crowd_rides() -> pd.DataFrame:
     """What every ride in the crowd test made, up to 2019. Built by scripts/run_crowd.py. window 0 is random days."""
     return pd.read_parquet(DATA / "crowd_rides.parquet")
+
+
+def crowd_cases() -> list[dict]:
+    """300 past crowds for the practice game. Built by scripts/make_cases.py."""
+    return json.loads((DATA / "crowd_cases.json").read_text())
+
+
+def crowd_live() -> dict:
+    """Crowds found since December 2026. scripts/update_crowd.py adds to it every weekday."""
+    return json.loads((DATA / "crowd_live.json").read_text())
 
 
 def gilt_auctions(low: int = 8, high: int = 12, start: str = "2005-01-01", smallest: float = 1000) -> pd.DatetimeIndex:
