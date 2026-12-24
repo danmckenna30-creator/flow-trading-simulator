@@ -99,8 +99,8 @@ before them? Public information only.
 | Step | What it does | State |
 | --- | --- | --- |
 | 1 | Map the levels, and check the map against what funds really held | Done |
-| 2 | Find the clusters, where several switch at nearly the same yield | |
-| 3 | Test whether anything happens there, compared with random levels | |
+| 2 | Add up how much trend money is forced to switch each day | |
+| 3 | Test whether the price keeps going, compared with fake levels | |
 | 4 | Only if it does: trade it, with costs, and sit the exams | |
 
 Decided for step 1 on 24 December 2026, before running it:
@@ -116,6 +116,23 @@ Decided for step 1 on 24 December 2026, before running it:
 - Nothing here looks at profit.
 - Assumption: funds trade gilts much as they trade these markets. Nobody publishes positions in gilts, so this can't be checked.
 - Gilts have been seen up to November 2026. The final exam, if it gets that far, is on US Treasuries.
+
+Changed on 24 December 2026, before testing anything: steps 2 to 4 use the seven commodities and not gilts, because real fund
+positions can be seen there. Clusters are dropped. Adding up the money that switches each day does the same job with no extra setting.
+
+Rules for steps 2 and 3, written before running them:
+
+- Forced trading each day is the sum of each type's share when it switches, + for buying and - for selling. The mix is the one from
+  step 1.
+- Three ways to count it: every switch the same, weighted by money, and only days when at least 30% of the money switches.
+  Weighted by money is the main one.
+- Measure the move from that day's close to the close 5 trading days later, in the direction funds have to trade, divided by the
+  market's normal daily move over the 60 days before. The day of the switch never counts.
+- Compare with 500 sets of fake levels: the same levels moved up or down by 2 to 8 normal days' moves.
+- Build on data to the end of 2014. Mock exam on 2015 to 2019. 2020 onwards stays locked.
+- To go on to step 4, the main one has to beat 95% of the fakes on the build years and again in the mock.
+- Count every test run, and say how many there were next to any result.
+- Known weakness: Yahoo's front-month prices jump when the contract rolls. The fake levels suffer the same jumps.
 
 Found in step 1, 24 December 2026:
 
