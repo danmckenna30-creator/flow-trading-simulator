@@ -366,7 +366,7 @@ Result of step 2, run once on 24 December 2026 (978 big moves from December 2001
 - One run. 2015 onwards is unopened for this idea, so a properly different version could still get a fair test there.
 - Ideas for a new version, not started: real headlines, or first copying the published result by ranking markets against each other.
 
-## 5. Riding the crowd in shares (testing the early years)
+## 5. Riding the crowd in shares (finished: the early years failed)
 
 **Question:** when a share climbs with no news and a crowd piling in, can you ride it, get off before it falls, and then bet against it?
 Dan's idea, moved from commodities because shares have more small investors and company news can be checked.
@@ -375,9 +375,9 @@ Dan's idea, moved from commodities because shares have more small investors and 
 | --- | --- | --- |
 | 1 | Collect company lists, prices, news filings and off-exchange trading | Done |
 | 2 | Check the signal on counts only: how many rides, and in which companies | Done. 2,398 rides, nothing changed |
-| 3 | Early years: compare the ways of getting off | |
-| 4 | Middle years, with only the best one | |
-| 5 | Final years, once | |
+| 3 | Early years: compare the ways of getting off | Done. Failed |
+| 4 | Middle years, with only the best one | Not opened |
+| 5 | Final years, once | Not opened |
 
 Plan, written on 24 December 2026 before looking at any returns. The sizes in the signal can still change in step 2, using counts only:
 
@@ -428,6 +428,28 @@ First run of the early years, and a mistake found in it, 24 December 2026:
   companies before they joined the index. Those went up 23% a year against 16% for members, because rising a lot is how you get in. So
   every ride was being compared with future winners.
 - Fixed by only averaging companies in the index at the time, with a test. Nothing else changed. The rerun is run two.
+
+Result, run two on 24 December 2026 (2,350 rides, October 2010 to August 2019): **failed.**
+
+| Choice | Average | Bad ride (1 in 20) | Beats random climbs |
+| --- | --- | --- | --- |
+| Crowd leaves | -0.46% | -6% | 16% |
+| Price slips 10% | -0.53% | -13% | 8% |
+| Two weeks | -0.41% | -7% | 23% |
+| Slices | -0.47% | -8% | 10% |
+| In and out (picked, best for its swing) | -0.42% | -13% | 19% |
+| Never get off early | -0.64% | -17% | 7% |
+| Bet against straight away | -0.27% | -10% | 57% |
+
+- Costs average about 0.3% a trade, so before costs everything is close to zero, riding and betting against alike.
+- In and out had a 94% chance of no real profit. It needed under 5%.
+- Getting off early cuts the bad rides, but because you're in for less time and not because the timing is good.
+- Smaller companies did worse for riders than big ones, -0.92% against -0.42% if you never get off. That is the direction the papers
+  predict, but too small to pay for betting against.
+- Fairness check: 3,857 rides on random days made -0.07%, give or take 0.35%, against costs of about 0.3%.
+- About 3 in 10 members of the old lists are missing, mostly bought or bust. Both would matter most for the wildest shares.
+- Why the papers found more: they look at far smaller shares, the single most-bought ones each day, or data that isn't free.
+- Two runs, five ways of getting off. 2020 onwards is unopened for this idea.
 
 Known problems:
 

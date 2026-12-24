@@ -5,6 +5,7 @@ import pytest
 
 from algo_lab import crowd as c
 from algo_lab.periods import Locked
+from terminal import feeds
 
 FLAT, CALM = np.ones(120), np.full(120, 3.0)
 
@@ -126,3 +127,18 @@ def test_later_years_are_locked():
     for name in ("middle", "final"):
         with pytest.raises(Locked):
             c.stretch(t, name)
+
+
+def test_collecting_reads_files_and_follows_renamed_companies():
+    from scripts.collect_crowd import read_day, ticker_now
+    day = read_day("Date|Symbol|ShortVolume|ShortExemptVolume|TotalVolume|Market\n20210127|GME|10|0|250|Q\n20210127|BRK/B|1|0|40.5|N\n3")
+    assert day.to_dict() == {"GME": 250, "BRK/B": 40.5} and read_day("").empty
+    assert ticker_now("FB", {"tickers": ["META"]}) == "META" and ticker_now("BRK.B", {"tickers": ["BRK-B", "BRK-A"]}) == "BRK-B"
+    assert ticker_now("GONE", {"tickers": []}) is None and ticker_now("GONE", None) is None
+
+
+def test_company_lists_are_usable():
+    lists = pd.read_csv(feeds.DATA / "share_lists.csv")
+    count = lists.groupby(["size", "year"]).size()
+    assert count["big"].between(495, 510).all() and count["smaller"].between(340, 405).all()
+    assert not lists.duplicated(["year", "size", "ticker"]).any()

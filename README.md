@@ -20,6 +20,7 @@ A macro dashboard for UK and US markets, with a gilt and swap market-making simu
 | Levels | Where trend funds would switch sides in 10-year gilts, checked against 20 years of reported positions. The map works. Trading on it did not |
 | Auctions | Do US 10-year yields rise into an auction and fall after it? Yes in the US since 2005, but not in gilts, so probably luck. Tracked live from January 2027 |
 | Momentum | Scores each commodity's last month: was there a good reason, or are people chasing? Betting against the chasing didn't work |
+| Crowd | When small investors pile into a share with no news, can you ride it and get off in time? 2,350 rides say no, once you pay costs |
 | Trade ideas | Log a call with a target and stop. It is scored against real daily highs and lows |
 
 ## The rates desk

@@ -29,6 +29,7 @@ pages = [
     st.Page("views/levels.py", title="Levels", url_path="levels"),
     st.Page("views/auctions.py", title="Auctions", url_path="auctions"),
     st.Page("views/momentum.py", title="Momentum", url_path="momentum"),
+    st.Page("views/crowd.py", title="Crowd", url_path="crowd"),
     st.Page("views/ideas.py", title="Trade ideas", url_path="ideas"),
 ]
 if signed_in:
