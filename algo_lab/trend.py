@@ -65,13 +65,13 @@ def noise(yields: pd.Series) -> pd.Series:
     return (yields.diff() * 100).rolling(NOISE_DAYS).std()
 
 
-def positions(yields: pd.Series) -> pd.DataFrame:
+def positions(yields: pd.Series, lookback: int = LOOKBACK) -> pd.DataFrame:
     """The position each version wants at each close. +1 is one unit bought, -1 is one unit sold.
 
     They all make the same call on direction. Only the size changes. They start together, once
     there is a year of noise to compare with.
     """
-    now, call = noise(yields), decide(yields)
+    now, call = noise(yields), decide(yields, lookback)
     noisiest_quarter = now.expanding(min_periods=250).quantile(0.75)      # only days seen so far
     out = pd.DataFrame({NORMAL: call,
                         SMALLER: call * (USUAL_NOISE / now).clip(upper=BIGGEST),

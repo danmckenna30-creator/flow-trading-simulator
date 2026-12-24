@@ -366,7 +366,7 @@ Result of step 2, run once on 24 December 2026 (978 big moves from December 2001
 - One run. 2015 onwards is unopened for this idea, so a properly different version could still get a fair test there.
 - Ideas for a new version, not started: real headlines, or first copying the published result by ranking markets against each other.
 
-## 5. Riding the crowd in shares (trying to get in earlier)
+## 5. Riding the crowd in shares (finished: close, but failed)
 
 **Question:** when a share climbs with no news and a crowd piling in, can you ride it, get off before it falls, and then bet against it?
 Dan's idea, moved from commodities because shares have more small investors and company news can be checked.
@@ -463,11 +463,40 @@ Getting in earlier, Dan's idea, with rules written before running it:
   to make money after costs.
 - If it passes, that one version gets one go at 2020 to 2022. If not, stop, and those years stay sealed.
 
+Results of both, 24 December 2026:
+
+- Run three, with the news check fixed (2,549 rides): still failed. In and out is still the best of the five at -0.37%, beating 29% of
+  random climbs. The mistake had made little difference.
+- Getting in earlier: **failed, but close.** The best of 150 was to wait 21 days for a crowd of 3 times usual, after a climb of any size,
+  then in and out. It made +0.17% a ride after costs over 1,564 rides. It beat the best of 150 random versions in 92.6% of worlds, and
+  needed 95%. Only 3 of the 150 made money.
+- Being early doesn't help by itself. Waiting 1 day misses 1.4% of the climb and 21 days misses 4.0%, but both end up near -0.3%.
+- 2020 onwards is still sealed for this idea.
+
 Known problems:
 
 - **Missing companies.** Of 60 picked at random from each 2016 list, Yahoo has July 2016 prices for 44 big and 42 smaller ones. For 2022
   it is 53 and 47. Some only changed ticker and can be found. The rest were bought or went bust, and leaving them out can skew things.
 - The S&P 600 lists start in 2019 and are patchy until 2024, so they need cleaning or leaving out.
+
+## 6. The algo lab page
+
+Dan's idea, 24 December 2026: one page where the best version of each idea runs live, and any setting can be changed to see the backtest.
+
+- `lab.py` turns settings into trades for each idea and judges them all the same way. `running.py` is the live books, frozen on 24
+  December 2026. Neither may use sealed years.
+- Six checks: makes money before costs, after costs, beats 95% of random versions, more than luck, not one lucky year, still working in
+  the last third.
+- The luck check gets harder with every version tried, and starts from the number tried before the lab existed. That is what makes it
+  safe to play with. Something that passes all six earns one go at its sealed years, by hand and written down here first.
+- Scanned every setting once, 24 December 2026, before anyone played with it: 516 versions. The tries counts start from there.
+- **Seven versions cleared all six checks, all of them buying after US auctions.** The strongest is the 5-year: buy at the close on
+  auction day and hold five trading days. It made 3.2bp a trade after costs over 261 auctions, with a 0.001% chance of luck. After 516
+  tries it needs to be under 0.01%, so it still clears.
+- This isn't proof yet. 5-year auctions are always near the end of the month, when index funds have to buy longer bonds, so it may be
+  about month end and not the auction. The yield also switches to the new bond around then, which could make a small fake move.
+- Its fair tests are still sealed: US 5-year auctions before 2005, and gilts at month end. Write the rules before opening either.
+- Crowd isn't live yet. It needs prices and off-exchange trading for about 900 shares every day.
 
 ## Later
 

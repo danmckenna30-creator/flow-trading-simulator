@@ -23,7 +23,7 @@ def walk(names, days=520):
 @pytest.fixture(params=["feeds up", "feeds down"])
 def world(request, monkeypatch):
     import streamlit as st
-    st.cache_data.clear()
+    st.cache_data.clear(), st.cache_resource.clear()
     up = request.param == "feeds up"
 
     def down(*a, **k):
@@ -40,7 +40,7 @@ def world(request, monkeypatch):
         monkeypatch.setattr(feeds, "yahoo", lambda *a: pd.DataFrame())
         monkeypatch.setattr(feeds, "yahoo_bars", down)
     yield up
-    st.cache_data.clear()
+    st.cache_data.clear(), st.cache_resource.clear()
 
 
 def run(name, **state):
@@ -70,6 +70,25 @@ def test_auction_tracker_shows_closed_and_open_trades(monkeypatch):
     assert not app.exception, app.exception[0].value
     shown = " ".join(m.value for m in app.markdown)
     assert "Closed" in shown and "1 closed" in shown and "<b class='up'>Open.</b> Sold at" in shown and "10 Feb 2027" in shown
+
+
+def test_lab_counts_tries_and_can_be_put_back(monkeypatch):
+    import streamlit as st
+    st.cache_data.clear(), st.cache_resource.clear()
+    monkeypatch.setattr(feeds.requests, "get", lambda *a, **k: (_ for _ in ()).throw(ConnectionError()))
+    monkeypatch.setattr(feeds, "yahoo", lambda *a: pd.DataFrame())
+    from algo_lab import lab
+    tried = lab.IDEAS["Crowd"].tried
+    app = run("lab.py")
+    text = lambda: " ".join(m.value for m in app.markdown)
+    assert not app.exception and "0 by you just now" in text() and str(tried) in text()
+    pick = lambda label: next(s for s in app.selectbox if s.label == label)
+    app = pick("Wait for, days").set_value(1).run()
+    app = pick("Costs").set_value("Double").run()                    # costs aren't a try
+    assert not app.exception and "1 by you just now" in text() and str(tried + 1) in text()
+    app = button(app, "Put our best version back").click().run()
+    assert not app.exception and pick("Wait for, days").value == 21 and "1 by you just now" in text()
+    st.cache_resource.clear()
 
 
 def test_entry_point_loads(world):

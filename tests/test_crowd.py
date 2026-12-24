@@ -117,14 +117,11 @@ def test_a_filing_tomorrow_cannot_change_today():
 
 def test_a_shorter_wait_spots_a_crowd_sooner():
     close, volume, off, filed, group = market(3)
-    close.iloc[350:, 0] *= np.cumprod(np.full(50, 1.03))
-    volume.iloc[350:, 0] += off.iloc[350:, 0] * 4
-    off.iloc[350:, 0] *= 5
-    first = {}
-    for window in (1, 5, 21):
-        s = c.signals(close, volume, off, filed, group, close.notna(), window=window)
-        first[window] = np.flatnonzero((s["big"] & s["quiet"] & s["crowd"]).iloc[340:, 0].to_numpy())[0] + 340
-    assert first[1] <= 352 and first[1] <= first[5] < first[21]
+    volume.iloc[350:, 0] += off.iloc[350:, 0] * 5
+    off.iloc[350:, 0] *= 6
+    first = {w: int(np.flatnonzero(c.signals(close, volume, off, filed, group, close.notna(), window=w)["crowd"].iloc[340:, 0])[0]) + 340
+             for w in (1, 3, 21)}
+    assert first[1] == 350 and first[1] <= first[3] <= first[21] and first[1] < first[21]
 
 
 def test_a_share_waits_before_riding_again():

@@ -2,6 +2,7 @@
 
     python scripts/run_crowd.py early tables.pkl       the five ways of getting off
     python scripts/run_crowd.py search tables.pkl      getting in earlier, on the early years only
+    python scripts/run_crowd.py rides tables.pkl       save every ride in those years for the lab page
 
 tables.pkl is made by scripts/collect_crowd.py. It isn't kept in the repo, only the results are.
 """
@@ -64,21 +65,43 @@ def early(data: dict):
     print(pd.DataFrame(result["ways"]).T.round(3).to_string())
 
 
-def search(data: dict):
-    found, waits = {}, {}
+def every_version(data: dict):
+    """The rides for each of the 30 signals, early years only."""
     for window in crowd.WINDOWS:
         for climb in crowd.CLIMBS:
             for size in crowd.CROWDS:
                 s = signal(data, window=window, climb=climb, crowd=size)
-                t = crowd.stretch(rides(data, s["big"] & s["quiet"] & s["crowd"], crowd.EARLY_END, window=window), "early")
-                found[window, climb, size] = t
-                if climb == 0 and size == crowd.CROWD:           # the same crowd, spotted sooner or later
-                    waits[window] = {"rides": len(t), "missed": float(t["missed"].mean()),
-                                     **{w: {"average": float(t[w].mean()), "won": float((t[w] > 0).mean()), "good": float(t[w].quantile(0.95)),
-                                            "worst": float(t[w].quantile(0.05))} for w in (*crowd.WAYS, crowd.NEVER)}}
+                fire = s["big"] & s["quiet"] & s["crowd"]
+                yield (window, climb, size), crowd.stretch(rides(data, fire, crowd.EARLY_END, window=window), "early")
+
+
+def on_random_days(data: dict) -> pd.DataFrame:
     shape = data["close"].shape
     anywhere = pd.DataFrame(np.random.default_rng(7).random(shape) < 0.02, data["close"].index, data["close"].columns)
-    pool = crowd.stretch(rides(data, anywhere, crowd.EARLY_END, gap=1), "early")
+    return crowd.stretch(rides(data, anywhere, crowd.EARLY_END, gap=1), "early")
+
+
+def save_rides(data: dict):
+    """Only dates and results are kept. No prices and no company names."""
+    ways, parts = [crowd.NEVER, *crowd.WAYS, crowd.NOW], []
+    for (window, climb, size), t in [*every_version(data), ((0, 0, 0), on_random_days(data))]:
+        parts.append(t[["start", "size", *ways]].assign(window=window, climb=climb, crowd=size))
+    table = pd.concat(parts, ignore_index=True)
+    table[ways] = table[ways].round(2).astype("float32")
+    table["size"] = table["size"].astype("category")
+    table.astype({"window": "int8", "climb": "float32", "crowd": "float32"}).to_parquet(feeds.DATA / "crowd_rides.parquet", compression="zstd")
+    print(len(table), "rides")
+
+
+def search(data: dict):
+    found, waits = {}, {}
+    for (window, climb, size), t in every_version(data):
+        found[window, climb, size] = t
+        if climb == 0 and size == crowd.CROWD:           # the same crowd, spotted sooner or later
+            waits[window] = {"rides": len(t), "missed": float(t["missed"].mean()),
+                             **{w: {"average": float(t[w].mean()), "won": float((t[w] > 0).mean()), "good": float(t[w].quantile(0.95)),
+                                    "worst": float(t[w].quantile(0.05))} for w in (*crowd.WAYS, crowd.NEVER)}}
+    pool = on_random_days(data)
     result = crowd.search(found, pool)
     table = result.pop("table")
     save("search", result | {"random": len(pool), "waits": waits, "made_money": float((table["average"] > 0).mean())})
@@ -90,4 +113,4 @@ def search(data: dict):
 
 
 if __name__ == "__main__":
-    {"early": early, "search": search}[sys.argv[1]](pd.read_pickle(sys.argv[2]))
+    {"early": early, "search": search, "rides": save_rides}[sys.argv[1]](pd.read_pickle(sys.argv[2]))

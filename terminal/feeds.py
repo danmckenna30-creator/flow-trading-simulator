@@ -325,6 +325,11 @@ def news_dates() -> pd.DataFrame:
     return pd.read_csv(DATA / "news_dates.csv", parse_dates=["date"])
 
 
+def crowd_rides() -> pd.DataFrame:
+    """What every ride in the crowd test made, up to 2019. Built by scripts/run_crowd.py. window 0 is random days."""
+    return pd.read_parquet(DATA / "crowd_rides.parquet")
+
+
 def gilt_auctions(low: int = 8, high: int = 12, start: str = "2005-01-01", smallest: float = 1000) -> pd.DatetimeIndex:
     """The days the UK sold ordinary gilts with about ten years left. Built by scripts/read_gilt_auctions.py."""
     t = pd.read_csv(DATA / "gilt_auctions.csv", parse_dates=["date"])

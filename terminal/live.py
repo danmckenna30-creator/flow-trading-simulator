@@ -61,6 +61,21 @@ def commodity_history(markets: dict):
     return {m: (prices[t].dropna(), funds[m].result()) for m, (_, t) in markets.items() if t in prices and funds[m].exception() is None}
 
 
+@st.cache_resource(ttl=6 * 3600, show_spinner="Loading the lab")
+def lab_data() -> dict:
+    """Everything the lab's backtests need. The commodity ideas are left out if their prices don't load."""
+    from algo_lab import lab, momentum
+    data = {"gilts": feeds.gilt_history(), "sonia": feeds.sonia_history(), "treasuries": feeds.treasury_history(), "fed_funds": feeds.fed_funds(),
+            "auctions": {b: feeds.us_auctions(b) for b in lab.BOND_YEARS}, "mix": lab.mix_of_funds(feeds.fund_positions()),
+            "rides": feeds.crowd_rides()}
+    history = commodity_history(momentum.MARKETS)
+    if len(history) == len(momentum.MARKETS):
+        data["history"] = history
+        data["commodities"] = {m: p for m, (p, _) in history.items()}
+        data["months"] = lab.scored_months(history, feeds.news_dates())
+    return data
+
+
 def flow_market():
     """Today's gilt and swap yields, and how they have moved together over the last year."""
     with st.spinner("Loading yields"):

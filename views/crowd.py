@@ -5,7 +5,8 @@ import pandas as pd
 from algo_lab import crowd
 from terminal import feeds, ui
 
-test = json.loads((feeds.DATA / "crowd_test.json").read_text())["early"]       # run on 24 December 2026
+store = json.loads((feeds.DATA / "crowd_test.json").read_text())       # run on 24 December 2026
+test, search = store["early"], store["search"]
 ways, picked, ok = test["ways"], test["picked"], test["passed"]
 best = ways[picked]
 first, last = pd.Timestamp(test["from"]), pd.Timestamp(test["to"])
@@ -47,6 +48,22 @@ ui.read(f"Getting off early did cut the damage. A bad ride lost {abs(ways[crowd.
         "instead of three months, and not from good timing.")
 ui.source("A bad ride is one in twenty. In and out sells after a 20% gain and gets back in once the price is up another sixth. Slices sells "
           "a third when the crowd leaves, a third on a 10% slip and a third after two weeks. Days on is until the last part is sold.")
+
+# ── Getting in earlier ─────────────────────────────────────────────────────
+
+top, waits = search["best"], {int(k): v for k, v in search["waits"].items()}
+ui.section("What if you get in earlier?", "The same crowd, spotted after fewer days. Average for each ride")
+ui.table([{"Wait": f"{days} day{'s' if days > 1 else ''}", "Climb missed": f"{v['missed']:.1f}%",
+           "Out after two weeks": (f"{v[crowd.TIME]['average']:+.2f}%", v[crowd.TIME]["average"]),
+           "In and out": (f"{v[crowd.IN_OUT]['average']:+.2f}%", v[crowd.IN_OUT]["average"]), "Rides": f"{v['rides']:,}"} for days, v in waits.items()],
+         tones=("Out after two weeks", "In and out"), hide=("Rides",))
+ui.read("Being early means you miss less of the climb, but the signal is wrong more often, and the two cancel out.")
+ui.result("Close, but no." if not search["passed"] else "Passed.",
+          f"Of {search['tried']} versions tried, the best made {top['average']:+.2f}% a ride: wait {top['window']} days for a crowd of "
+          f"{top['crowd']:g} times usual, then {top['way'].lower()}. It beat the luckiest of {search['tried']} random versions "
+          f"{search['beats']:.0%} of the time, and needed 95%.", "up" if search["passed"] else "")
+ui.source("Try enough versions and one always looks good, so the best is compared with the best of as many random ones. You can try all of them "
+          "in the algo lab.")
 
 # ── The check ──────────────────────────────────────────────────────────────
 
