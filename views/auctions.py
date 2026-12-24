@@ -158,8 +158,8 @@ ui.result("Passed." if ok else "Failed.", f"Yields {'rose' if rise > 0 else 'fel
 ui.table([{"To pass": "Beat the fake dates", "Needed": "95%", "Got": f"{uk['beats']:.0%}"},
           {"To pass": "Chance there's no real rise", "Needed": "Under 5%", "Got": f"{uk['chance_of_nothing']:.0%}"}])
 if rise + give < moves["rise"]:
-    ui.read(f"A rise as big as the US one, {moves['rise']:.1f}bp, would very likely have shown up here. Gilt auctions are spread across the month, so this "
-            "points to the US rise being luck, or being about that week of the month.")
+    ui.read(f"A rise as big as the US one, {moves['rise']:.1f}bp, would very likely have shown up here. A much smaller one wouldn't. This is an "
+            "average yield across many gilts, so if only the gilt being sold gets cheaper, it barely moves.")
 ui.source(f"Ordinary gilts with 8 to 12 years left. {uk['count'] - uk['compared']} auctions in mid-2020 were so close together that they have no "
           "quiet day to compare with, so the chart and the first row leave them out. Gilt auctions finish in the morning and the yield is "
           "from the end of the day, so a rise that came and went within the day wouldn't show.")

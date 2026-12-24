@@ -295,6 +295,14 @@ Result of step 4, run once on 24 December 2026 (231 gilt auctions, March 2006 to
 - A rise as big as the US one (2.3bp) is outside that range, so this isn't only a lack of data.
 - Gilt auctions are spread across the month and US ones aren't. So the US rise was probably luck or that week of the month. It could
   also be that a gilt rise comes and goes within the day, which one yield a day can't show.
+- **Not quite like for like.** The Bank's yield is a smooth curve through many gilts. The US one is built from the newest bonds, which are
+  the ones being sold. So a dip in only the gilt being auctioned would be mostly hidden here.
+- Looked at afterwards, to explain the result and not to change it: Bank of England buying doesn't explain it (+1.1bp while buying and
+  -0.8bp when not, both give or take 2bp). Gilt yields fell 0.6bp on auction day itself, give or take 0.7bp, which hints at a small bounce
+  after the morning sale. Every US 10-year auction since 2010 had a 30-year within three days. Only 29% of these gilt auctions had
+  another ordinary one that close.
+- An unpublished project on GitHub (nithinpremkumar1999/gilt-auction-concession) compares the exact gilt being sold with the curve and
+  finds about 0.4bp before and 0.4bp back after. That is too small for our test to see and smaller than our 0.6bp of costs.
 - As a trade, it is closed. Four runs in all. The live tracker carries on unchanged, with no money on it.
 - To update the list, download report D2.1A from the DMO by hand and run scripts/read_gilt_auctions.py.
 
