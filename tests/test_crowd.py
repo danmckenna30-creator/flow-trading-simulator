@@ -95,12 +95,36 @@ def test_signal_never_uses_the_future():
         pd.testing.assert_frame_equal(whole[k].iloc[:300], part[k])
 
 
-def test_news_window_covers_late_filings():
-    days = pd.bdate_range("2024-01-01", periods=15)
-    hit = c.near_news(days, [days[8]])
-    assert np.flatnonzero(hit).tolist() == [4, 5, 6, 7, 8, 9]
-    assert c.near_news(days, ["2024-01-06"]).sum() == 6                      # filed on a Saturday
-    assert not c.near_news(days, []).any()
+def test_news_counts_late_filings_but_only_once_they_are_made():
+    days = pd.bdate_range("2024-01-01", periods=30)
+    filed = pd.DataFrame({"A": c.filing_days(days, [days[12]])}, days)
+    moves = pd.DataFrame({"A": 1.0}, days)
+    known = lambda window: c.on_news(moves, filed, window)[:, 0]
+    assert known(21)[11] == 0                                                # nobody knows about it yet
+    assert known(21)[12] == 5 and known(21)[13] == 6 and known(21)[20] == 6  # days 8 to 12, and then day 13 as well
+    assert known(3)[12] == 3 and known(3)[14] == 2 and known(1)[13] == 1 and known(1)[14] == 0
+    assert c.filing_days(days, ["2024-01-06"]).nonzero()[0].tolist() == [5]  # filed on a Saturday
+
+
+def test_a_filing_tomorrow_cannot_change_today():
+    close, volume, off, filed, group = market(2)
+    later = filed.copy()
+    later.iloc[301:] = True
+    for window in (1, 3, 21):
+        a, b = (c.signals(close, volume, off, f, group, close.notna(), window=window)["quiet"].iloc[:301] for f in (filed, later))
+        pd.testing.assert_frame_equal(a, b)
+
+
+def test_a_shorter_wait_spots_a_crowd_sooner():
+    close, volume, off, filed, group = market(3)
+    close.iloc[350:, 0] *= np.cumprod(np.full(50, 1.03))
+    volume.iloc[350:, 0] += off.iloc[350:, 0] * 4
+    off.iloc[350:, 0] *= 5
+    first = {}
+    for window in (1, 5, 21):
+        s = c.signals(close, volume, off, filed, group, close.notna(), window=window)
+        first[window] = np.flatnonzero((s["big"] & s["quiet"] & s["crowd"]).iloc[340:, 0].to_numpy())[0] + 340
+    assert first[1] <= 352 and first[1] <= first[5] < first[21]
 
 
 def test_a_share_waits_before_riding_again():
@@ -142,3 +166,13 @@ def test_company_lists_are_usable():
     count = lists.groupby(["size", "year"]).size()
     assert count["big"].between(495, 510).all() and count["smaller"].between(340, 405).all()
     assert not lists.duplicated(["year", "size", "ticker"]).any()
+
+
+def test_search_allows_for_how_many_versions_were_tried():
+    ways = lambda t, rng, edge: t.assign(**{w: rng.normal(edge, 8, len(t)) for w in c.WAYS})
+    rng = np.random.default_rng(3)
+    pool = ways(rides(0, 50, 20000), rng, 0)
+    noise = {(k, 0, 0): ways(rides(0, k, 500), rng, 0) for k in range(12)}
+    dull = c.search(noise, pool, worlds=100)
+    assert dull["tried"] == 60 and not dull["passed"] and dull["lucky"] > 1.5             # luck alone looks good after 60 tries
+    assert c.search(noise | {(99, 0, 0): ways(rides(0, 99, 500), rng, 2)}, pool, worlds=100)["passed"]

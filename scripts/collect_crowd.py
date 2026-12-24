@@ -141,8 +141,8 @@ def join(lists: pd.DataFrame, companies: dict, raw: pd.DataFrame, daily: Path) -
     off *= split[::-1].cumprod()[::-1].shift(-1).fillna(1)
 
     number, sector = lists.groupby("now")["cik"].last(), lists.sort_values("year", kind="stable").groupby("now")["sector"].last()
-    near = pd.DataFrame({k: crowd.near_news(days, companies[number[k]]["days"]) for k in keys}, days)
-    return {"close": close, "vol": volume, "off": off, "near": near, "allowed": allowed, "size": size,
+    filed = pd.DataFrame({k: crowd.filing_days(days, companies[number[k]]["days"]) for k in keys}, days)
+    return {"close": close, "vol": volume, "off": off, "filed": filed, "allowed": allowed, "size": size,
             "sector": sector.reindex(keys).replace("Telecommunication", "Communication Services")}
 
 

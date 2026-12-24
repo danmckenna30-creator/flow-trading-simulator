@@ -366,7 +366,7 @@ Result of step 2, run once on 24 December 2026 (978 big moves from December 2001
 - One run. 2015 onwards is unopened for this idea, so a properly different version could still get a fair test there.
 - Ideas for a new version, not started: real headlines, or first copying the published result by ranking markets against each other.
 
-## 5. Riding the crowd in shares (finished: the early years failed)
+## 5. Riding the crowd in shares (trying to get in earlier)
 
 **Question:** when a share climbs with no news and a crowd piling in, can you ride it, get off before it falls, and then bet against it?
 Dan's idea, moved from commodities because shares have more small investors and company news can be checked.
@@ -450,6 +450,18 @@ Result, run two on 24 December 2026 (2,350 rides, October 2010 to August 2019): 
 - About 3 in 10 members of the old lists are missing, mostly bought or bust. Both would matter most for the wildest shares.
 - Why the papers found more: they look at far smaller shares, the single most-bought ones each day, or data that isn't free.
 - Two runs, five ways of getting off. 2020 onwards is unopened for this idea.
+
+Second mistake, found on 24 December 2026 after run two: the "no news" check counted filings made up to four days after the signal, which
+nobody could have known. It now only uses filings made by that day, with a test. Run three repeats run two with that fixed.
+
+Getting in earlier, Dan's idea, with rules written before running it:
+
+- 30 signals: wait for 1, 3, 5, 10 or 21 days of climbing, of any size or at least a normal move, with a crowd of 1.5, 2 or 3 times
+  usual. For waits under five days the crowd is measured over the same few days. With five ways of getting off, that is 150 versions.
+- Early years only. The best is the one whose average is largest next to how far luck could move it.
+- It has to beat the best of 150 versions on random days, in 95% of 500 pretend worlds, matched by quarter and company size. It also has
+  to make money after costs.
+- If it passes, that one version gets one go at 2020 to 2022. If not, stop, and those years stay sealed.
 
 Known problems:
 

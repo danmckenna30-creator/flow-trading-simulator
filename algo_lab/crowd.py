@@ -27,18 +27,42 @@ NOW, AFTER = "Bet against straight away", "Bet against after getting off"
 
 # ── The signal ─────────────────────────────────────────────────────────────
 
-def crowd_size(off: pd.DataFrame) -> pd.DataFrame:
-    """The last week's off-exchange trading, as a multiple of the middle value of the eight weeks before it."""
-    return off.rolling(WEEK, min_periods=4).mean() / off.rolling(USUAL, min_periods=30).median().shift(WEEK)
+def crowd_size(off: pd.DataFrame, days: int = WEEK) -> pd.DataFrame:
+    """The last few days' off-exchange trading, as a multiple of the middle value of the eight weeks before it."""
+    now = off.rolling(days, min_periods=max(days - 1, 1)).mean()
+    return now / off.rolling(USUAL, min_periods=30).median().shift(days)
 
 
-def near_news(days: pd.DatetimeIndex, filed) -> np.ndarray:
-    """True on days close enough to a company filing that the move could be about it."""
-    hit = np.zeros(len(days) + NEWS_BEFORE + NEWS_AFTER + 1, bool)
-    for spot in days.searchsorted(pd.DatetimeIndex(filed)):
-        if spot < len(days):
-            hit[max(spot - NEWS_BEFORE, 0): spot + NEWS_AFTER + 1] = True
-    return hit[:len(days)]
+def filing_days(days: pd.DatetimeIndex, filed) -> np.ndarray:
+    """True on trading days with a company filing. One made on a day off counts on the next trading day."""
+    hit = np.zeros(len(days), bool)
+    spots = days.searchsorted(pd.DatetimeIndex(filed))
+    hit[spots[spots < len(days)]] = True
+    return hit
+
+
+def on_news(moves: pd.DataFrame, filed: pd.DataFrame, window: int) -> np.ndarray:
+    """How much of the last `window` days' move came close to a filing, using only filings made by then.
+
+    A day is close if there was a filing from one day before it to four days after. For the newest days, some of
+    those four haven't happened yet, so only the ones that have are counted.
+    """
+    move, f = np.nan_to_num(moves.to_numpy()), filed.to_numpy().astype(int)
+    count = np.vstack([np.zeros((1, f.shape[1]), int), f.cumsum(axis=0)])
+    rows = np.arange(len(f))
+
+    def any_filed(first, last):
+        return count[np.minimum(last, len(f) - 1) + 1] - count[np.maximum(first, 0)] > 0
+
+    settled = np.where(any_filed(rows - NEWS_AFTER, rows + NEWS_BEFORE), move, 0.0)
+    total = np.zeros_like(move)
+    if window > NEWS_BEFORE:                        # days old enough that all four days after them have passed
+        run = np.vstack([np.zeros((1, move.shape[1])), settled.cumsum(axis=0)])
+        total += run[np.maximum(rows - NEWS_BEFORE + 1, 0)] - run[np.maximum(rows - window + 1, 0)]
+    for back in range(min(window, NEWS_BEFORE)):    # the newest days
+        day = rows - back
+        total += np.where((day >= 0)[:, None] & any_filed(day - NEWS_AFTER, rows), move[np.maximum(day, 0)], 0.0)
+    return total
 
 
 def similar(returns: pd.DataFrame, group: pd.Series, allowed: pd.DataFrame) -> pd.DataFrame:
@@ -49,22 +73,20 @@ def similar(returns: pd.DataFrame, group: pd.Series, allowed: pd.DataFrame) -> p
     return returns.where(allowed).T.groupby(group).transform("mean").T
 
 
-def signals(close, volume, off, news, group, allowed) -> dict[str, pd.DataFrame]:
-    """Which shares have climbed a lot, without news, with a crowd piling in. Everything is known at that day's close.
+def signals(close, volume, off, filed, group, allowed, window: int = MONTH, climb: float = BIG, crowd: float = CROWD) -> dict:
+    """Which shares have climbed, without news, with a crowd piling in. Everything is known at that day's close.
 
-    news is True on days near a filing. group says which shares each one is compared with.
+    window is how many days of climbing to wait for, so a shorter one gets in earlier. climb is how big it has to
+    be, in normal moves. crowd is how many times its usual level off-exchange trading has to reach.
     """
     r = np.log(close).diff()
-    other = similar(r, group, allowed)
-    extra = r - other
-    climb = extra.rolling(MONTH, min_periods=18).sum()
-    normal = extra.rolling(NOISE_DAYS, min_periods=45).std().shift(MONTH) * np.sqrt(MONTH)
-    on_news = extra.where(news, 0.0).rolling(MONTH, min_periods=18).sum()
-    big = climb >= BIG * normal
-    quiet = on_news < NEWS_SHARE * climb
-    small, every = crowd_size(off), crowd_size((volume - off).clip(lower=0))
-    crowd = (small >= CROWD) & (small > every)
-    return {"big": big, "quiet": quiet, "crowd": crowd, "size": small, "excess": extra}
+    extra = r - similar(r, group, allowed)
+    move = extra.rolling(window, min_periods=max(int(0.85 * window), 1)).sum()
+    normal = extra.rolling(NOISE_DAYS, min_periods=45).std().shift(window) * np.sqrt(window)
+    days = min(window, WEEK)
+    small, every = crowd_size(off, days), crowd_size((volume - off).clip(lower=0), days)
+    return {"big": (move > 0) & (move >= climb * normal), "quiet": on_news(extra, filed, window) < NEWS_SHARE * move,
+            "crowd": (small >= crowd) & (small > every), "size": small, "excess": extra}
 
 
 def starts(fire: pd.DataFrame, allowed: pd.DataFrame, gap: int = LONGEST + MONTH) -> list[tuple[int, int]]:
@@ -183,3 +205,39 @@ def summary(real: pd.DataFrame, pool: pd.DataFrame, way: str) -> dict:
 
 def passed(s: dict) -> bool:
     return bool(s["beats"] >= 0.95 and s["chance_of_nothing"] < 0.05)
+
+
+# ── Getting in earlier ─────────────────────────────────────────────────────
+
+WINDOWS, CLIMBS, CROWDS = [1, 3, 5, 10, 21], [0.0, 1.0], [1.5, 2.0, 3.0]        # 30 signals, times 5 ways of getting off
+
+
+def certainty(profit: np.ndarray) -> np.ndarray:
+    """The average divided by how far luck could move it. Works down the first axis."""
+    return profit.mean(axis=0) / (profit.std(axis=0, ddof=1) / np.sqrt(len(profit)))
+
+
+def search(found: dict, pool: pd.DataFrame, worlds: int = 500, seed: int = 1) -> dict:
+    """Try every version, and compare the best with the best you'd get from trying as many on random days.
+
+    found maps each signal to its rides. pool is rides started on random days. In each pretend world, every signal
+    gets the same number of random rides, from the same quarters and company sizes.
+    """
+    rng, lucky = np.random.default_rng(seed), np.full(worlds, -np.inf)
+    key = lambda t: list(zip(t["start"].dt.to_period("Q").astype(str), t["size"]))
+    groups = pd.Series(range(len(pool)), index=pd.MultiIndex.from_tuples(key(pool))).groupby(level=[0, 1]).apply(np.array)
+    profit, rows = pool[WAYS].to_numpy(), []
+    for signal, t in found.items():
+        score = certainty(t[WAYS].to_numpy())
+        for way, sure in zip(WAYS, score):
+            rows.append({"window": signal[0], "climb": signal[1], "crowd": signal[2], "way": way, "rides": len(t),
+                         "average": float(t[way].mean()), "won": float((t[way] > 0).mean()), "sure": float(sure)})
+        counts = pd.Series(key(t)).value_counts()
+        for world in range(worlds):
+            picks = np.concatenate([rng.choice(groups[k], n) for k, n in counts.items() if k in groups.index])
+            lucky[world] = max(lucky[world], certainty(profit[picks]).max())
+    table = pd.DataFrame(rows).sort_values("sure", ascending=False)
+    best = table.iloc[0].to_dict()
+    beaten = float((best["sure"] > lucky).mean())
+    return {"tried": len(table), "best": best, "lucky": float(np.median(lucky)), "beats": beaten,
+            "passed": bool(beaten >= 0.95 and best["average"] > 0), "table": table}
