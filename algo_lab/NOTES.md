@@ -21,6 +21,21 @@ Decided before seeing any results:
 - Build on data to February 2018. Tune on March 2018 to June 2022. Everything after stays locked until the end, and is
   opened once.
 
+Decided for steps 3 and 4 on 24 December 2026, before running them:
+
+- Noise is the standard deviation of daily yield moves over the last 60 days. The app already uses 60 days for a normal move.
+- Three ways to handle it, all with the same filter, delay and costs:
+  1. Trade normally: always one unit.
+  2. Smaller when noisy: 5bp divided by the noise, up to two units. 5bp is the usual daily noise.
+  3. Sit out when noisy: one unit, but nothing while the noise is in the worst quarter of all days seen so far.
+- Decide on one day's close, trade at the next day's close. The Bank of England publishes one yield a day.
+- Every trade costs 0.3bp, about what the flow simulator charges for 20 million pounds of 10-year gilts.
+- Compare on return for each unit of risk, not on profit alone, and next to buying and holding.
+
+To test later, once, as an alternative to the 100-day filter: a fading average, where old days lose weight gradually like an RC
+low-pass filter. The 100-day filter forgets a big day all at once. On 14 November 2016 it flipped to selling mainly because the
+Brexit vote dropped out of the window.
+
 Found so far, on 2005 to February 2018 only:
 
 - After the 100-day filter, what is left is 1.00 times the size coin tosses would leave (coin tosses land between 0.84 and 1.16).
