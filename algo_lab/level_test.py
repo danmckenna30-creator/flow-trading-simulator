@@ -52,13 +52,14 @@ def switches(price: pd.Series, offset: float = 0.0) -> pd.DataFrame:
 def days_that_matter(price: pd.Series, mix: pd.Series, offset: float = 0.0, ahead: int = AHEAD) -> pd.DataFrame:
     """One row per day: money forced to switch, how many types switched, and what the price did next."""
     s = switches(price, offset)
-    after = (price.shift(-ahead) / price - 1) / usual_move(price)
-    return pd.DataFrame({"money": s @ mix, "ups": (s > 0).sum(axis=1), "downs": (s < 0).sum(axis=1), "after": after}).dropna()
+    percent = (price.shift(-ahead) / price - 1) * 100
+    return pd.DataFrame({"money": s @ mix, "ups": (s > 0).sum(axis=1), "downs": (s < 0).sum(axis=1),
+                         "after": percent / 100 / usual_move(price), "percent": percent}).dropna()
 
 
-def kept_going(days: pd.DataFrame) -> dict[str, float]:
-    """How far the price went the funds' way, in normal days' moves. Zero means nothing happened."""
-    count, money, after = days["ups"] - days["downs"], days["money"], days["after"]
+def kept_going(days: pd.DataFrame, measure: str = "after") -> dict[str, float]:
+    """How far the price went the funds' way: "after" is in normal days' moves, "percent" in %."""
+    count, money, after = days["ups"] - days["downs"], days["money"], days[measure]
     big = money.abs() >= BIG
     return {SAME: float((count * after).sum() / max((days["ups"] + days["downs"]).sum(), 1)),
             WEIGHTED: float((money * after).sum() / max(money.abs().sum(), 1e-12)),
@@ -77,8 +78,10 @@ def run(prices: dict[str, pd.Series], mix: pd.Series, name: str, unlock: bool = 
     real = score([0.0] * n)
     fake = [kept_going(score(rng.uniform(2, 8, n) * rng.choice([-1, 1], n))) for _ in range(fakes)]
     out = {"switch_days": int((real["money"] != 0).sum()), "big_days": int((real["money"].abs() >= BIG).sum()), "ways": {}}
+    percent = kept_going(real, "percent")
     for way, value in kept_going(real).items():
         others = np.array([f[way] for f in fake])
         out["ways"][way] = {"real": value, "fake_low": float(np.percentile(others, 5)), "fake_middle": float(np.median(others)),
-                            "fake_high": float(np.percentile(others, 95)), "beats": float((value > others).mean())}
+                            "fake_high": float(np.percentile(others, 95)), "beats": float((value > others).mean()),
+                            "percent": percent[way]}
     return out

@@ -1,8 +1,10 @@
+import json
+
 import numpy as np
 import pandas as pd
 import streamlit as st
 
-from algo_lab import fund_match, levels
+from algo_lab import fund_match, level_test, levels
 from terminal import feeds, live, ui
 
 yields = live.rates()[0]["10Y"].dropna()
@@ -24,9 +26,9 @@ nearest = levels_now["away"].abs().idxmin()
 near = levels_now.loc[nearest]
 usual = float(yields.diff().tail(60).std() * 100)
 
-ui.page("Levels", "Step 1 of 4")
+ui.page("Levels", "Step 3 of 4")
 ui.read("The question: do trend funds have to trade at levels we can work out, and could you get there just before them? This page maps where "
-        "they'd switch sides in 10-year gilts. Whether anything happens there hasn't been tested yet.")
+        "they'd switch sides in 10-year gilts, checks the map against what funds really hold, and tests whether prices move when they switch.")
 
 # ── The map ────────────────────────────────────────────────────────────────
 
@@ -74,3 +76,28 @@ ui.read("The mix was found on 2006 to 2018 and then left alone. "
         + f"Splitting the money equally between the five types scores {equal:.2f}, so treat the exact shares as rough.")
 ui.source("The big assumption: nobody publishes what funds hold in gilts, so we assume they trade gilts the way they trade these markets. "
           "Positions from the CFTC. Futures prices from Yahoo Finance. Gilt yields from the Bank of England.")
+
+# ── Does the price move? ───────────────────────────────────────────────────
+
+test = json.loads((feeds.DATA / "levels_test.json").read_text(encoding="utf-8"))
+build, mock = test["build"], test["mock"]
+ui.section("Does the price keep going when funds switch?", f"The same seven markets, over the {level_test.AHEAD} days after a switch. "
+                                                           "The day of the switch doesn't count")
+
+
+def beats(result, way):
+    share = result["ways"][way]["beats"]
+    return ">99%" if share > 0.99 else f"{share:.0%}"
+
+
+ui.table([{"What counts": way, "2000 to 2014": f"{build['ways'][way]['percent']:+.2f}%", "Beats": beats(build, way),
+           "2015 to 2019": f"{mock['ways'][way]['percent']:+.2f}%", "Beats ": beats(mock, way)} for way in level_test.WAYS])
+ui.source("The % is the average move the funds' way, before costs. Beats is how many of 500 sets of fake levels it did better than. Fake levels "
+          "sit nearby, where no funds are waiting.")
+main, big = level_test.WEIGHTED, level_test.BIG_ONLY
+ui.read((f"\"{main}\" was the main test, set before running anything. It passed the first years but not the second, so it fails. "
+         if mock["ways"][main]["beats"] < 0.95 else f"\"{main}\" was the main test, and it passed both. ")
+        + (f"\"{big}\" beat the fakes both times. That's promising, but it wasn't the main test and the moves are small, so it needs checking "
+           "on markets nobody has looked at yet." if min(build["ways"][big]["beats"], mock["ways"][big]["beats"]) >= 0.95 else ""))
+ui.source(f"A big switch is a day when at least {level_test.BIG:.0%} of trend money has to change sides. There were {build['big_days']} in the first "
+          f"stretch and {mock['big_days']} in the second. 2020 onwards is still locked.")

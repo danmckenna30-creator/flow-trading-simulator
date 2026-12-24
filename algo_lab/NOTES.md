@@ -99,8 +99,8 @@ before them? Public information only.
 | Step | What it does | State |
 | --- | --- | --- |
 | 1 | Map the levels, and check the map against what funds really held | Done |
-| 2 | Add up how much trend money is forced to switch each day | |
-| 3 | Test whether the price keeps going, compared with fake levels | |
+| 2 | Add up how much trend money is forced to switch each day | Done |
+| 3 | Test whether the price keeps going, compared with fake levels | Main test passed the build years, failed the mock |
 | 4 | Only if it does: trade it, with costs, and sit the exams | |
 
 Decided for step 1 on 24 December 2026, before running it:
@@ -133,6 +133,23 @@ Rules for steps 2 and 3, written before running them:
 - To go on to step 4, the main one has to beat 95% of the fakes on the build years and again in the mock.
 - Count every test run, and say how many there were next to any result.
 - Known weakness: Yahoo's front-month prices jump when the contract rolls. The fake levels suffer the same jumps.
+
+Results of step 3, 24 December 2026. Two runs, three ways each. "Beats" is the share of 500 fake sets the real levels beat:
+
+| Way | Build, 2000 to 2014 | Mock, 2015 to 2019 |
+| --- | --- | --- |
+| All levels the same | beats 100% | beats 41% |
+| Weighted by money (main) | beats 99.8% | beats 69% |
+| Big switches only | beats 98.6% | beats 99.6% |
+
+- **The main test failed the mock,** so by the rules it does not go on to step 4.
+- "Big switches only" beat the fakes both times, but it was not the main test. Picking it now because it won would be choosing after
+  seeing the answer. It needs a fresh test on markets nobody has looked at.
+- It is also small: an average move of 0.03% in the build years and 0.26% in the mock over five days, before costs. Prices went the
+  funds' way 51% and 53% of the time.
+- A tougher check, resampling whole months, puts the chance of a true effect of zero or less at about 9% for the build years and 1%
+  for the mock. The fakes make it look more certain than that.
+- 2020 onwards has not been opened.
 
 Found in step 1, 24 December 2026:
 

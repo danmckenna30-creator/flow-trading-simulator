@@ -1,3 +1,5 @@
+import json
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -5,6 +7,7 @@ import pytest
 from algo_lab import level_test as lt
 from algo_lab.fund_match import LOOKBACKS
 from algo_lab.periods import Locked
+from terminal import feeds
 
 MIX = pd.Series([0.12, 0.23, 0.20, 0.13, 0.32], LOOKBACKS)
 
@@ -55,3 +58,16 @@ def test_the_last_years_stay_locked():
         lt.run(p, MIX, "final", fakes=2)
     build = lt.stretch(p["A"], "build")
     assert build.index[-1] <= lt.BUILD_END < lt.stretch(p["A"], "mock").index[0]
+
+
+def test_percent_and_normal_moves_agree_on_direction():
+    d = lt.days_that_matter(market(1.5, 5), MIX)
+    assert (np.sign(d["after"]) == np.sign(d["percent"])).all()
+    assert lt.kept_going(d, "percent")[lt.WEIGHTED] > 0
+
+
+def test_stored_results_say_what_the_page_needs():
+    test = json.loads((feeds.DATA / "levels_test.json").read_text(encoding="utf-8"))
+    assert set(test) == {"build", "mock"}            # the locked years have not been run
+    for r in test.values():
+        assert set(r["ways"]) == set(lt.WAYS) and all(0 <= w["beats"] <= 1 for w in r["ways"].values())
