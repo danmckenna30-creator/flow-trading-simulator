@@ -78,7 +78,7 @@ def test_the_final_test_data_stays_locked():
     with pytest.raises(periods.Locked):
         periods.period(history, "final")
     build, tune, final = (periods.period(history, n, unlock=True) for n in ("build", "tune", "final"))
-    assert len(build) + len(tune) + len(final) == len(history)
+    assert len(build) + len(tune) + len(final) == len(history[history.index <= periods.FINAL_END])
     assert build.index[-1] < tune.index[0] and tune.index[-1] < final.index[0]
 
 
@@ -185,3 +185,10 @@ def test_the_best_return_per_risk_goes_through():
     r = {trend.NORMAL: result(0.02, 1.0), trend.SMALLER: result(0.015, 0.5), trend.SIT_OUT: result(0.01, 1.0),
          trend.HOLD: result(9, 1)}
     assert trend.best(r) == trend.SMALLER
+
+
+def test_passing_takes_both():
+    good, hold = {"ratio": 0.9, "return": 8.0, "luck": 6.0}, {"ratio": 0.2}
+    assert all(trend.passes(good, hold).values())
+    assert not all(trend.passes({**good, "return": 5.0}, hold).values())
+    assert not all(trend.passes(good, {"ratio": 1.2}).values())

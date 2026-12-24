@@ -100,3 +100,9 @@ def exam(history: pd.DataFrame, sonia: pd.Series, name: str, unlock: bool = Fals
 def best(results: dict[str, pd.DataFrame]) -> str:
     """The version that goes on to the final exam: the best return per unit of risk."""
     return max((NORMAL, SMALLER, SIT_OUT), key=lambda n: backtest.score(results[n])["ratio"])
+
+
+def passes(algo: dict, hold: dict) -> dict[str, bool]:
+    """The two things the final exam asks for. Both were written down before it was run."""
+    return {"beats buying and holding": algo["ratio"] > hold["ratio"],
+            "more than luck could explain": algo["return"] > algo["luck"]}

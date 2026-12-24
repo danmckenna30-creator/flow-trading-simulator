@@ -4,6 +4,7 @@ from __future__ import annotations
 import pandas as pd
 
 BUILD_END, TUNE_END = pd.Timestamp("2018-02-28"), pd.Timestamp("2022-06-30")
+FINAL_END = pd.Timestamp("2026-11-30")      # anything newer has not been seen by any algo
 
 
 class Locked(Exception):
@@ -23,7 +24,7 @@ def period(frame, name: str, unlock: bool = False):
     if name == "final":
         if not unlock:
             raise Locked("The final test data stays locked until the algo is finished.")
-        return frame[frame.index > TUNE_END]
+        return frame[(frame.index > TUNE_END) & (frame.index <= FINAL_END)]
     raise ValueError(f"No period called {name}.")
 
 
