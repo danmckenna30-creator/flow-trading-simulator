@@ -18,6 +18,8 @@ from terminal import feeds  # noqa: E402
 CFTC = "https://publicreporting.cftc.gov/resource/72hh-3qpy.json"
 MARKETS = {"Gold": ("088691", "GC=F"), "Silver": ("084691", "SI=F"), "Copper": ("085692", "HG=F"), "WTI crude": ("067651", "CL=F"),
            "Natural gas": ("023651", "NG=F"), "Corn": ("002602", "ZC=F"), "Wheat": ("001602", "ZW=F")}
+FRESH = {"Sugar": ("080732", "SB=F"), "Coffee": ("083731", "KC=F"), "Cotton": ("033661", "CT=F"),
+         "Soybeans": ("005602", "ZS=F"), "Platinum": ("076651", "PL=F"), "Live cattle": ("057642", "LE=F")}
 FIELDS = ["m_money_positions_long_all", "m_money_positions_short_all", "open_interest_all"]
 
 

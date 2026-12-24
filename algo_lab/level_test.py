@@ -28,6 +28,8 @@ def stretch(frame, name: str, unlock: bool = False):
         return frame[frame.index <= BUILD_END]
     if name == "mock":
         return frame[(frame.index > BUILD_END) & (frame.index <= MOCK_END)]
+    if name == "fresh":        # for markets not looked at before: every year that isn't locked
+        return frame[frame.index <= MOCK_END]
     if name == "final" and unlock:
         return frame[frame.index > MOCK_END]
     raise Locked("2020 onwards stays locked until there is something worth testing.")
@@ -66,18 +68,32 @@ def kept_going(days: pd.DataFrame, measure: str = "after") -> dict[str, float]:
             BIG_ONLY: float((np.sign(money[big]) * after[big]).mean()) if big.any() else 0.0}
 
 
+def chance_of_nothing(days: pd.DataFrame, runs: int = 5000, seed: int = 1) -> float:
+    """How likely it is that big switches really do nothing, or push the wrong way.
+
+    Resamples whole calendar months, because days close together, and markets on the same day,
+    are not separate pieces of evidence. `days` is indexed by date.
+    """
+    big = days[days["money"].abs() >= BIG]
+    went = (np.sign(big["money"]) * big["after"]).groupby(big.index.to_period("M")).agg(["sum", "count"]).to_numpy()
+    pick = np.random.default_rng(seed).integers(len(went), size=(runs, len(went)))
+    total = went[pick].sum(axis=1)
+    return float((total[:, 0] / total[:, 1] <= 0).mean())
+
+
 def run(prices: dict[str, pd.Series], mix: pd.Series, name: str, unlock: bool = False, fakes: int = 500, seed: int = 1,
         ahead: int = AHEAD) -> dict:
     """The real levels against many sets of fake ones, over one stretch of years, all markets together."""
     def score(offsets):
         parts = [stretch(days_that_matter(p, mix, o, ahead), name, unlock) for p, o in zip(prices.values(), offsets)]
         # Leave out days whose result would only be known after the stretch has ended.
-        return pd.concat([d.iloc[:-ahead] for d in parts], ignore_index=True)
+        return pd.concat([d.iloc[:-ahead] for d in parts])
 
     rng, n = np.random.default_rng(seed), len(prices)
     real = score([0.0] * n)
     fake = [kept_going(score(rng.uniform(2, 8, n) * rng.choice([-1, 1], n))) for _ in range(fakes)]
-    out = {"switch_days": int((real["money"] != 0).sum()), "big_days": int((real["money"].abs() >= BIG).sum()), "ways": {}}
+    out = {"switch_days": int((real["money"] != 0).sum()), "big_days": int((real["money"].abs() >= BIG).sum()),
+           "chance_of_nothing": chance_of_nothing(real), "ways": {}}
     percent = kept_going(real, "percent")
     for way, value in kept_going(real).items():
         others = np.array([f[way] for f in fake])

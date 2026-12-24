@@ -154,6 +154,7 @@ Results of step 3, 24 December 2026. Two runs, three ways each. "Beats" is the s
 The one fair test of "Big switches only", written on 24 December 2026 before running it:
 
 - Seven markets nobody has looked at here: sugar, coffee, cotton, cocoa, soybeans, platinum and live cattle.
+- Cocoa was dropped before the run, because Yahoo has no price history for it. That leaves six.
 - One way, one run, every year to the end of 2019. Same mix, same 30%, same 5 days, same kind of fake levels. Nothing changed.
 - It passes only if both are true: it beats 95% of the fakes, and resampling whole months gives less than a 5% chance that the true
   effect is zero or less. The second is there because the fakes made the last results look too certain.

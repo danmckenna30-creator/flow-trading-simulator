@@ -68,6 +68,11 @@ def test_percent_and_normal_moves_agree_on_direction():
 
 def test_stored_results_say_what_the_page_needs():
     test = json.loads((feeds.DATA / "levels_test.json").read_text(encoding="utf-8"))
-    assert set(test) == {"build", "mock"}            # the locked years have not been run
+    assert {"build", "mock"} <= set(test) and "final" not in test      # the locked years have not been run
     for r in test.values():
         assert set(r["ways"]) == set(lt.WAYS) and all(0 <= w["beats"] <= 1 for w in r["ways"].values())
+
+
+def test_chance_of_nothing_is_small_only_when_there_is_a_push():
+    push, none = (pd.concat([lt.days_that_matter(market(p, k), MIX) for k in range(6)]) for p in (1.5, 0.0))
+    assert lt.chance_of_nothing(push) < 0.02 < lt.chance_of_nothing(none) < 0.98

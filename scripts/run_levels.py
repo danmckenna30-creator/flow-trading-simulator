@@ -10,13 +10,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from algo_lab import fund_match, level_test  # noqa: E402
-from scripts.update_positions import MARKETS  # noqa: E402
+from scripts.update_positions import FRESH, MARKETS  # noqa: E402
 from terminal import feeds  # noqa: E402
 
 
 def main(name: str):
-    raw = feeds.yahoo([t for _, t in MARKETS.values()], "max")
-    prices = {m: raw[t].dropna() for m, (_, t) in MARKETS.items()}
+    markets = FRESH if name == "fresh" else MARKETS
+    raw = feeds.yahoo([t for _, t in markets.values()], "max")
+    prices = {m: raw[t].dropna() for m, (_, t) in markets.items()}
     table = feeds.fund_positions()
     mix = fund_match.find_mix(table[table["date"] <= fund_match.FIT_END])
     result = level_test.run(prices, mix, name)
