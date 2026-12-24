@@ -178,6 +178,36 @@ Found in step 1, 24 December 2026:
 - A level can jump from one day to the next, because each fund compares with a single old day. Real funds probably use smoother
   rules, so treat levels as zones and not exact points.
 
+## 3. Auctions (building now)
+
+**Question:** do bonds get cheaper before a government auction and bounce after, by enough to beat costs? Banks have to bid, so they
+may sell similar bonds first to make room. Traders call it the auction concession.
+
+| Step | What it does | State |
+| --- | --- | --- |
+| 1 | Draw the average yield for five days either side of an auction | Next |
+| 2 | Compare it with fake auction dates | Next |
+| 3 | Only if it is real: trade each half, with costs | |
+| 4 | Fair test on gilt auctions, once | |
+
+Rules for steps 1 and 2, written on 24 December 2026 before looking at any yields around auctions:
+
+- Every ordinary US 10-year auction from 2005 to October 2026, new bonds and top-ups. Inflation-linked bonds are left out.
+- Yields are the US Treasury's daily 10-year yield, taken in mid-afternoon in New York. The auction closes at 1pm, so the auction day's
+  yield already includes the first couple of hours after it.
+- Three numbers, in bp: the rise from five trading days before to the auction day, the fall from the auction day to five days after,
+  and the two added up. **The total is the main one.** A steady trend in yields cancels out of it.
+- Fake dates: 1,000 sets. Each auction is swapped for a random trading day in the same quarter that is more than five trading days from
+  any 10-year auction.
+- It passes only if both are true: the total beats 95% of the fakes, and resampling the auctions gives less than a 5% chance that the
+  true total is zero or less.
+- If it passes, go on to step 3. If it fails, stop there and leave gilt auctions unopened.
+- For information, not for passing: each half on its own, and the years before 2010 against 2010 onwards. A 2025 paper says the fall
+  after auctions has gone since 2010 in longer bonds.
+- Known weaknesses: a New York Fed paper finds much of the move happens within hours, and we only have one yield a day. Some fake
+  dates land near auctions of other bonds, which could hide part of a real effect.
+- Not opened: gilt auctions, and US auctions before 2005.
+
 ## Later
 
 - Momentum calculator: how much of a move is explained by Treasuries and rate expectations, and how much is people chasing.
