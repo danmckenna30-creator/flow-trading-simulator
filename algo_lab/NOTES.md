@@ -2,7 +2,7 @@
 
 One algo at a time. Each gets its own file here and its own page in the app.
 
-## 1. Trend filter (building now)
+## 1. Trend filter (finished: failed)
 
 **Question:** does filtering out the noise make money in 10-year gilts, after costs, on data it has never seen?
 
@@ -12,7 +12,7 @@ One algo at a time. Each gets its own file here and its own page in the app.
 | 2 | Run the filter: buy or sell | Done |
 | 3 | Handle noisy times: normal, smaller or sit out | Done |
 | 4 | Trade a day late and pay costs | Done |
-| 5 | Test on data it has not seen | Mock exam done. Final not opened |
+| 5 | Test on data it has not seen | Done. Failed |
 
 Decided before seeing any results:
 
@@ -78,6 +78,18 @@ Mock exam, run once on 24 December 2026 (March 2018 to June 2022), after costs:
 - All three lost. "Trade normally" was best, so it is the only one that can sit the final.
 - Worst moment: March 2020. It traded into selling at 0.83% on the 19th and back into buying at 0.39% on the 23rd.
 - "Smaller when noisy" lost most because these years were calm, so it held more than one unit on average (1.28).
+
+Final exam, run once on 24 December 2026 (July 2022 to November 2026), "Trade normally" only, after costs:
+
+| | A year | Risk a year | Return per unit of risk |
+| --- | --- | --- | --- |
+| Trend algo | 1.7% | 8.5% | 0.20 |
+| Buy and hold | -4.6% | 8.5% | -0.54 |
+
+- **Failed.** It beat buying and holding, but 1.7% a year is well inside what luck could explain (about 8%).
+- August and September 2022, around the mini-budget, made 18%. The rest of the final exam lost about 11%.
+- The project is closed. Don't go back and adjust it: all the data has now been seen. The fading average was never tested.
+- For later algos, gilt data to November 2026 is no longer unseen. Data after that is, and so are markets not looked at yet.
 
 ## 2. Levels calculator (next, and separate)
 

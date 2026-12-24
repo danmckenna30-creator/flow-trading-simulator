@@ -13,6 +13,8 @@ scores = {name: backtest.score(r) for name, r in results.items()}
 versions = [trend.NORMAL, trend.SMALLER, trend.SIT_OUT]
 hold, normal = scores[trend.HOLD], scores[trend.NORMAL]
 mock = trend.exam(everything, sonia, "tune")
+final = trend.exam(everything, sonia, "final", unlock=True)      # opened once, on 24 December 2026
+full = trend.compare(periods.known_by(everything, "final", unlock=True), sonia)
 first = results[trend.NORMAL].index[0]
 
 
@@ -31,13 +33,43 @@ def show(results, key, height=300):
              tones=("A year",), hide=("Costs a year", "Time trading", "Risk a year"))
 
 
-ui.page("Trend algo", "Mock exam done")
+ui.page("Trend algo", "Finished")
 ui.read("The question: can filtering out the noise make money in 10-year gilts? The algo buys when yields have been falling and sells when "
         "they've been rising.")
 
-# ── Results ────────────────────────────────────────────────────────────────
+# ── Verdict ────────────────────────────────────────────────────────────────
 
-ui.section("The years it was built on", f"Profit after costs, % of one unit, added up. {first:%B %Y} to {yields.index[-1]:%B %Y}")
+algo, held = backtest.score(final[trend.NORMAL]), backtest.score(final[trend.HOLD])
+tests = trend.passes(algo, held)
+ui.section("Verdict", f"Profit after costs, % of one unit, added up. {first:%B %Y} to {periods.FINAL_END:%B %Y}")
+ui.result("Passed." if all(tests.values()) else "Failed.",
+          f"In the final exam it {'beat' if tests['beats buying and holding'] else 'did not beat'} buying and holding. It made "
+          f"{algo['return']:.1f}% a year, {'more than' if tests['more than luck could explain'] else 'but'} luck alone could explain about "
+          f"{algo['luck']:.0f}%.", "up" if all(tests.values()) else "down")
+fig = ui.lines(pd.DataFrame({"Trend algo": full[trend.NORMAL]["net"].cumsum(), trend.HOLD: full[trend.HOLD]["net"].cumsum()}),
+               [ui.BLUE, ui.MUTED], fmt=".1f", suffix="%")
+for when, label in ((periods.BUILD_END, "Mock exam"), (periods.TUNE_END, "Final exam")):
+    fig.add_vline(x=when, line=dict(color=ui.RULE, width=1, dash="dash"))
+    fig.add_annotation(x=when, y=1, yref="paper", text=label, showarrow=False, xanchor="left", xshift=5, font=dict(color=ui.INK))
+lines = pd.concat([full[n]["net"].cumsum() for n in (trend.NORMAL, trend.HOLD)])
+fig.update_yaxes(range=[lines.min() - 5, lines.max() + 15])      # room for the exam labels
+ui.chart(fig, 320, key="verdict")
+rows = []
+for label, stretch in (("Built on", results), ("Mock exam", mock), ("Final exam", final)):
+    a, h, when = backtest.score(stretch[trend.NORMAL]), backtest.score(stretch[trend.HOLD]), stretch[trend.NORMAL].index
+    rows.append({"": label, "Dates": f"{when[0]:%b %Y} to {when[-1]:%b %Y}", "Trend algo": (f"{a['return']:+.1f}%", a["return"]),
+                 "Buy and hold": (f"{h['return']:+.1f}%", h["return"]), "Luck, give or take": f"{a['luck']:.0f}%"})
+ui.table(rows, left=("Dates",), tones=("Trend algo", "Buy and hold"), hide=("Dates",))
+net = final[trend.NORMAL]["net"]
+burst = net.loc["2022-08":"2022-09"].sum()
+ui.read(f"One burst did the work. August and September 2022, when gilts sold off around the mini-budget, made {burst:.0f}%. The rest of the "
+        f"final exam {'lost' if net.sum() < burst else 'made'} {abs(net.sum() - burst):.0f}%.")
+ui.source("% a year, after costs. To pass, it had to beat buying and holding on return per risk and make more than luck could explain. Those "
+          "rules were written down before either exam.")
+
+# ── Choosing a version ────────────────────────────────────────────────────────────────
+
+ui.section("Three ways to handle noise", f"Profit after costs, % of one unit, added up. {first:%B %Y} to {yields.index[-1]:%B %Y}")
 show(results, "result")
 ui.source(f"Return per risk is the fair comparison: yearly return divided by how much it swings. Luck alone could move any of these by about "
           f"{normal['luck']:.0f}% a year.")
@@ -49,13 +81,12 @@ ui.read(("None of the three beat buying and doing nothing. " if not beat else f"
 
 days, winner = mock[trend.NORMAL].index, trend.best(mock)
 marks = {n: backtest.score(r) for n, r in mock.items()}
-ui.section("Mock exam", f"The same rules on data it hadn't seen. {days[0]:%B %Y} to {days[-1]:%B %Y}")
+ui.section("Three ways, mock exam", f"The same rules on data it hadn't seen. {days[0]:%B %Y} to {days[-1]:%B %Y}")
 show(mock, "mock")
 lost = sum(marks[n]["return"] < 0 for n in versions)
 ui.read(("All three lost money. " if lost == 3 else f"{lost} of the three lost money. " if lost else "All three made money. ")
-        + f"\"{winner}\" had the best return per risk, so it's the only one that can go on to the final exam.")
-ui.source(f"Over only {marks[winner]['years']:.1f} years, luck could move these by about {marks[winner]['luck']:.0f}% a year. So this doesn't prove "
-          "the algo is bad. It does mean there's still no sign that it's good.")
+        + f"\"{winner}\" had the best return per risk, so it was the only one to sit the final exam.")
+ui.source(f"Over only {marks[winner]['years']:.1f} years, luck could move these by about {marks[winner]['luck']:.0f}% a year.")
 
 # ── How it works ───────────────────────────────────────────────────────────
 
@@ -104,7 +135,6 @@ ui.source("In real life you'd trade at Tuesday's open. The Bank of England only 
 
 ui.section("5. Test on data it hasn't seen")
 ui.table([{"Exam": "Mock", "Data": f"{days[0]:%B %Y} to {days[-1]:%B %Y}", "What happens": "All three sit it. The best return per risk goes on"},
-          {"Exam": "Final", "Data": f"{periods.TUNE_END + pd.Timedelta(days=1):%B %Y} onwards",
-           "What happens": "One version, once. Still locked"}], left=("Data", "What happens"))
-ui.source("To pass the final, it has to beat buying and holding on return per risk, and make more than luck could explain. Those rules were "
-          "written down before either exam. Yields from the Bank of England, SONIA through FRED.")
+          {"Exam": "Final", "Data": f"{periods.TUNE_END + pd.Timedelta(days=1):%B %Y} to {periods.FINAL_END:%B %Y}",
+           "What happens": "One version, once"}], left=("Data", "What happens"))
+ui.source("Yields from the Bank of England, SONIA through FRED.")
