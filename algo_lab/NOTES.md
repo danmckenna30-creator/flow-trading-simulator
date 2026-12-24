@@ -490,9 +490,11 @@ Dan's idea, 24 December 2026: one page where the best version of each idea runs 
 - The luck check gets harder with every version tried, and starts from the number tried before the lab existed. That is what makes it
   safe to play with. Something that passes all six earns one go at its sealed years, by hand and written down here first.
 - Scanned every setting once, 24 December 2026, before anyone played with it: 516 versions. The tries counts start from there.
-- **Seven versions cleared all six checks, all of them buying after US auctions.** The strongest is the 5-year: buy at the close on
+- **Seven versions cleared all six checks on a first try, all of them auctions.** Five buy after 2-year or 5-year auctions and two sell
+  before 30-year ones. Only the 5-year ones still clear once all 516 tries are counted. The strongest is to buy at the close on
   auction day and hold five trading days. It made 3.2bp a trade after costs over 261 auctions, with a 0.001% chance of luck. After 516
-  tries it needs to be under 0.01%, so it still clears.
+  tries it needs to be under 0.01%, so it still clears. It has faded, though: 7bp a trade in 2005 to 2009, 2.9, 1.6 and 2.7 in the next
+  three stretches of five years, and -0.3 since 2025. 2026 was its worst year.
 - This isn't proof yet. 5-year auctions are always near the end of the month, when index funds have to buy longer bonds, so it may be
   about month end and not the auction. The yield also switches to the new bond around then, which could make a small fake move.
 - Its fair tests are still sealed: US 5-year auctions before 2005, and gilts at month end. Write the rules before opening either.
