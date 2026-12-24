@@ -1,12 +1,13 @@
 """Every page has to load without an error, with and without working feeds."""
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from terminal import feeds
+from terminal import feeds, flow_lab
 from terminal.config import INSTRUMENTS, SECTORS
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,7 +29,7 @@ def world(request, monkeypatch):
     def down(*a, **k):
         raise ConnectionError
 
-    monkeypatch.setattr(feeds.time, "sleep", lambda s: None)
+    monkeypatch.setattr(feeds, "time", SimpleNamespace(sleep=lambda s: None))  # no waiting between retries
     monkeypatch.setattr(feeds.requests, "get", down)  # yields fall back to stored history
     if up:
         names = [i.name for i in INSTRUMENTS]
@@ -67,19 +68,53 @@ def button(app, label):
 def test_playing_the_simulator():
     app = run("flow.py")
     for _ in range(12):
-        app = button(app, "Show this quote").click().run()
-        assert not app.exception
-    app = button(app, "Pass").click().run()
-    app = button(app, "End the day").click().run()
+        send = button(app, "Send this price")
+        app = (button(app, "Pass") if send.disabled else send).click().run()
+        assert not app.exception, app.exception[0].value
     book = app.session_state["book"]
-    assert len(book.log) == 13 and book.day == 2
-    if book.positions():
-        app = button(app, "Hedge all of it").click().run()
-        assert not app.session_state["book"].positions()
-    app = button(app, "Run the test").click().run()
-    assert not app.exception and "test" in app.session_state
+    assert len(book.log) == 12
+    if np.abs(book.position).max() >= 1:
+        app = next(s for s in app.selectbox if s.label == "Hedge with").set_value("The same bonds and swaps").run()
+        app = button(app, "Hedge all").click().run()
+        assert np.abs(app.session_state["book"].position).max() < 1
+    app = button(app, "End the day").click().run()
+    assert not app.exception and app.session_state["book"].day == 2
     app = button(app, "Start again").click().run()
     assert not app.exception and not app.session_state["book"].log
+
+
+@pytest.mark.parametrize("question", ["When to hedge", "What to hedge with", "How many dealers", "How to quote"])
+def test_flow_lab_answers_every_question(question, monkeypatch):
+    import streamlit as st
+    st.cache_data.clear()
+    monkeypatch.setattr(flow_lab, "draw", lambda m, p, weeks, seed, real=flow_lab.draw: real(m, p, 20, seed))
+    app = run("flow_lab.py", lab_question=question)
+    assert not app.exception, app.exception[0].value
+    st.cache_data.clear()
+
+
+def test_practice_pages_open_after_signing_in(world):
+    guest = AppTest.from_file(str(ROOT / "dashboard.py"), default_timeout=60)
+    guest.session_state["username"] = "test"
+    app = guest.run()
+    assert not app.exception
+    account = run("account.py", username="test")
+    assert button(account, "Sign out")
+
+
+def test_signing_in():
+    app = AppTest.from_file(str(ROOT / "views" / "account.py"), default_timeout=60)
+    app.secrets["users"] = {"tester": "made-up-for-this-test"}
+    app = app.run()
+    app.text_input[0].set_value("Tester ")
+    app.text_input[1].set_value("wrong")
+    app = button(app, "Sign in").click().run()
+    assert app.error and "username" not in app.session_state
+    app.text_input[1].set_value("made-up-for-this-test")
+    app = button(app, "Sign in").click().run()
+    assert not app.exception and app.session_state["username"] == "tester"
+    app = button(app, "Sign out").click().run()
+    assert "username" not in app.session_state
 
 
 def test_adding_an_idea(world):

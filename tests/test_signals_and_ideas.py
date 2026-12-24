@@ -134,3 +134,8 @@ def test_backwards_levels_are_rejected():
 def test_summary_reports_average_r():
     s = ideas.summary([idea(status="✅ Won"), idea(status="❌ Lost"), idea(status="❌ Lost"), idea()])
     assert s["hit_rate"] == pytest.approx(1 / 3) and s["average_r"] == pytest.approx(0) and s["open"] == 1
+
+
+def test_swap_curve_falls_back_to_stored_history():
+    curve = feeds.swap_curve(None)
+    assert list(curve.columns) == feeds.SWAP_TENORS and len(curve) > 2000 and curve.index.is_monotonic_increasing

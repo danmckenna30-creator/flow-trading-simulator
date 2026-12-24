@@ -1,7 +1,6 @@
 import json
 from datetime import datetime
 
-import pandas as pd
 import streamlit as st
 
 from terminal import ideas as I
@@ -25,7 +24,6 @@ def save():
         S["ideas_saved"] = text
 
 
-st.title("Trade ideas")
 updated, unscored = [], []
 for idea in S["trade_ideas"]:
     if idea["status"] == "Open" and ticker(idea):
@@ -38,29 +36,28 @@ S["trade_ideas"] = updated
 save()
 
 stats = I.summary(updated)
+ui.page("Trade ideas", f"{stats['open']} open, {stats['won']} won, {stats['lost']} lost" if updated else "")
 if updated:
-    ui.read(f"<b>{stats['open']}</b> open, <b>{stats['won']}</b> won, <b>{stats['lost']}</b> lost."
-            + (f" The average closed idea made <b>{stats['average_r']:+.2f}R</b>, where 1R is what you risked."
-               if stats["average_r"] is not None else " Nothing has closed yet."))
+    ui.read((f"The average closed idea made {stats['average_r']:+.2f}R, where 1R is what you risked."
+               if stats["average_r"] is not None else "Nothing has closed yet."))
 else:
     ui.read("Write down the call, the levels and the reason before the market moves. Every idea is then scored against real "
             "daily highs and lows.")
 if not user:
-    st.info("You're a guest, so ideas disappear when you close this page. Sign in to keep them.")
+    ui.source("You're a guest, so ideas disappear when you close this page. Sign in to keep them.")
 if unscored:
     st.warning(f"Couldn't load prices for {', '.join(sorted(set(unscored)))}, so those ideas haven't been updated.")
 
 open_ideas = [i for i in updated if i["status"] == "Open"]
 if open_ideas:
-    st.header("Open")
-    st.dataframe(pd.DataFrame([{
-        "Idea": f"{i['direction'].title()} {i['asset']}", "Now %": i["pnl_pct"], "Entry": i["entry_price"],
-        "Last": i.get("current_price"), "Target": i["target"], "Stop": i["stop"], "Reward / risk": i["risk_reward"],
-        "Added": i["date"][:10], "Horizon": i["horizon"] + (" (passed)" if I.past_horizon(i) else "")} for i in open_ideas]),
-        hide_index=True, width="stretch", column_config={"Now %": st.column_config.NumberColumn(format="%+.2f"),
-                                                          "Reward / risk": st.column_config.NumberColumn(format="%.1f")})
+    ui.section("Open")
+    ui.table([{"Idea": f"{i['direction'].title()} {i['asset']}", "Now": (f"{i['pnl_pct']:+.2f}%", i["pnl_pct"]),
+               "Entry": f"{i['entry_price']:,g}", "Last": f"{i['current_price']:,g}" if i.get("current_price") else "",
+               "Target": f"{i['target']:,g}", "Stop": f"{i['stop']:,g}", "Reward / risk": f"{i['risk_reward']:.1f}",
+               "Added": i["date"][:10], "Horizon": i["horizon"] + (" (passed)" if I.past_horizon(i) else "")} for i in open_ideas],
+             tones=("Now",), left=("Horizon",), hide=("Reward / risk", "Added"))
 
-st.header("New idea")
+ui.section("New idea")
 a, b, c = st.columns(3)
 asset = a.selectbox("Market", list(IDEA_ASSETS))
 direction = b.radio("Direction", ["BUY", "SELL"], horizontal=True, format_func=str.title)
@@ -72,7 +69,7 @@ except Exception:
 sign, start = (1 if direction == "BUY" else -1), last or 100.0
 places = 2 if start >= 50 else 4
 with st.form("idea", clear_on_submit=False):
-    st.caption(f"Last price {last:,.{places}f}." if last else "No live price for this market. Type your own entry.")
+    ui.source(f"Last price {last:,.{places}f}." if last else "No live price for this market. Type your own entry.")
     a, b, c = st.columns(3)
     key = f"{asset}_{direction}"
     entry = a.number_input("Entry", value=round(start, places), format=f"%.{places}f", min_value=0.0, key=f"e_{key}")
@@ -97,15 +94,13 @@ with st.form("idea", clear_on_submit=False):
 
 closed = [i for i in updated if i["status"] != "Open"]
 if closed:
-    st.header("Closed")
-    st.dataframe(pd.DataFrame([{
-        "Result": "Won" if "Won" in i["status"] else "Lost", "Idea": f"{i['direction'].title()} {i['asset']}",
-        "Return %": i["pnl_pct"], "R": i["risk_reward"] if "Won" in i["status"] else -1.0, "Added": i["date"][:10],
-        "Closed": i.get("closed", "")} for i in reversed(closed)]), hide_index=True, width="stretch",
-        column_config={"Return %": st.column_config.NumberColumn(format="%+.2f"), "R": st.column_config.NumberColumn(format="%+.1f")})
+    ui.section("Closed")
+    ui.table([{"Idea": f"{i['direction'].title()} {i['asset']}", "Result": "Won" if "Won" in i["status"] else "Lost",
+               "Return": (f"{i['pnl_pct']:+.2f}%", i["pnl_pct"]), "R": f"{i['risk_reward'] if 'Won' in i['status'] else -1.0:+.1f}",
+               "Added": i["date"][:10], "Closed": i.get("closed", "")} for i in reversed(closed)], tones=("Return",), left=("Result",))
 
 if updated:
-    st.header("Review one")
+    ui.section("Review one")
     chosen = st.selectbox("Idea", updated, format_func=lambda i: f"{i['direction'].title()} {i['asset']}, {i['date'][:10]}")
     st.markdown(f"**Why:** {chosen['rationale']}".replace("$", "\\$"))
     if chosen.get("catalysts"):
@@ -121,4 +116,4 @@ Catalyst: {chosen.get('catalysts') or 'none given'}""", f"review_{chosen['id']}"
         S["trade_ideas"] = [i for i in S["trade_ideas"] if i is not chosen]
         save()
         st.rerun()
-st.caption("An idea closes when a daily high or low reaches your stop or target. If both are hit in one day, it counts as a loss.")
+ui.source("An idea closes when a daily high or low reaches your stop or target. If both are hit in one day, it counts as a loss.")

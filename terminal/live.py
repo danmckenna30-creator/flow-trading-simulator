@@ -1,10 +1,11 @@
 """Cached versions of the feeds, shared by every page and visitor."""
 import time
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import astuple
 
 import streamlit as st
 
-from . import feeds
+from . import feeds, flow, flow_lab
 from .config import SECTORS
 
 
@@ -17,9 +18,9 @@ def _prices():
 def _rates():
     with ThreadPoolExecutor(3) as pool:
         us, sonia, latest = pool.submit(feeds.us_curve), pool.submit(feeds.sonia), pool.submit(feeds.boe_latest)
-        gilts, forwards = feeds.gilt_curve(latest.result()), feeds.sonia_forwards(latest.result())
-        return {"us_curve": us.result(), "sonia": sonia.result(), "gilt_curve": gilts, "sonia_forwards": forwards,
-                "at": time.time()}
+        z = latest.result()
+        return {"us_curve": us.result(), "sonia": sonia.result(), "gilt_curve": feeds.gilt_curve(z),
+                "swap_curve": feeds.swap_curve(z), "sonia_forwards": feeds.sonia_forwards(z), "at": time.time()}
 
 
 def _fresh_rates():
@@ -42,6 +43,24 @@ def rates():
     with st.spinner("Loading yields"):
         r = _fresh_rates()
     return r["gilt_curve"], r["us_curve"], r["sonia_forwards"], r["sonia"]
+
+
+def flow_market():
+    """Today's gilt and swap yields, and how they have moved together over the last year."""
+    with st.spinner("Loading yields"):
+        r = _fresh_rates()
+    return flow.market_from_history(r["gilt_curve"], r["swap_curve"])
+
+
+@st.cache_data(ttl=3600, show_spinner="Running the simulated weeks", max_entries=60)
+def _experiment(name: str, settings: tuple, _market, date: str, weeks: int, **how):
+    runs = getattr(flow_lab, name)(_market, flow.Params(*settings), weeks=weeks, **how)
+    return {k: {f: v for f, v in r.items() if f != "pnl"} for k, r in runs.items()}
+
+
+def experiment(name: str, p: flow.Params, market, weeks: int, **how) -> dict:
+    """Run a flow lab comparison. The same question with the same settings is only run once."""
+    return _experiment(name, astuple(p), market, str(market.date), weeks, **how)
 
 
 def everything():

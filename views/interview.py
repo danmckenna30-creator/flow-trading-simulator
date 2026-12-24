@@ -17,13 +17,13 @@ def save_scores():
         store.save_user(S["username"], "prep_scores", S["prep_scores"])
 
 
-st.title("Interview practice")
+ui.page("Interview practice")
 scores = pd.DataFrame(S["prep_scores"])
 if scores.empty:
     ui.read("Answer as you would in the room. You get a score, what was missing and a model answer.")
 else:
     averages = scores.groupby("category")["score"].mean()
-    ui.read(f"<b>{len(scores)}</b> questions answered, averaging <b>{scores['score'].mean():.1f}</b> out of 10."
+    ui.read(f"{len(scores)} questions answered, averaging {scores['score'].mean():.1f} out of 10."
             + (f" Weakest area: {averages.idxmin()}." if len(averages) > 1 else ""))
 
 a, b, c = st.columns(3)
@@ -38,15 +38,15 @@ if "round" in S:
     r = S["round"]
     if r["at"] < len(r["questions"]):
         q = r["questions"][r["at"]]
-        st.header(q["q"])
-        st.caption(f"{q['category']}, {q['level'].lower()}. Question {r['at'] + 1} of {len(r['questions'])}.")
+        ui.section(q["q"])
+        ui.source(f"{q['category']}, {q['level'].lower()}. Question {r['at'] + 1} of {len(r['questions'])}.")
         with st.expander("Hint"):
             st.markdown(q["hint"].replace("$", "\\$"))
         with st.form(f"answer_{q['q']}"):
             answer = st.text_area("Your answer", height=150, max_chars=3000)
             go = st.form_submit_button("Mark it", type="primary", disabled=not ai.ready())
         if not ai.ready():
-            st.caption("Marking needs an OpenAI key.")
+            ui.source("Marking needs an OpenAI key.")
         if go and answer.strip():
             with st.spinner("Marking"):
                 try:
@@ -68,7 +68,7 @@ what was correct), missing (one or two sentences on errors or gaps), model_answe
                     save_scores()
                     st.rerun()
     for q, score, m in reversed(r["marked"]):
-        with st.container(border=True):
+        with st.container():
             st.markdown(f"**{score}/10. {q['q']}**".replace("$", "\\$"))
             for title, field in (("Right", "right"), ("Missing", "missing"), ("Model answer", "model_answer"), ("Follow-up", "follow_up")):
                 st.markdown(f"**{title}:** {m.get(field, '')}".replace("$", "\\$"))
@@ -76,7 +76,7 @@ what was correct), missing (one or two sentences on errors or gaps), model_answe
         st.success(f"Done. Average {sum(s for _, s, _ in r['marked']) / len(r['marked']):.1f} out of 10.")
 
 if not scores.empty:
-    st.header("Progress")
+    ui.section("Progress")
     ui.bars(averages, fmt=".1f", key="prep_bars")
     weak = scores[scores["score"] <= 5].tail(3)["question"].tolist()
     ui.commentary("Teach me my weakest area", f"""You are a finance tutor. The student is weakest at {averages.idxmin()} and
@@ -87,7 +87,7 @@ worked example with numbers, a strong spoken interview answer, and one practice 
         save_scores()
         st.rerun()
 
-st.header("Know these cold")
+ui.section("Know these cold")
 for title, text in content["guides"].items():
     with st.expander(title):
         st.markdown(text.replace("\\$", "$").replace("$", "\\$"))

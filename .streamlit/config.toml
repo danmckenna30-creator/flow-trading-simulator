@@ -1,18 +1,16 @@
 [theme]
 base = "dark"
-primaryColor = "#F5B83D"
-backgroundColor = "#101B2B"
-secondaryBackgroundColor = "#1A293D"
-textColor = "#EDF2F7"
-borderColor = "#2E425C"
-linkColor = "#8FC1F7"
-font = "IBM Plex Sans:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap"
-baseRadius = "4px"
+primaryColor = "#FF9F43"
+backgroundColor = "#000000"
+secondaryBackgroundColor = "#141414"
+textColor = "#E6E6E6"
+borderColor = "#333333"
+linkColor = "#8FC4FF"
+font = "IBM Plex Sans Condensed:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@400;500;600&display=swap"
+codeFont = "IBM Plex Mono:https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap"
+baseRadius = "none"
 showWidgetBorder = true
-chartCategoricalColors = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b"]
-
-[theme.sidebar]
-backgroundColor = "#0C1522"
+chartCategoricalColors = ["#4A9EF0", "#DF7F2B", "#2FB37A", "#BC9720", "#D9689B"]
 
 [client]
 toolbarMode = "viewer"

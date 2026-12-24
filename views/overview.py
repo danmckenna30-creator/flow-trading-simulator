@@ -6,95 +6,73 @@ import streamlit as st
 from terminal import ai, feeds, live, news, signals, store, ui
 from terminal.config import INSTRUMENTS
 
-st.title("Macro Finance Terminal")
-
 prices, source, uk, us, forwards, sonia = live.everything()
 snap = feeds.snapshot(prices)
+ui.page("Macro Finance Terminal", f"{pd.Timestamp.now(tz='Europe/London'):%A %d %B %Y}")
 
-
-def pct(name):
-    return f"<b>{snap.loc[name, 'change']:+.1f}%</b>"
-
-
-# The read: today in plain words, built only from the data below it.
-score, _ = signals.risk_score(snap)
-sentences = []
+# Today in plain words, built only from the data below it.
+said = []
 if not snap.empty:
     big = snap[(snap["z"].abs() >= 1.5) & ~snap["stale"]].sort_values("z", key=abs, ascending=False).head(3)
-    tone = {"Risk-on": "Markets are leaning risk-on.", "Risk-off": "Markets are leaning risk-off."}.get(
-        signals.risk_label(score), "No clear risk-on or risk-off lean today.")
-    sentences.append(tone)
     if len(big):
-        sentences.append("Unusual moves: " + ", ".join(f"{escape(n)} {pct(n)}" for n in big.index) + ".")
+        moves = [f"{n[0].lower() + n[1:] if n.split()[0] in ('Natural', 'Gold', 'Silver', 'Copper', 'Corn', 'Wheat') else n} "
+                 f"({big.loc[n, 'change']:+.1f}%)" for n in big.index]
+        said.append(("Unusual moves today: " if len(big) > 1 else "One unusual move today: ") + ", ".join(moves) + ".")
     else:
-        sentences.append("Nothing is moving much more than normal.")
-slope = (uk["10Y"].iloc[-1] - uk["2Y"].iloc[-1]) * 100
-when = f"yielded <b>{uk['10Y'].iloc[-1]:.2f}%</b> on {uk.index[-1]:%d %B}"  # published a few days late
-sentences.append(f"The 10-year gilt {when}, "
-                 f"<b>{signals.spread_bp(uk['10Y'], us['10Y']).iloc[-1]:+.0f}bp</b> against Treasuries, "
-                 f"with UK 2s10s at <b>{slope:.0f}bp</b>.")
-if len(forwards) and len(sonia):
-    ahead = forwards.iloc[-1][12]
-    sentences.append(f"Swaps put SONIA at <b>{ahead:.2f}%</b> in a year, against <b>{sonia.iloc[-1]:.2f}%</b> now.")
-ui.read(" ".join(sentences))
+        said.append("Nothing is moving much more than normal.")
+said.append(f"Ten-year gilts yielded {uk['10Y'].iloc[-1]:.2f}% on {uk.index[-1]:%d %B}, "
+            f"{signals.spread_bp(uk['10Y'], us['10Y']).iloc[-1]:+.0f}bp against Treasuries.")
+ui.read(" ".join(said))
 
-if snap.empty:
-    st.error("Prices aren't loading from Yahoo Finance or FRED. Yields below still work. Try again in a few minutes.")
-else:
-    ui.market_table(prices, snap, [i.name for i in INSTRUMENTS], "markets")
-    st.caption("\"Versus normal\" is the move divided by a typical day's move over the last 60 days. Beyond 2 is unusual. "
-               f"Source: {', '.join(sorted(set(source.values())))}, delayed.")
+left, right = st.columns([11, 9], gap="large")
+with left:
+    if snap.empty:
+        st.error("Prices aren't loading from Yahoo Finance or FRED. Yields still work. Try again in a few minutes.")
+    else:
+        ui.market_table(prices, snap, [i.name for i in INSTRUMENTS], source)
+with right:
+    if len(forwards) and len(sonia):
+        now, ahead = sonia.iloc[-1], forwards.iloc[-1][12]
+        ui.section(f"Swaps put SONIA at {ahead:.2f}% in a year, from {now:.2f}%", "Overnight SONIA forwards, %")
+        ui.sonia_forwards(forwards, sonia, 230, key="forwards")
+        ui.source("Bank of England.")
+    slopes = pd.DataFrame({"UK": (uk["10Y"] - uk["2Y"]) * 100, "US": (us["10Y"] - us["2Y"]) * 100}).dropna().tail(500)
+    ui.section(f"2s10s: UK {slopes['UK'].iloc[-1]:.0f}bp, US {slopes['US'].iloc[-1]:.0f}bp", "10-year minus 2-year yield, bp, two years")
+    ui.chart(ui.lines(slopes, fmt=".0f", suffix="bp"), 230, key="slopes")
+    ui.source(f"Bank of England, Federal Reserve. To {slopes.index[-1]:%d %B}, the last day both were published.")
 
 # Headlines
 if news.due():
     with st.spinner("Checking for new headlines"):
         news.refresh()
 frame, analysis = store.load_news(), store.load_analysis()
-
-left, right = st.columns([3, 2], gap="large")
+left, right = st.columns([11, 9], gap="large")
 with left:
-    st.header("Headlines")
+    ui.section("Headlines", "Last 24 hours, macro and markets")
     if frame.empty:
         checked = store.last_checked()
-        st.info("No market headlines in the last 24 hours."
-                + (f" Last checked {checked.tz_convert('Europe/London'):%d %b, %H:%M}." if checked is not None else "")
-                if store.available() else "Headlines need a Google Sheets key and a GNews key. The README explains how.")
+        ui.source(("No market headlines in the last 24 hours."
+                   + (f" Last checked {checked.tz_convert('Europe/London'):%d %b, %H:%M}." if checked is not None else ""))
+                  if store.available() else "Headlines need a Google Sheets key and a GNews key. The README explains how.")
     else:
-        everything = st.toggle(f"Show all {len(frame)}", key="all_news") if len(frame) > 6 else False
-        for row in frame.head(None if everything else 6).itertuples():
-            link = row.url if str(row.url).startswith("https://") or str(row.url).startswith("http://") else ""
+        everything = st.toggle(f"Show all {len(frame)}", key="all_news") if len(frame) > 8 else False
+        rows = ""
+        for row in frame.head(None if everything else 8).itertuples():
+            link = row.url if str(row.url).startswith(("https://", "http://")) else ""
             title = escape(str(row.headline))
-            mood = "positive" if row.sentiment > 0.2 else "negative" if row.sentiment < -0.2 else "neutral"
-            st.markdown(
-                "<div class='headline'>" + (f"<a href='{escape(link, quote=True)}' target='_blank' rel='noopener'>{title}</a>"
-                                             if link else title)
-                + f"<div class='meta'>{row.date.tz_convert('Europe/London'):%a %H:%M}, {escape(str(row.source))}, "
-                  f"{mood} wording</div></div>", unsafe_allow_html=True)
+            rows += ("<div class='headline'>" + (f"<a href='{escape(link, quote=True)}' target='_blank' rel='noopener'>{title}</a>"
+                                                  if link else title)
+                     + f"<div class='meta'>{row.date.tz_convert('Europe/London'):%a %H:%M}, {escape(str(row.source))}</div></div>")
+        ui.html(rows)
 with right:
-    st.header("What the headlines say")
     fresh = analysis and pd.notna(analysis.get("saved_at")) and \
         pd.Timestamp.now(tz="UTC") - analysis["saved_at"] < pd.Timedelta(hours=24)
+    ui.section("Brief", f"Written by AI from the headlines, {analysis['saved_at'].tz_convert('Europe/London'):%d %b, %H:%M}"
+               if fresh else "")
     if fresh:
-        ui.strip([("Theme", str(analysis.get("macro_theme", "")).capitalize()),
-                  ("Headline mood", str(analysis.get("market_impact", "neutral")).capitalize())])
         st.markdown(str(analysis.get("summary", "")).replace("$", "\\$"))
-        for point in list(analysis.get("key_points") or [])[:5]:
-            st.markdown("- " + str(point).replace("$", "\\$"))
-        n = analysis.get("headline_count")
-        st.caption(f"AI summary{f' of {n} headlines' if n else ''}, "
-                   f"{analysis['saved_at'].tz_convert('Europe/London'):%d %b, %H:%M}.")
+        points = [str(x).replace("$", "\\$") for x in list(analysis.get("key_points") or [])[:4]]
+        st.markdown("\n".join(f"- {x}" for x in points))
     else:
-        st.info("No summary: there haven't been enough fresh headlines in the last 24 hours."
-                if store.available() and ai.ready() else "The AI summary needs an OpenAI key.")
-
-st.header("Morning note")
-table = "\n".join(f"{n}: {r['last']:.4g}, {r['change']:+.2f}%, {r['z']:+.1f} times a normal day" for n, r in snap.iterrows())
-facts = (f"Prices:\n{table}\nUK 2Y {uk['2Y'].iloc[-1]:.2f}, 10Y {uk['10Y'].iloc[-1]:.2f}. "
-         f"US 2Y {us['2Y'].iloc[-1]:.2f}, 10Y {us['10Y'].iloc[-1]:.2f}.\nHeadlines:\n"
-         + ("\n".join(frame["headline"].head(10)) if not frame.empty else "None available."))
-ui.commentary("Write a morning note", f"""Write a morning note for a London macro desk, under 180 words, in plain prose with
-three short paragraphs: what moved and why it might have, what the curve and rates are saying, what to watch today.
-Use only the facts below. Never invent a number, an event or a cause. If the headlines don't explain a move, say so.
-
-{facts}""", "note", 400)
-ui.chat(facts, "overview")
+        ui.source("There haven't been enough fresh headlines in the last 24 hours to write one."
+                  if store.available() and ai.ready() else "The brief needs an OpenAI key.")

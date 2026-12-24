@@ -213,6 +213,33 @@ def gilt_archive(since_2025_only: bool = False) -> pd.DataFrame:
     return _merge(*(_tenors(_boe_sheet(z.read(n), "4. spot curve")) for n in sorted(names))).round(3)
 
 
+SWAP_TENORS = ["2Y", "5Y", "10Y", "25Y"]  # the Bank's swap curve stops at 25 years
+
+
+def _swap_tenors(curve: pd.DataFrame) -> pd.DataFrame:
+    return pd.DataFrame({t: curve[float(t[:-1])] for t in SWAP_TENORS}).dropna()
+
+
+def swap_curve(latest: zipfile.ZipFile | None) -> pd.DataFrame:
+    """SONIA swap yields, in %, from the Bank of England. Stored history plus this month."""
+    stored = _stored("swap_curve.csv")
+    if latest is None:
+        return stored
+    try:
+        return _merge(stored, _swap_tenors(_boe_sheet(latest.read("OIS daily data current month.xlsx"),
+                                                      "4. spot curve"))).round(3)
+    except Exception as e:
+        log.warning("SONIA swap curve failed: %s", type(e).__name__)
+        return stored
+
+
+def swap_archive() -> pd.DataFrame:
+    """The Bank's archive of daily swap yields. Before 2016 it stopped at five years."""
+    z = _boe_zip("oisddata.zip", 180)
+    names = [n for n in z.namelist() if "2016" in n or "present" in n]
+    return _merge(*(_swap_tenors(_boe_sheet(z.read(n), "4. spot curve")) for n in sorted(names))).round(3)
+
+
 def sonia_forwards(latest: zipfile.ZipFile | None) -> pd.DataFrame:
     """Where the swap market expects SONIA to be, by month ahead, in %.
 

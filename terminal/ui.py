@@ -3,40 +3,68 @@ from __future__ import annotations
 
 from html import escape
 
+import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
 from . import ai
 
-BLUE, ORANGE, TEAL, YELLOW, PINK = "#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b"
-INK, MUTED, LINE, SURFACE, AMBER = "#EDF2F7", "#A3B3C6", "#2E425C", "#1A293D", "#F5B83D"
-UP, DOWN = "#5CC8A0", "#F08A7E"
-DIVERGING = [[0, "#eb6263"], [0.5, "#26364B"], [1, "#338ced"]]
+# Chart colours, in order. They pass a colour-blindness check on black.
+BLUE, ORANGE, GREEN, YELLOW, PINK = SERIES = ["#4A9EF0", "#DF7F2B", "#2FB37A", "#BC9720", "#D9689B"]
+INK, MUTED, LINE, RULE, AMBER = "#E6E6E6", "#9A9A9A", "#2B2B2B", "#6E6E6E", "#FF9F43"
+UP, DOWN = "#63D471", "#FF6B5E"
+DIVERGING = [[0, "#B4501F"], [0.5, "#161616"], [1, "#2468A8"]]
+BODY, NUMBERS = "'IBM Plex Sans Condensed', sans-serif", "'IBM Plex Mono', monospace"
 
 CSS = f"""<style>
-.block-container {{ max-width: 1180px; padding-top: 3.2rem; padding-bottom: 4rem; }}
-h1 {{ font-size: 1.9rem !important; font-weight: 600 !important; padding-bottom: .2rem !important; }}
-h2 {{ font-size: 1.25rem !important; font-weight: 600 !important; padding-top: 1.6rem !important; }}
-p.read {{ font-size: 1.2rem !important; line-height: 1.6; max-width: 48rem; margin: .5rem 0 1.2rem !important; color: {INK}; }}
-p.read b {{ color: {AMBER}; font-weight: 600; font-variant-numeric: tabular-nums; }}
-.strip {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); border-top: 1px solid {LINE};
-          border-bottom: 1px solid {LINE}; margin: .4rem 0 1rem; }}
-.strip > div {{ padding: .7rem .8rem .75rem 0; min-width: 0; }}
-.strip .k {{ color: {MUTED}; font-size: .84rem; }}
-.strip .v {{ font-size: 1.45rem; font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums;
-             overflow-wrap: anywhere; }}
-.strip .n {{ color: {MUTED}; font-size: .8rem; line-height: 1.35; }}
-.up {{ color: {UP}; }} .down {{ color: {DOWN}; }} .warn {{ color: {AMBER}; }}
-.ticket {{ background: {SURFACE}; border-left: 4px solid {AMBER}; padding: 1rem 1.2rem; margin: .3rem 0 1rem; }}
-.ticket .big {{ font-size: 1.35rem; font-weight: 600; }}
-.ticket .small {{ color: {MUTED}; font-size: .92rem; }}
-button[kind="primary"], button[kind="primaryFormSubmit"], button[kind="primary"] p, button[kind="primaryFormSubmit"] p {{
-          color: #101B2B !important; font-weight: 600; }}
-[data-baseweb="tag"], [data-testid="stMultiSelectTag"] {{ background-color: {LINE} !important; color: {INK} !important; }}
-.headline {{ padding: .55rem 0; border-bottom: 1px solid {LINE}; }}
-.headline a {{ color: {INK}; text-decoration: none; }} .headline a:hover {{ text-decoration: underline; }}
+.block-container {{ max-width: 1440px; margin: 0; padding: 4.4rem 1.5rem 4rem; }}
+[data-testid="stVerticalBlock"] {{ gap: .65rem; }}
+[data-testid="stMarkdownContainer"]:has(> .x) {{ margin-bottom: 0; }}
+.mast {{ display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; border-bottom: 1px solid {RULE};
+         padding-bottom: .35rem; color: {MUTED}; font-size: .9rem; }}
+.mast h1 {{ font-size: 1.15rem !important; font-weight: 600 !important; padding: 0 !important; margin: 0 !important; color: {INK}; }}
+p.read {{ font-size: 1.02rem !important; line-height: 1.5; max-width: 52rem; margin: 0 0 .2rem !important; color: {INK}; }}
+.sec {{ border-top: 1px solid {RULE}; padding-top: .4rem; margin-top: .5rem; }}
+.sec h2 {{ font-size: 1rem !important; font-weight: 600 !important; line-height: 1.35 !important; padding: 0 !important; margin: 0 !important; }}
+.sec p, p.src {{ color: {MUTED}; font-size: .84rem !important; line-height: 1.4; margin: 0 !important; max-width: 46rem; }}
+.wide {{ overflow-x: auto; }}
+table.t, .t thead, .t tr {{ border: 0 !important; }}
+table.t {{ width: 100%; border-collapse: collapse; font-size: .9rem; margin: 0; }}
+.t th {{ font-weight: 400; color: {MUTED}; font-size: .82rem; text-align: right; border: 0; border-bottom: 1px solid {RULE};
+         padding: .15rem 0 .25rem .8rem; white-space: nowrap; vertical-align: bottom; }}
+.t td {{ text-align: right; border: 0; border-bottom: 1px solid {LINE}; padding: .17rem 0 .17rem .8rem; line-height: 1.45; }}
+.t td.n {{ font-family: {NUMBERS}; font-size: .86rem; white-space: nowrap; }}
+.t th.l, .t td.l {{ text-align: left; padding-left: 0; }}
+.t tr.g td {{ color: {AMBER}; font-weight: 600; text-align: left; padding: .5rem 0 .15rem; }}
+.t tr.total td {{ border-top: 1px solid {RULE}; font-weight: 600; }}
+.t svg {{ display: block; margin-left: auto; }}
+.strip {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); border-bottom: 1px solid {LINE}; }}
+.strip > div {{ padding: .35rem .8rem .45rem 0; min-width: 0; }}
+.strip .k, .strip .n {{ color: {MUTED}; font-size: .82rem; line-height: 1.35; }}
+.strip .v {{ font-family: {NUMBERS}; font-size: 1.12rem; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }}
+.up {{ color: {UP}; }} .down {{ color: {DOWN}; }} .quiet {{ color: {MUTED}; }}
+.two {{ display: grid; grid-template-columns: 1fr 1fr; border: 1px solid {RULE}; }}
+.two > div {{ padding: .45rem .8rem .5rem; color: {MUTED}; font-size: .84rem; }}
+.two > div + div {{ border-left: 1px solid {RULE}; }}
+.two .p {{ font-family: {NUMBERS}; font-size: 1.45rem; line-height: 1.35; }}
+.two .live {{ background: #1C1C1C; color: {INK}; }}
+.result {{ font-size: .95rem; line-height: 1.45; }}
+.headline {{ padding: .4rem 0; border-bottom: 1px solid {LINE}; line-height: 1.4; }}
+.headline a {{ color: {INK} !important; text-decoration: none; }} .headline a:hover {{ text-decoration: underline; }}
 .headline .meta {{ color: {MUTED}; font-size: .8rem; }}
+button[kind="primary"], button[kind="primaryFormSubmit"] {{ background: {INK} !important; border-color: {INK} !important; }}
+button[kind="primary"] p, button[kind="primaryFormSubmit"] p {{ color: #000 !important; font-weight: 600; }}
+[data-testid="stAlertContainer"] {{ background: transparent !important; border: 1px solid {RULE}; color: {INK} !important; padding: .6rem .8rem; }}
+[data-testid="stAlertContainer"] p {{ color: {INK} !important; }}
+[data-testid="stMultiSelect"] [data-baseweb="tag"], [data-testid="stMultiSelectTag"] {{ background: {LINE} !important; color: {INK} !important; }}
+@media (max-width: 640px) {{
+  .block-container {{ padding: 4rem 1rem 3rem; }}
+  .t td, .t th {{ padding-left: .55rem; }}
+  .mast span {{ text-align: right; }}
+  .wide .t td.l:first-child {{ min-width: 6.4rem; }}
+  .hide {{ display: none; }}
+}}
 </style>"""
 
 
@@ -44,19 +72,35 @@ def style():
     st.markdown(CSS, unsafe_allow_html=True)
 
 
-def read(html: str):
-    """The plain-English line at the top of a page. Bold marks the numbers."""
-    st.markdown(f"<p class='read'>{html}</p>", unsafe_allow_html=True)
+def html(text: str):
+    """Our own HTML. The wrapper stops Streamlit pulling the next block up over it."""
+    st.markdown(f"<div class='x'>{text}</div>", unsafe_allow_html=True)
 
 
-def strip(items: list[tuple]):
-    """A row of figures: (label, value, note, tone). Tone is up, down, warn or ''."""
-    cells = ""
-    for label, value, *rest in items:
-        note, tone = (list(rest) + ["", ""])[:2]
-        cells += (f"<div><div class='k'>{escape(str(label))}</div><div class='v {tone}'>{escape(str(value))}</div>"
-                  f"<div class='n'>{escape(str(note))}</div></div>")
-    st.markdown(f"<div class='strip'>{cells}</div>", unsafe_allow_html=True)
+# ── Words ──────────────────────────────────────────────────────────────────
+
+def page(title: str, right: str = ""):
+    """The line at the top of every page."""
+    html(f"<div class='mast'><h1>{escape(title)}</h1><span>{escape(right)}</span></div>")
+
+
+def read(text: str):
+    """One or two plain sentences saying what the page shows today."""
+    html(f"<p class='read'>{escape(text)}</p>")
+
+
+def section(title: str, note: str = ""):
+    """A heading. The note says what is measured, and in what units."""
+    html(f"<div class='sec'><h2>{escape(title)}</h2>" + (f"<p>{escape(note)}</p>" if note else "") + "</div>")
+
+
+def source(text: str):
+    html(f"<p class='src'>{escape(text)}</p>")
+
+
+def result(word: str, text: str, tone: str = ""):
+    """What just happened, with one coloured word at the front."""
+    html(f"<div class='result'><b class='{tone}'>{escape(word)}</b> {escape(text)}</div>")
 
 
 def tone(x) -> str:
@@ -64,25 +108,125 @@ def tone(x) -> str:
 
 
 def money(x: float) -> str:
-    return f"{'-' if x < -0.5 else ''}${abs(x):,.0f}"
+    """Pounds, to the nearest pound."""
+    return f"{'-' if x < -0.5 else ''}£{abs(x):,.0f}"
 
 
-def chart(fig: go.Figure, height: int = 340, legend: bool = True, key: str | None = None, hover="x unified",
+def short(x: float) -> str:
+    """Pounds, for tables: £950, £84k, £1.2m."""
+    size, sign = abs(x), "-" if x <= -0.5 else ""
+    return f"{sign}£{size / 1e6:.1f}m" if size >= 999_500 else f"{sign}£{size / 1e3:.0f}k" if size >= 9_950 \
+        else f"{sign}£{size / 1e3:.1f}k" if size >= 1000 else f"{sign}£{size:.0f}"
+
+
+# ── Tables ─────────────────────────────────────────────────────────────────
+
+def table(rows: list[dict], left: tuple = (), tones: tuple = (), hide: tuple = (), total: bool = False):
+    """A plain table. The first column and any in `left` are words. The rest are figures.
+
+    Give a figure as text, or as (text, number) to colour it by sign when its column is in
+    `tones`. Columns in `hide` drop out on a phone. `total` rules off the last row.
+    """
+    if not rows:
+        return
+    columns = list(rows[0])
+    words = {columns[0], *left}
+
+    def cls(c, *extra):
+        return " ".join([*("l" if c in words else "n",), *(["hide"] if c in hide else []), *[e for e in extra if e]])
+
+    head = "".join(f"<th class='{cls(c)}'>{escape(c)}</th>" for c in columns)
+    body = ""
+    for k, row in enumerate(rows):
+        cells = ""
+        for c in columns:
+            text, number = row[c] if isinstance(row[c], tuple) else (row[c], np.nan)
+            cells += f"<td class='{cls(c, tone(number) if c in tones else '')}'>{escape(str(text))}</td>"
+        body += f"<tr class='{'total' if total and k == len(rows) - 1 else ''}'>{cells}</tr>"
+    html(f"<div class='wide'><table class='t'><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>")
+
+
+def strip(items: list[tuple]):
+    """A row of figures: (label, value, note, tone). Tone is up, down or ''."""
+    cells = ""
+    for label, value, *rest in items:
+        note, colour = (list(rest) + ["", ""])[:2]
+        cells += (f"<div><div class='k'>{escape(str(label))}</div><div class='v {colour}'>{escape(str(value))}</div>"
+                  f"<div class='n'>{escape(str(note))}</div></div>")
+    html(f"<div class='strip'>{cells}</div>")
+
+
+def spark(values: list[float], w: int = 92, h: int = 18) -> str:
+    """A tiny line chart, with a dot on the latest value."""
+    if len(values) < 2:
+        return ""
+    low, span = min(values), (max(values) - min(values)) or 1
+    xy = [(i * (w - 4) / (len(values) - 1) + 1, h - 2 - (v - low) / span * (h - 4)) for i, v in enumerate(values)]
+    points = " ".join(f"{x:.1f},{y:.1f}" for x, y in xy)
+    return (f"<svg width='{w}' height='{h}' aria-hidden='true'><polyline points='{points}' fill='none' stroke='{MUTED}' "
+            f"stroke-width='1.2'/><circle cx='{xy[-1][0]:.1f}' cy='{xy[-1][1]:.1f}' r='1.8' fill='{INK}'/></svg>")
+
+
+def market_table(prices: pd.DataFrame, snap: pd.DataFrame, names: list[str], sources: dict):
+    """Every market on one row, grouped, with how unusual the move is."""
+    from .config import BY_NAME
+    names, body, group = [n for n in names if n in snap.index], "", None
+    marks = set()
+    for n in names:
+        i, d = BY_NAME[n], snap.loc[n]
+        if i.group != group:
+            group = i.group
+            body += f"<tr class='g'><td colspan='5'>{group}</td></tr>"
+        mark = f" ({d['date']:%d %b})" if d["stale"] else "*" if d["days"] > 1 else ""
+        marks.add(mark)
+        change, z = round(d["change"], 2) + 0.0, round(d["z"], 1) + 0.0
+        bold = " style='font-weight:600'" if abs(z) >= 2 else " class='quiet'"
+        body += (f"<tr><td class='l'>{escape(n)}{mark}</td><td class='n'>{d['last']:,.{i.decimals}f}</td>"
+                 f"<td class='n {tone(change)}'>{change:+.2f}</td>"
+                 f"<td class='n'><span{bold}>{'' if pd.isna(z) else f'{z:+.1f}'}</span></td>"
+                 f"<td>{spark(prices[n].dropna().tail(63).tolist())}</td></tr>")
+    html("<table class='t'><thead><tr><th class='l'></th><th>Last</th><th>Day %</th><th>Std devs</th><th>3 months</th></tr>"
+         f"</thead><tbody>{body}</tbody></table>")
+    source("Std devs: the day's move divided by a normal day's move over the last 60. Bold is 2 or more."
+           + (" * covers more than one day, because a close is missing." if "*" in marks else "")
+           + f" {' and '.join(sorted(set(sources.values())))}, delayed.")
+
+
+def ladder(names: list[str], values: np.ndarray, footer: list[tuple]):
+    """A risk ladder: DV01 at every point, with bars either side of zero."""
+    top, body = max(np.abs(values).max(), 1), ""
+    for n, v in zip(names, values):
+        width, colour = abs(v) / top * 58, BLUE if v > 0 else ORANGE
+        bar = f"<svg width='120' height='12' aria-hidden='true'><line x1='60' x2='60' y1='0' y2='12' stroke='{RULE}'/>"
+        if abs(v) >= 1:
+            bar += f"<rect x='{60 if v > 0 else 60 - width:.1f}' y='1' width='{width:.1f}' height='10' fill='{colour}'/>"
+        figure = f"{v:+,.0f}" if abs(v) >= 1 else "0"
+        body += (f"<tr><td class='l'>{escape(n)}</td><td>{bar}</svg></td>"
+                 f"<td class='n{'' if abs(v) >= 1 else ' quiet'}'>{figure}</td></tr>")
+    for label, text in footer:
+        body += f"<tr><td class='l' colspan='2'>{escape(label)}</td><td class='n'>{escape(text)}</td></tr>"
+    html("<table class='t'><thead><tr><th class='l'></th><th></th><th>£ per bp</th></tr></thead>"
+         f"<tbody>{body}</tbody></table>")
+
+
+# ── Charts ─────────────────────────────────────────────────────────────────
+
+def chart(fig: go.Figure, height: int = 300, legend: bool = True, key: str | None = None, hover="x unified",
           grid: bool = True):
     fig.update_layout(
-        height=height, margin=dict(l=8, r=8, t=30 if legend else 10, b=8), hovermode=hover, showlegend=legend,
-        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font=dict(color=MUTED, size=13),
+        height=height, margin=dict(l=4, r=8, t=26 if legend else 8, b=4), hovermode=hover, showlegend=legend,
+        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font=dict(color=MUTED, size=13, family=BODY),
         legend=dict(orientation="h", yanchor="bottom", y=1.0, x=0, font=dict(color=INK)),
-        hoverlabel=dict(bgcolor=SURFACE, bordercolor=LINE, font=dict(color=INK)))
-    fig.update_xaxes(showgrid=False, linecolor=LINE, zeroline=False, automargin=True)
-    fig.update_yaxes(showgrid=grid, gridcolor=LINE, zerolinecolor="#5A708C", automargin=True)
+        hoverlabel=dict(bgcolor="#141414", bordercolor=RULE, font=dict(color=INK, family=BODY)))
+    fig.update_xaxes(showgrid=False, linecolor=RULE, zeroline=False, automargin=True, title_font_size=13)
+    fig.update_yaxes(showgrid=grid, gridcolor=LINE, zerolinecolor=RULE, automargin=True, title_font_size=13)
     st.plotly_chart(fig, width="stretch", key=key, theme=None, config={"displayModeBar": False})
 
 
 def lines(frame: pd.DataFrame, colours=None, fmt: str = ".2f", suffix: str = "") -> go.Figure:
     fig = go.Figure()
-    for name, colour in zip(frame.columns, colours or [BLUE, ORANGE, TEAL, YELLOW, PINK]):
-        fig.add_scatter(x=frame.index, y=frame[name], name=name, mode="lines", line=dict(color=colour, width=2),
+    for name, colour in zip(frame.columns, colours or SERIES):
+        fig.add_scatter(x=frame.index, y=frame[name], name=str(name), mode="lines", line=dict(color=colour, width=1.8),
                         hovertemplate=f"%{{y:{fmt}}}{suffix}")
     return fig
 
@@ -96,46 +240,61 @@ def bars(values: pd.Series, fmt: str = "+.2f", suffix: str = "", height: int | N
         cliponaxis=False, hoverinfo="skip"))
     low, high = min(values.min(), 0), max(values.max(), 0)
     pad = (high - low or 1) * 0.36  # room for the labels outside the bars
-    fig.update_xaxes(range=[low - 1.6 * pad * (low < 0), high + pad], showticklabels=False)
-    fig.update_layout(bargap=0.35)
-    fig.add_vline(x=0, line=dict(color="#5A708C", width=1))
-    chart(fig, height or 46 + 32 * len(values), legend=False, key=key, hover=False, grid=False)
+    fig.update_xaxes(range=[low - 1.6 * pad * (low < 0), high + pad], showticklabels=False, linewidth=0)
+    fig.update_layout(bargap=0.4)
+    fig.add_vline(x=0, line=dict(color=RULE, width=1))
+    chart(fig, height or 30 + 26 * len(values), legend=False, key=key, hover=False, grid=False)
+
+
+def risk_and_return(points: dict[str, dict], joined: bool, key: str):
+    """Each rule as a dot: risk across, average P&L up. Up and to the left is better."""
+    x, y = ([r[k] / 1000 for r in points.values()] for k in ("std", "mean"))
+    span_x, span_y = (max(max(v) - min(v), 20) for v in (x, y))
+    places = []
+    for k in range(len(x)):      # a label goes under its dot if the one above is taken
+        taken = any(places[j] == "top center" and abs(x[k] - x[j]) < .14 * span_x and abs(y[k] - y[j]) < .12 * span_y
+                    for j in range(k))
+        crosses_zero = -.12 * span_y < y[k] < 0
+        places.append("bottom center" if taken or crosses_zero else "top center")
+    fig = go.Figure(go.Scatter(
+        x=x, y=y, mode="lines+markers+text" if joined else "markers+text", text=list(points), textposition=places,
+        textfont=dict(color=INK), marker=dict(color=BLUE, size=10), line=dict(color=RULE, width=1), cliponaxis=False,
+        hovertemplate="%{text}<br>Average £%{y:.0f}k a week<br>Risk £%{x:.0f}k<extra></extra>"))
+    fig.update_xaxes(title="Risk: standard deviation of a week's P&L, £k", range=[min(x) - .2 * span_x, max(x) + .2 * span_x])
+    fig.update_yaxes(title="Average week, £k", range=[min(min(y) - .2 * span_y, 0), max(max(y) + .18 * span_y, 0)])
+    fig.add_hline(y=0, line=dict(color=RULE, width=1))
+    chart(fig, 340, legend=False, key=key, hover="closest")
+
+
+def sonia_forwards(forwards: pd.DataFrame, sonia: pd.Series, height: int, key: str):
+    """What swaps price for SONIA over the next five years, now and at the start of the month."""
+    fig = go.Figure()
+    for row, colour, dash in ((0, MUTED, "dot"), (-1, BLUE, "solid")):
+        curve = forwards.iloc[row].dropna()
+        fig.add_scatter(x=curve.index, y=curve, name=f"{forwards.index[row]:%d %b}", mode="lines",
+                        line=dict(color=colour, width=1.8, dash=dash), hovertemplate="%{y:.2f}%")
+    if len(sonia):
+        fig.add_hline(y=sonia.iloc[-1], line=dict(color=ORANGE, width=1), annotation_position="top right",
+                      annotation=dict(text=f"SONIA now, {sonia.iloc[-1]:.2f}%", font=dict(color=INK)))
+    fig.update_xaxes(tickvals=[1, 12, 24, 36, 48, 60], ticktext=["1m", "1y", "2y", "3y", "4y", "5y"])
+    chart(fig, height, key=key)
 
 
 def correlation(frame: pd.DataFrame, key: str):
     fig = go.Figure(go.Heatmap(
-        z=frame.values, x=frame.columns, y=frame.index, colorscale=DIVERGING, zmin=-1, zmax=1, xgap=2, ygap=2,
+        z=frame.values, x=frame.columns, y=frame.index, colorscale=DIVERGING, zmin=-1, zmax=1, xgap=1, ygap=1,
         text=frame.round(2).values, texttemplate="%{text:.2f}", textfont=dict(color=INK), showscale=False,
         hovertemplate="%{y} and %{x}: %{z:.2f}<extra></extra>"))
     fig.update_yaxes(autorange="reversed")
-    chart(fig, 60 + 38 * len(frame), legend=False, key=key, hover="closest", grid=False)
+    chart(fig, 50 + 32 * len(frame), legend=False, key=key, hover="closest", grid=False)
 
 
-def market_table(prices: pd.DataFrame, snap: pd.DataFrame, names: list[str], key: str):
-    """Every market on one row: price, move, how unusual it is, and the last quarter."""
-    from .config import BY_NAME
-    names = [n for n in names if n in snap.index]
-    rows = pd.DataFrame({
-        "Market": names,
-        "Last": [f"{snap.loc[n, 'last']:,.{BY_NAME[n].decimals}f}" for n in names],
-        "Move %": [round(snap.loc[n, "change"], 2) + 0.0 for n in names],
-        "Versus normal": [round(snap.loc[n, "z"], 1) + 0.0 for n in names],
-        "Last 3 months": [prices[n].dropna().tail(63).tolist() for n in names],
-        "As of": [f"{snap.loc[n, 'date']:%d %b}" + (f", {snap.loc[n, 'days']}-day move" if snap.loc[n, "days"] > 1 else "")
-                  + (", old" if snap.loc[n, "stale"] else "") for n in names]})
-    styled = rows.style.map(lambda v: f"color: {UP if v > 0 else DOWN if v < 0 else INK}", subset=["Move %"])
-    st.dataframe(styled, hide_index=True, width="stretch", key=key, height=38 + 35 * len(rows), column_config={
-        "Last": st.column_config.TextColumn(alignment="right"),
-        "Move %": st.column_config.NumberColumn(format="%+.2f"),
-        "Versus normal": st.column_config.NumberColumn(
-            format="%+.1f", help="Today's move divided by a normal day's move over the last 60 days. Beyond 2 is unusual."),
-        "Last 3 months": st.column_config.LineChartColumn(y_min=None, y_max=None)})
-
+# ── AI ─────────────────────────────────────────────────────────────────────
 
 def commentary(label: str, prompt: str, key: str, max_tokens: int = 450):
-    """A button that asks the AI about the figures on this page."""
+    """A button that sends one prompt to the AI and shows the reply."""
     if st.button(label, key=f"{key}_btn", disabled=not ai.ready(),
-                 help=None if ai.ready() else "No OpenAI key is set, so AI commentary is off."):
+                 help=None if ai.ready() else "No OpenAI key is set, so this is off."):
         with st.spinner("Writing"):
             try:
                 st.session_state[key] = ai.ask(prompt, max_tokens)
@@ -143,29 +302,5 @@ def commentary(label: str, prompt: str, key: str, max_tokens: int = 450):
                 st.session_state.pop(key, None)
                 st.warning(str(e))
     if st.session_state.get(key):
-        with st.container(border=True):
-            st.markdown(st.session_state[key].replace("$", "\\$"))
-            st.caption("Written by AI from the figures on this page. Check it before you use it.")
-
-
-def chat(context: str, key: str, title: str = "Ask about this page"):
-    with st.expander(title):
-        history = st.session_state.setdefault(f"chat_{key}", [])
-        for m in history:
-            with st.chat_message(m["role"]):
-                st.markdown(m["content"].replace("$", "\\$"))
-        with st.form(f"chat_form_{key}", clear_on_submit=True, border=False):
-            question = st.text_input("Your question", key=f"chat_q_{key}", max_chars=500)
-            sent = st.form_submit_button("Ask", disabled=not ai.ready())
-        if sent and question.strip():
-            recent = "\n".join(f"{m['role']}: {m['content']}" for m in history[-6:])
-            try:
-                answer = ai.ask("You are an experienced sales and trading mentor. Answer in two to four plain sentences "
-                                "and explain any jargon. Say so if the page data doesn't answer the question.\n\n"
-                                f"Page data:\n{context}\n\nConversation so far:\n{recent}\n\nQuestion: {question}")
-                history += [{"role": "user", "content": question}, {"role": "assistant", "content": answer}]
-                st.rerun()
-            except ai.Unavailable as e:
-                st.warning(str(e))
-        if not ai.ready():
-            st.caption("Chat is off because no OpenAI key is set.")
+        st.markdown(st.session_state[key].replace("$", "\\$"))
+        source("Written by AI. Check it before you use it.")

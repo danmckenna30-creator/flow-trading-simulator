@@ -4,9 +4,9 @@ Dan is learning as he builds. He knows markets and is not a strong coder. Explai
 before editing.
 
 ## Layout
-- `dashboard.py` sets up the page list and sign-in. Nothing else.
-- `terminal/` holds the logic. `feeds.py`, `signals.py`, `flow.py` and `ideas.py` are plain Python and must never import
-  Streamlit, so algos and tests can use them.
+- `dashboard.py` sets up the page list. Nothing else.
+- `terminal/` holds the logic. `feeds.py`, `signals.py`, `flow.py`, `flow_lab.py` and `ideas.py` are plain Python and must never
+  import Streamlit, so algos and tests can use them. `flow.py` is the rates desk you play. `flow_lab.py` runs it many times.
 - `terminal/live.py` caches the feeds for pages. `ui.py` is the shared look. `ai.py` is the only place that calls OpenAI.
 - `views/` has one short file per page. Pages show results. They don't do the maths.
 - `data/` holds stored yield history and written content.
@@ -20,5 +20,5 @@ before editing.
 - Strategy signals use data up to today's close, and trades fill at the next open. Never tune on the final test period.
 - Escape anything from outside (headlines, user text) before putting it in HTML.
 - Keys live in `.streamlit/secrets.toml` or the environment. Never print or commit them. Broker keys never go in this repo.
-- Use `ui.chart` for charts and `ui.strip` for figures so pages match. Sentence case, no emoji, plain words.
+- Use `ui.page`, `ui.section`, `ui.table`, `ui.strip` and `ui.chart` so pages match. No AI boxes on market pages. Sentence case, no emoji, plain words.
 - `main` deploys to the live app straight away. Work on a branch.

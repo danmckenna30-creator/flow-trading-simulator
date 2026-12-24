@@ -1,6 +1,6 @@
 # Macro Finance Terminal
 
-A macro dashboard for UK and US markets, with a market-making simulator that prices client trades.
+A macro dashboard for UK and US markets, with a gilt and swap market-making simulator built on real Bank of England yields.
 
 **[Open the live app](https://macro-finance-terminal.streamlit.app/)** (it sleeps when nobody is using it, so give it a minute to wake up)
 
@@ -10,41 +10,54 @@ A macro dashboard for UK and US markets, with a market-making simulator that pri
 
 | Page | What you get |
 | --- | --- |
-| Overview | A plain-English read of the day, 15 markets with how unusual each move is, headlines and an AI summary |
+| Overview | 15 markets with how unusual each move is, SONIA pricing, 2s10s, headlines and a short AI brief |
 | Rates | Gilt and Treasury curves, 20 years of history, and what swaps price for SONIA |
 | Risk | A risk score that shows its working, VIX, and cross-asset correlations |
 | Commodities, Equities | Performance, volatility, sector rotation and market breadth |
-| Flow simulator | Quote clients, manage the position, and see where the P&L came from |
+| Flow simulator | Price gilt and swap trades against rival dealers, hedge the risk, and see where the P&L came from |
+| Flow lab | Run thousands of client trades under different rules: when to hedge, what with, how many dealers, how to quote |
 | Trade ideas | Log a call with a target and stop. It is scored against real daily highs and lows |
 
-## The market-making engine
+## The rates desk
 
-Clients ask for a price. You quote a distance from mid, and the chance they deal falls as you widen: `P = exp(-k × quote)`.
-If they deal, you hold the risk until another client or a hedge takes you out.
+Clients trade gilts and SONIA swaps. Each one asks you and several other dealers, and the best price wins. Risk is in DV01, the
+pounds you make or lose when a yield moves 1bp.
 
-It has three ways to quote:
+**Pricing.** Avellaneda-Stoikov (2008), extended from one asset to the whole curve. Your price leans against `Σq`, where `q` is your
+DV01 at each maturity and `Σ` is how yields have moved together. If you are long 30-year gilts, you also pay less for 10-years. The
+margin comes from the auction: more dealers means a thinner one.
 
-- **No skew:** the same quote whatever you hold.
-- **Desk skew:** a straight-line lean against your position.
-- **Avellaneda-Stoikov (2008):** a lean that grows with risk aversion, holding time and volatility squared.
+**Winner's curse.** Nobody knows mid exactly, and the dealer who is most wrong in the client's favour tends to win. The simulator
+measures what that costs, and the quote allows for it.
 
-The built-in test runs all three through the same 1,000 simulated days. In Brent, at the default settings, Avellaneda-Stoikov
-earns about the same as the desk skew with roughly half the variation in P&L, because it leans harder in volatile markets.
+**Hedging.** Use the same bond, another maturity, a swap or the long gilt future, sized to match the DV01 or to leave the least risk.
+The P&L splits out what an imperfect hedge misses.
 
 ![The flow simulator](docs/flow.png)
 
-P&L is split into spread, informed clients, price moves, hedging and overnight gaps. The tests check that these always add
-up to cash plus positions, and that the quoting formula matches the figure in the original paper.
+What the lab finds at the default settings, over 500 simulated weeks:
 
-**Limits.** Simulated prices are random with constant volatility. Spreads and volumes are round illustrative numbers. The
-simulator teaches risk management. It is not evidence that a strategy makes money.
+- Hedging after every trade costs more than clients pay. Waiting until the hedge needed is £50k per bp earns more, for more risk,
+  because later clients often trade the other way.
+- Avellaneda-Stoikov has a little over half the risk of a fixed margin and earns more. A lean on net DV01 alone barely helps, because
+  futures already keep net DV01 small and it cannot see curve risk.
+- Against one other dealer you keep about 90% of what you charge. Against seven, about 70%. The winner's curse takes the rest.
+
+![The flow lab](docs/lab.png)
+
+The tests check that P&L always equals cash plus positions, that the pricing formula matches the original paper, that the win chance
+matches a simulated auction, and that the lab agrees with the simulator you play by hand.
+
+**Limits.** Yields, volatilities and correlations are real. Spreads, volumes, client sizes and rival dealers are round illustrative
+numbers, and the future is modelled as the 10-year gilt plus a small assumed wobble. Volatility is constant. Convexity, carry and
+funding are left out. It teaches risk management and is not evidence that a strategy makes money.
 
 ## Data
 
 | Data | Source | Delay |
 | --- | --- | --- |
 | Prices | Yahoo Finance, with FRED filling gaps | Delayed, varies by market |
-| Gilt yields, SONIA forwards | Bank of England | A few days |
+| Gilt yields, SONIA swaps and forwards | Bank of England | A few days |
 | Treasury yields | Federal Reserve, through FRED | One business day |
 | Headlines | GNews | Up to 12 hours |
 
@@ -60,7 +73,7 @@ streamlit run dashboard.py
 Prices, yields and the simulator work straight away. For the rest, add keys to `.streamlit/secrets.toml`:
 
 ```toml
-OPENAI_API_KEY = "..."      # AI commentary
+OPENAI_API_KEY = "..."      # AI brief and practice marking
 GNEWS_API_KEY = "..."       # headlines
 
 [users]                     # sign-in, which saves ideas and opens the practice pages

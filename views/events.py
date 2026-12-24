@@ -9,15 +9,15 @@ content = json.loads((feeds.DATA / "practice.json").read_text(encoding="utf-8"))
 events = content["events"]
 S = st.session_state
 
-st.title("Data releases")
+ui.page("Data releases")
 ui.read("What each release measures, when it lands and how markets usually take a surprise. Then practise your reaction.")
 
-st.header("The usual week")
+ui.section("The usual week")
 for col, (day, items) in zip(st.columns(5), content["week"].items()):
     col.markdown(f"**{day}**\n\n" + "\n".join(f"- {i}" for i in items))
-st.caption("A rough pattern. US CPI and retail sales land mid-month on varying days, so check the official calendar.")
+ui.source("A rough pattern. US CPI and retail sales land mid-month on varying days, so check the official calendar.")
 
-st.header("Release guide")
+ui.section("Release guide")
 countries = ["All"] + sorted({e["country"] for e in events})
 country = st.segmented_control("Country", countries, default="All") or "All"
 for level in ("High", "Medium", "Low"):
@@ -27,7 +27,7 @@ for level in ("High", "Medium", "Low"):
             for e in group:
                 st.markdown(f"**{e['name']}**  \n{e['when']}. Watch {', '.join(e['assets'])}.  \n{e['surprise']}")
 
-st.header("What would happen if")
+ui.section("What would happen if")
 chosen = st.selectbox("Release", events, format_func=lambda e: e["name"])
 a, b, c = st.columns(3)
 previous, consensus, actual = a.text_input("Previous"), b.text_input("Consensus"), c.text_input("Actual")
@@ -37,7 +37,7 @@ In under 220 words, with short headed sections: first reaction across rates, FX 
 what could reverse the move; how to say it in two sentences in an interview. If numbers are missing, explain both a hot and a
 cold surprise. Give directions, and be clear that any sizes are rough.""", "event_note", 500)
 
-st.header("Quick fire")
+ui.section("Quick fire")
 if st.button("Give me a question"):
     S["quick_q"] = random.choice(content["quick_fire"])
     S.pop("quick_note", None)
@@ -50,4 +50,4 @@ Answer: {answer}
 In under 150 words: a score out of 10, what was right, what was wrong or missing, and a model answer in three sentences.
 Judge only what they wrote.""", "quick_note")
     elif not ai.ready():
-        st.caption("Marking needs an OpenAI key.")
+        ui.source("Marking needs an OpenAI key.")

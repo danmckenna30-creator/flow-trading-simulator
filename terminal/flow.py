@@ -1,136 +1,212 @@
-"""Market-making engine for the flow simulator. Plain Python, no Streamlit.
+"""The rates desk: pricing gilt and swap trades, and managing what you are left with.
+
+Plain Python, no Streamlit. The experiments that run this many times are in flow_lab.py.
 
 Units used throughout
 ---------------------
-quote    bps from mid, charged to the client. 10 bps on $1m earns $1,000.
-size     USD millions ("lots" in the Avellaneda-Stoikov formulas).
-vol      bps per trading day.
-P&L      USD. $1m x 1bp = $100.
+yield     basis points (bp). 1bp is 0.01%.
+quote     bp away from mid, in your favour.
+position  DV01 in pounds: what you make if the yield falls 1bp. Long is positive.
+P&L       pounds. Position x yield fall.
 
-Every dollar of P&L comes from one of five places, and they always add up to
-cash + position value (tests/test_flow.py checks this):
+A client who buys a gilt, or receives fixed on a swap, gains when yields fall. You
+take the other side, so you gain when yields rise.
 
-spread      what the client paid relative to mid
-adverse     the client knew something and the price jumped after the trade
-inventory   ordinary price moves on what you are holding
-hedge       the cost of trading out in the market
-overnight   the gap between today's close and tomorrow's open
+Every pound of P&L comes from one of six places, and they always add up to cash plus
+the value of your positions (tests/test_flow.py checks this):
+
+spread    what you charged, measured from where you thought mid was
+curse     your mid was wrong, and you win most often when it is wrong in the client's favour
+informed  the client knew something and yields moved after the trade
+level     the whole curve moved up or down (measured by the 10-year gilt)
+curve     maturities or gilts and swaps moved by different amounts. A mismatched hedge leaves this
+hedge     the cost of trading in the market
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
+from functools import lru_cache
 
 import numpy as np
+import pandas as pd
 
-TRADING_MINUTES = 390
-USD_PER_BP_LOT = 100.0  # $1m moved by 1bp
-MAX_POSITION = 20.0     # $m per instrument
-HEDGE_TRIGGER = 2.0     # $m, where the screen starts to nag
+TRADING_MINUTES = 510       # 08:00 to 16:30
+OVERNIGHT_SHARE = 0.2       # share of a day's variance that arrives overnight
+NET_LIMIT = 100_000         # pounds per bp, summed over every maturity
+RISK_LIMIT = 750_000        # pounds, a normal day's P&L swing on the whole book
+FUTURE_BASIS_BP = 0.5       # assumed daily wobble of the future against the 10-year gilt
+CONTRACT_M = 0.1            # one long gilt future is on 100,000 pounds of gilts
 
-NO_SKEW = "No skew"
-DESK_SKEW = "Desk skew"
-AVELLANEDA_STOIKOV = "Avellaneda-Stoikov"
-MODELS = [DESK_SKEW, AVELLANEDA_STOIKOV, NO_SKEW]
+FIXED, DESK_LEAN, AVELLANEDA_STOIKOV = "Fixed margin", "Desk lean", "Avellaneda-Stoikov"
+MODELS = [AVELLANEDA_STOIKOV, DESK_LEAN, FIXED]
+BUCKETS = ["spread", "curse", "informed", "level", "curve", "hedge"]
 
 
 @dataclass(frozen=True)
-class Asset:
+class Instrument:
     name: str
-    ticker: str
-    category: str
-    region: str
-    spread_bps: float   # width of the inter-dealer market
-    adv_usd: float      # rough daily volume, sets market impact
-    daily_vol_bps: float
+    years: float
+    spread_bp: float    # width of the market between dealers
+    adv_m: float        # rough daily volume in millions of pounds, sets market impact
 
 
-# Spreads, volumes and vols are round illustrative numbers, not live quotes.
-ASSETS = {a.name: a for a in [
-    Asset("S&P 500 (SPY)",      "SPY",      "Equities",    "US",     0.5, 30e9,   120),
-    Asset("NASDAQ (QQQ)",       "QQQ",      "Equities",    "US",     0.5, 15e9,   160),
-    Asset("FTSE 100 (ISF)",     "ISF.L",    "Equities",    "Europe", 1.0, 0.5e9,  110),
-    Asset("EUR/USD",            "EURUSD=X", "FX",          "Europe", 0.3, 1000e9, 60),
-    Asset("GBP/USD",            "GBPUSD=X", "FX",          "Europe", 0.5, 350e9,  80),
-    Asset("USD/JPY",            "JPY=X",    "FX",          "Asia",   0.3, 700e9,  70),
-    Asset("USD/CHF",            "CHF=X",    "FX",          "Europe", 0.5, 180e9,  70),
-    Asset("US 2Y (SHY)",        "SHY",      "Rates",       "US",     0.3, 1e9,    30),
-    Asset("US 10Y (IEF)",       "IEF",      "Rates",       "US",     0.5, 2e9,    70),
-    Asset("US 30Y (TLT)",       "TLT",      "Rates",       "US",     0.8, 2.5e9,  120),
-    Asset("Brent crude (BZ=F)", "BZ=F",     "Commodities", "Global", 2.0, 3e9,    200),
-    Asset("Gold (GC=F)",        "GC=F",     "Commodities", "Global", 1.0, 5e9,    100),
-    Asset("Copper (HG=F)",      "HG=F",     "Commodities", "Global", 2.0, 1e9,    180),
-    Asset("Natural gas (NG=F)", "NG=F",     "Commodities", "US",     3.0, 1e9,    350),
-]}
+# Spreads and volumes are round illustrative numbers. Yields, volatilities and
+# correlations are real, from the Bank of England.
+INSTRUMENTS = [
+    Instrument("2Y gilt", 2, 0.40, 6000), Instrument("5Y gilt", 5, 0.35, 7000),
+    Instrument("10Y gilt", 10, 0.30, 9000), Instrument("30Y gilt", 30, 0.40, 4000),
+    Instrument("2Y swap", 2, 0.30, 15000), Instrument("5Y swap", 5, 0.30, 10000),
+    Instrument("10Y swap", 10, 0.30, 8000), Instrument("25Y swap", 25, 0.40, 3000),
+    Instrument("Long gilt future", 10, 0.13, 25000),
+]
+NAMES = [i.name for i in INSTRUMENTS]
+INDEX = {n: k for k, n in enumerate(NAMES)}
+TEN, FUTURE = INDEX["10Y gilt"], INDEX["Long gilt future"]
+SPREAD = np.array([i.spread_bp for i in INSTRUMENTS])
+ADV = np.array([i.adv_m for i in INSTRUMENTS])
 
+
+# ── The market ─────────────────────────────────────────────────────────────
+
+@dataclass(frozen=True)
+class Market:
+    yields: np.ndarray      # today's yields, in %
+    cov: np.ndarray         # covariance of daily yield moves, in bp squared
+    dv01: np.ndarray        # DV01 of one million pounds of each instrument
+    date: pd.Timestamp      # the day the yields are from
+    days: int               # days of history behind the covariance
+
+    @property
+    def vol(self) -> np.ndarray:
+        return np.sqrt(np.diag(self.cov))
+
+
+def dv01_per_million(yield_pct, years):
+    """Pounds per bp on one million of a bond priced at 100, paying twice a year."""
+    y = np.asarray(yield_pct) / 100
+    duration = (1 - (1 + y / 2) ** (-2 * np.asarray(years))) / y
+    return duration * 100
+
+
+def market_from_history(gilts: pd.DataFrame, swaps: pd.DataFrame, days: int = 250) -> Market:
+    """Today's curve, and how each point has moved against the others over the last year.
+
+    The long gilt future has no yield history here, so it copies the 10-year gilt plus
+    a small independent wobble. That wobble is an assumption.
+    """
+    both = gilts.add_suffix(" gilt").join(swaps.add_suffix(" swap"), how="inner")[NAMES[:-1]].dropna()
+    moves = (both.diff().dropna() * 100).tail(days)
+    history = moves.cov().to_numpy()
+    n = len(NAMES)
+    cov = np.zeros((n, n))
+    cov[:-1, :-1] = history
+    cov[-1, :-1] = cov[:-1, -1] = history[TEN]
+    cov[-1, -1] = history[TEN, TEN] + FUTURE_BASIS_BP ** 2
+    yields = np.append(both.iloc[-1].to_numpy(), both.iloc[-1].iloc[TEN])
+    return Market(yields, cov, dv01_per_million(yields, [i.years for i in INSTRUMENTS]), both.index[-1], len(moves))
+
+
+def normal_day(cov: np.ndarray, position: np.ndarray, vol_multiplier: float = 1.0):
+    """One standard deviation of a day's P&L on the whole book, allowing for offsets."""
+    d = np.asarray(position, float)
+    return np.sqrt(np.maximum(np.einsum("...i,ij,...j->...", d, cov, d), 0)) * vol_multiplier
+
+
+# ── Settings ───────────────────────────────────────────────────────────────
 
 @dataclass
 class Params:
-    model: str = DESK_SKEW
-    # Desk skew
-    max_lean_bps: float = 5.0        # lean when the position limit is full
-    # Avellaneda-Stoikov
-    risk_aversion: float = 2.0       # gamma, in units of 1e-4 per (bp x $m)
+    model: str = AVELLANEDA_STOIKOV
+    max_lean_bp: float = 0.4         # desk lean when the net DV01 limit is full
+    risk_aversion: float = 2.0       # gamma, in millionths per pound
     horizon_min: float = 60.0        # how long you expect to hold a position
-    # Your own view
-    max_view_skew_bps: float = 5.0
-    view_weight: float = 0.0         # 0 = inventory only, 1 = view only
+    max_view_bp: float = 0.3         # how far a strong view moves your quote
+    # Competition
+    rivals: int = 3                  # other dealers asked to quote
+    rival_spread: float = 0.35       # how much their quotes vary, as a share of a typical quote
+    mid_error: float = 0.40          # how wrong each dealer's mid can be, as a share of the market spread
     # Clients
-    quote_sensitivity: float = 1.0   # k, relative to the reference quote
-    minutes_between_orders: float = 3.0
-    toxic_flow_prob: float = 0.20    # chance an informed client is right
-    toxic_jump_bps: float = 8.0      # in a market with 1% daily vol, scaled for others
+    minutes_between_orders: float = 8.0
+    informed_right: float = 0.25     # chance a fund's trade is followed by a move its way
+    informed_move_bp: float = 1.0
     # Market
     vol_multiplier: float = 1.0
-    overnight_vol_scale: float = 0.6
-    slippage_min: float = 0.0        # multiples of the market spread
-    slippage_max: float = 1.0
-    latency_ms_max: float = 1000.0
     impact_factor: float = 0.5
+    slippage: float = 0.25           # worst case, as a multiple of the market spread
+    hedge_delay_s: float = 10.0      # seconds between deciding to hedge and getting it done
 
 
 # ── Pricing ────────────────────────────────────────────────────────────────
 
-def vol_bps(asset: Asset, p: Params, minutes: float = TRADING_MINUTES):
-    """Volatility over a number of minutes, in bps. Scales with root time."""
-    return asset.daily_vol_bps * p.vol_multiplier * np.sqrt(np.asarray(minutes) / TRADING_MINUTES)
-
-
-def jump_bps(asset: Asset, p: Params):
-    """How far an informed client moves the price. Bigger in more volatile markets."""
-    return p.toxic_jump_bps * asset.daily_vol_bps * p.vol_multiplier / 100
-
-
-def impact_bps(asset: Asset, size_m, p: Params):
+def impact_bp(market: Market, i, dv01, p: Params):
     """Square-root law: impact = factor x daily vol x sqrt(size / daily volume)."""
-    share = np.abs(size_m) * 1e6 / asset.adv_usd
-    return p.impact_factor * asset.daily_vol_bps * p.vol_multiplier * np.sqrt(share)
+    share = np.abs(dv01) / (market.dv01[i] * ADV[i])
+    return p.impact_factor * market.vol[i] * p.vol_multiplier * np.sqrt(share)
 
 
-def reference_quote(asset: Asset, size_m, p: Params):
-    """A typical dealer's quote for this size, in bps from mid.
+def typical_quote(market: Market, i, dv01, p: Params):
+    """What an average dealer charges: the market spread plus the impact of the size."""
+    return SPREAD[i] + impact_bp(market, i, dv01, p)
 
-    Width: the market spread, or a quarter of one-minute vol if that is larger,
-    which covers roughly 15 seconds of price risk. Plus the impact of the size.
+
+def hedge_cost_bp(market: Market, i, dv01, p: Params):
+    """Average cost of trading in the market: half the spread, slippage and impact."""
+    return SPREAD[i] * (0.5 + 0.5 * p.slippage) + impact_bp(market, i, dv01, p)
+
+
+def fund_charge(p: Params, informed):
+    """What a fund's information costs on average. Every dealer adds this for funds."""
+    return np.where(informed, p.informed_right * p.informed_move_bp, 0.0)
+
+
+_X = np.linspace(-9, 9, 7201)
+_UPPER = np.array([0.5 * math.erfc(x / math.sqrt(2)) for x in _X])
+_E = np.linspace(-4, 4, 81)                     # possible errors in your mid, in standard deviations
+_EW = np.exp(-_E ** 2 / 2) / np.exp(-_E ** 2 / 2).sum()
+
+
+def _win_given_error(quote, typical, error_sd, p: Params):
+    """Chance of beating every rival, for each possible error in your own mid."""
+    q, w, sd = (np.asarray(x, float)[..., None] for x in (quote, typical, error_sd))
+    rival_sd = np.sqrt((p.rival_spread * w) ** 2 + sd ** 2)
+    return np.interp((q + sd * _E - w) / rival_sd, _X, _UPPER) ** p.rivals
+
+
+def win_probability(quote, typical, error_sd, p: Params):
+    """Chance your quote is the best one the client sees.
+
+    Each rival quotes the typical price, give or take, from its own estimate of mid.
     """
-    width = max(asset.spread_bps, 0.25 * float(vol_bps(asset, p, 1)))
-    return width + impact_bps(asset, size_m, p)
+    return (_win_given_error(quote, typical, error_sd, p) * _EW).sum(-1)
 
 
-def expected_hedge_cost(asset: Asset, size_m, p: Params):
-    """Average cost of trading out, in bps: half-spread + slippage + impact."""
-    slippage = 0.5 * (p.slippage_min + p.slippage_max) * asset.spread_bps
-    return 0.5 * asset.spread_bps + slippage + impact_bps(asset, size_m, p)
+def winners_curse(quote, typical, error_sd, p: Params):
+    """How wrong your mid is, on average, on the trades you win. Never positive.
 
-
-def win_probability(quote_bps, reference_bps, p: Params):
-    """Chance the client deals: exp(-k x quote), with k = sensitivity / reference.
-
-    This is the arrival model in Avellaneda and Stoikov (2008). Expected revenue
-    is quote x exp(-k x quote), which peaks at quote = 1/k. So with sensitivity
-    1, the reference quote is the best one for a dealer with no position.
+    Dealers who overpay by mistake win more often, so winning is mild bad news.
     """
-    k = p.quote_sensitivity / reference_bps
-    return np.exp(-k * np.maximum(quote_bps, 0.0))
+    win = _win_given_error(quote, typical, error_sd, p) * _EW
+    return np.asarray(error_sd) * (win * _E).sum(-1) / np.maximum(win.sum(-1), 1e-12)
+
+
+@lru_cache(maxsize=64)
+def _best_margin(rivals: int, rival_spread: float):
+    """The quote that earns most on average with no position, as a share of the typical quote.
+
+    Returns a grid of (mid error / typical quote), the margin you keep, and the extra you
+    need to charge for the winner's curse.
+    """
+    p = Params(rivals=rivals, rival_spread=rival_spread)
+    ratio, quotes = np.linspace(0, 2, 41), np.linspace(0.01, 3, 600)
+    kept, extra = [], []
+    for r in ratio:
+        one, error = np.ones_like(quotes), np.full_like(quotes, r)
+        curse = winners_curse(quotes, one, error, p)
+        best = np.argmax(win_probability(quotes, one, error, p) * (quotes + curse))
+        kept.append(quotes[best] + curse[best])
+        extra.append(-curse[best])
+    return ratio, np.array(kept), np.array(extra)
 
 
 def as_quotes(position, size, gamma, k, variance):
@@ -139,14 +215,14 @@ def as_quotes(position, size, gamma, k, variance):
     position  signed inventory q
     size      order size n (the paper uses 1)
     gamma     risk aversion
-    k         how fast clients walk away as the quote widens
+    k         how fast you lose the trade as you widen
     variance  sigma^2 x (T - t), price variance over the remaining horizon
 
     The reservation price sits q x gamma x variance below mid when you are long.
     For n = 1 the bid and ask add up to the paper's result:
         gamma x variance + (2 / gamma) x ln(1 + gamma / k)
     """
-    gamma = max(gamma, 1e-9)
+    gamma = max(gamma, 1e-15)
     margin = np.log1p(gamma * size / k) / (gamma * size)
     risk = gamma * variance
     return margin + risk * (size / 2 + position), margin + risk * (size / 2 - position)
@@ -154,273 +230,303 @@ def as_quotes(position, size, gamma, k, variance):
 
 @dataclass
 class Quote:
-    reference_bps: float
-    base_bps: float
-    inventory_bps: float   # added because of what you hold
-    view_bps: float        # added because of your view
-    quote_bps: float       # the model's price, never below mid
+    typical: float    # an average dealer's quote for this trade
+    margin: float     # what the model charges with nothing else going on
+    curse: float      # added because winning suggests your mid is wrong
+    client: float     # added because funds are sometimes right
+    lean: float       # added, or taken off, because of what you hold
+    view: float       # added, or taken off, because of your view
+    total: float
 
 
-def model_quote(asset: Asset, client_buys, size_m, position_m, p: Params, view: float = 0.0,
+def model_quote(market: Market, i, dv01, side, position, informed, p: Params, view: float = 0.0,
                 model: str | None = None) -> Quote:
-    """The model's price for one client order. Works on numbers or numpy arrays.
+    """The model's price for one client trade. Works on numbers or on numpy arrays.
 
-    Long and the client sells to you: you charge more, it adds to your risk.
-    Long and the client buys from you: you charge less, it gets you out.
+    side is +1 when you would be buying and -1 when you would be selling.
+
+    Avellaneda-Stoikov leans against the risk of the whole book, not one bond. If you are
+    long 30-year gilts, buying 10-years adds to the same risk, so you pay less for them too.
     """
     model = model or p.model
-    ref = reference_quote(asset, size_m, p)
-    adds = np.where(client_buys, -1.0, 1.0)  # +1 when you would be buying
+    i, position = np.asarray(i), np.asarray(position, float)
+    typical = typical_quote(market, i, dv01, p)
+    ratio, kept, extra = _best_margin(p.rivals, p.rival_spread)
+    error = p.mid_error * SPREAD[i] / typical
+    margin, curse = typical * np.interp(error, ratio, kept), typical * np.interp(error, ratio, extra)
 
-    if model == AVELLANEDA_STOIKOV:
-        gamma = p.risk_aversion * 1e-4
-        variance = float(vol_bps(asset, p, p.horizon_min)) ** 2
-        flat, _ = as_quotes(0.0, size_m, gamma, p.quote_sensitivity / ref, variance)
-        bid, ask = as_quotes(position_m, size_m, gamma, p.quote_sensitivity / ref, variance)
-        base, inventory = flat, np.where(client_buys, ask, bid) - flat
-    elif model == DESK_SKEW:
-        fill = np.clip(np.asarray(position_m) / MAX_POSITION, -1, 1)
-        base, inventory = ref, fill * p.max_lean_bps * adds
-    else:
-        base, inventory = ref, np.zeros_like(ref * adds)
+    lean = np.zeros_like(margin)
+    if model == DESK_LEAN:
+        lean = side * np.clip(position.sum(-1) / NET_LIMIT, -1, 1) * p.max_lean_bp
+    elif model == AVELLANEDA_STOIKOV:
+        gamma = p.risk_aversion * 1e-6
+        cov = market.cov[i] * p.vol_multiplier ** 2
+        variance = np.take_along_axis(cov, i[..., None], -1)[..., 0]
+        held = (cov * position).sum(-1) / variance     # the book, restated in this instrument
+        time = p.horizon_min / TRADING_MINUTES * (1 - OVERNIGHT_SHARE)
+        bid, ask = as_quotes(held, dv01, gamma, 1 / margin, variance * time)
+        lean = np.where(np.asarray(side) > 0, bid, ask) - margin
+    client, tilt = fund_charge(p, informed), -side * view * p.max_view_bp
+    return Quote(typical, margin, curse, client, lean, tilt, np.maximum(margin + curse + client + lean + tilt, 0.0))
 
-    view_shift = -view * p.max_view_skew_bps * adds
-    w = p.view_weight
-    inventory, view_shift = (1 - w) * inventory, w * view_shift
-    return Quote(ref, base, inventory, view_shift, np.maximum(base + inventory + view_shift, 0.0))
+
+# ── Hedging ────────────────────────────────────────────────────────────────
+
+SAME = "The same bonds and swaps"
+HEDGE_WITH = ["Long gilt future", SAME, "10Y gilt", "30Y gilt", "10Y swap"]
+MATCH, BEST = "Match the DV01", "Least risk left over"
+
+
+def hedge_trades(cov: np.ndarray, position: np.ndarray, instrument: str, ratio: str = MATCH) -> np.ndarray:
+    """The trades that hedge a book, as DV01 in each instrument.
+
+    Match the DV01: sell as many pounds per bp as you own.
+    Least risk left over: size it by how the two have actually moved together,
+    which is covariance / variance, the slope of a regression line.
+    """
+    position = np.asarray(position, float)
+    if instrument == SAME:
+        return -position
+    j, trades = INDEX[instrument], np.zeros_like(position)
+    trades[..., j] = -position.sum(-1) if ratio == MATCH else -(position @ cov[j]) / cov[j, j]
+    return trades
+
+
+def hedge_choices(market: Market, name: str, dv01: float, p: Params) -> pd.DataFrame:
+    """Every way to hedge one position: how much to trade, what it costs, what risk is left."""
+    position = np.zeros(len(NAMES))
+    position[INDEX[name]] = dv01
+    before = normal_day(market.cov, position, p.vol_multiplier)
+    rows = []
+    for hedge in [name] + [n for n in NAMES if n != name]:
+        trade = hedge_trades(market.cov, position, hedge, BEST)
+        j = INDEX[hedge]
+        after = normal_day(market.cov, position + trade, p.vol_multiplier)
+        cost = abs(trade[j]) * hedge_cost_bp(market, j, trade[j], p)
+        rows.append({"hedge": hedge, "ratio": abs(trade[j] / dv01), "millions": abs(trade[j]) / market.dv01[j],
+                     "cost": float(cost), "left": float(after), "removed": 1 - float(after / before)})
+    return pd.DataFrame(rows).set_index("hedge")
 
 
 # ── Client orders ──────────────────────────────────────────────────────────
 
 @dataclass
 class Order:
-    asset: str
-    client_buys: bool
+    instrument: str
+    client_buys: bool      # buys the gilt, or receives fixed on the swap
     size_m: float
     client: str
     reason: str
-    informed: bool   # hidden from the trader until after the deal
+    informed: bool         # a fund that is sometimes right about the next move
+
+    @property
+    def index(self) -> int:
+        return INDEX[self.instrument]
+
+    @property
+    def side(self) -> int:
+        """+1 if you end up buying."""
+        return -1 if self.client_buys else 1
+
+    @property
+    def verb(self) -> str:
+        if self.instrument.endswith("swap"):
+            return "Receives fixed" if self.client_buys else "Pays fixed"
+        return "Buys" if self.client_buys else "Sells"
+
+    def describe(self, size_m: float | None = None) -> str:
+        swap = self.instrument.endswith("swap")
+        return f"{self.verb} {'on a ' if swap else ''}£{size_m or self.size_m:.0f}m {'' if swap else 'of the '}{self.instrument}"
 
 
-# (asset, client buys?, typical $m, client, reason, informed)
+# (instrument, client buys?, typical size in millions, client, reason, informed)
 CLIENTS = [
-    ("S&P 500 (SPY)", True, 2, "Pension fund", "Quarter-end rebalance back into equities", False),
-    ("S&P 500 (SPY)", False, 5, "Hedge fund", "Cutting equity risk quickly", True),
-    ("NASDAQ (QQQ)", True, 1.5, "Asset manager", "Adding tech exposure for a new mandate", False),
-    ("NASDAQ (QQQ)", False, 3, "Hedge fund", "Reducing a concentrated tech position", True),
-    ("FTSE 100 (ISF)", True, 1, "Wealth manager", "Model portfolio top-up", False),
-    ("FTSE 100 (ISF)", False, 1.5, "Hedge fund", "Selling UK equities ahead of data", True),
-    ("EUR/USD", True, 3, "European exporter", "Converting dollar receipts into euros", False),
-    ("EUR/USD", False, 2.5, "Macro fund", "Short euro on a dovish ECB view", True),
-    ("GBP/USD", True, 1.5, "UK insurer", "Bringing overseas income back to sterling", False),
-    ("GBP/USD", False, 2, "Macro fund", "Selling sterling before the BoE", True),
-    ("USD/JPY", False, 2, "Macro fund", "Buying yen as a safe haven", True),
-    ("USD/JPY", True, 2, "Japanese importer", "Buying dollars to pay suppliers", False),
-    ("USD/CHF", True, 1.5, "Swiss corporate", "Buying dollars for a US acquisition", False),
-    ("USD/CHF", False, 1, "Private bank", "Client switching dollars into francs", False),
-    ("US 2Y (SHY)", True, 3, "Corporate treasurer", "Parking cash at the short end", False),
-    ("US 2Y (SHY)", False, 4, "Macro fund", "Positioning for higher policy rates", True),
-    ("US 10Y (IEF)", True, 4, "Asset manager", "Extending duration", False),
-    ("US 10Y (IEF)", False, 2, "Hedge fund", "Cutting duration before CPI", True),
-    ("US 30Y (TLT)", True, 5, "Pension fund", "Matching long-dated liabilities", False),
-    ("US 30Y (TLT)", False, 3, "Hedge fund", "Steepener, selling the long end", True),
-    ("Brent crude (BZ=F)", True, 1, "Airline", "Locking in next year's fuel cost", False),
-    ("Brent crude (BZ=F)", False, 1, "Oil producer", "Hedging future production", False),
-    ("Brent crude (BZ=F)", True, 1.5, "Commodity fund", "Buying on a supply headline", True),
-    ("Gold (GC=F)", True, 1, "Private bank", "Clients adding a safe haven", False),
-    ("Gold (GC=F)", False, 1, "Asset manager", "Rotating out of gold into equities", False),
-    ("Copper (HG=F)", True, 0.75, "Cable manufacturer", "Locking in raw material cost", False),
-    ("Copper (HG=F)", False, 1, "CTA", "Trend signal turned negative", True),
-    ("Natural gas (NG=F)", True, 0.75, "Utility", "Covering winter demand", False),
-    ("Natural gas (NG=F)", False, 1, "Gas producer", "Hedging next season's output", False),
+    ("2Y gilt", True, 40, "Bank treasury", "Topping up its liquidity buffer", False),
+    ("2Y gilt", False, 50, "Macro fund", "Thinks Bank Rate stays higher for longer", True),
+    ("5Y gilt", True, 25, "Overseas central bank", "Adding to sterling reserves", False),
+    ("5Y gilt", False, 25, "Asset manager", "Raising cash to meet withdrawals", False),
+    ("10Y gilt", True, 20, "Asset manager", "Buying duration after the sell-off", False),
+    ("10Y gilt", False, 20, "Insurer", "Switching gilts into corporate bonds", False),
+    ("10Y gilt", False, 25, "Macro fund", "Cutting duration before UK CPI", True),
+    ("10Y gilt", True, 20, "Hedge fund", "Thinks the market is pricing too many hikes", True),
+    ("30Y gilt", True, 10, "Pension fund", "Matching long-dated pension payments", False),
+    ("30Y gilt", False, 8, "Life insurer", "Selling after a block of annuity claims", False),
+    ("30Y gilt", False, 8, "Hedge fund", "Steepener, selling the long end", True),
+    ("2Y swap", False, 40, "Building society", "Hedging new fixed-rate mortgages", False),
+    ("2Y swap", True, 50, "Macro fund", "Betting on Bank Rate cuts", True),
+    ("5Y swap", False, 20, "Building society", "Hedging five-year fixed mortgages", False),
+    ("5Y swap", True, 25, "Corporate treasurer", "Swapping a new fixed bond issue into floating", False),
+    ("10Y swap", False, 15, "Utility company", "Fixing the cost of floating-rate debt", False),
+    ("10Y swap", True, 15, "Relative-value fund", "Thinks swaps are cheap against gilts", True),
+    ("25Y swap", True, 8, "Pension fund", "Adding duration without using cash", False),
+    ("25Y swap", False, 8, "Infrastructure borrower", "Fixing the rate on a long project loan", False),
 ]
 
 
-def random_order(rng: np.random.Generator, category: str = "All", region: str = "Global") -> Order:
-    pool = [c for c in CLIENTS
-            if category in ("All", ASSETS[c[0]].category)
-            and region in ("Global", ASSETS[c[0]].region)]
-    pool = pool or [c for c in CLIENTS if category in ("All", ASSETS[c[0]].category)] or CLIENTS
+def random_order(rng: np.random.Generator, instruments: list[str] | None = None) -> Order:
+    pool = [c for c in CLIENTS if not instruments or c[0] in instruments] or CLIENTS
     name, buys, typical, client, reason, informed = pool[rng.integers(len(pool))]
-    size = max(0.25, round(typical * rng.uniform(0.5, 1.5) * 4) / 4)
-    return Order(name, buys, size, client, reason, informed)
+    step = 5 if typical >= 20 else 1
+    size = max(step, round(typical * rng.uniform(0.5, 1.5) / step) * step)
+    return Order(name, buys, float(size), client, reason, informed)
 
 
 # ── The book ───────────────────────────────────────────────────────────────
 
-BUCKETS = ["spread", "adverse", "inventory", "hedge", "overnight"]
-
-
 @dataclass
 class Book:
-    """One trading session. Prices are indexed to 1.0 at the start."""
+    """One trading session, starting from today's real curve."""
+    market: Market
     params: Params = field(default_factory=Params)
     seed: int | None = None
-    units: dict = field(default_factory=dict)
-    mids: dict = field(default_factory=lambda: {a: 1.0 for a in ASSETS})
-    cash: float = 0.0
-    pnl: dict = field(default_factory=lambda: {b: 0.0 for b in BUCKETS})
-    minutes: float = 0.0
-    day: int = 1
-    traded_m: float = 0.0
-    log: list = field(default_factory=list)
-    history: list = field(default_factory=lambda: [0.0])
 
     def __post_init__(self):
+        n = len(NAMES)
         self.rng = np.random.default_rng(self.seed)
+        self.level = self.market.yields * 100          # yields in bp
+        self.position = np.zeros(n)                    # DV01 by instrument
+        self.cash = 0.0
+        self.pnl = {b: 0.0 for b in BUCKETS}
+        self.minutes, self.day, self.traded = 0.0, 1, 0.0
+        self.log, self.history = [], [0.0]
+        self.root = np.linalg.cholesky(self.market.cov + 1e-9 * np.eye(n))
 
-    # What you hold
-    def position_m(self, name: str) -> float:
-        return self.units.get(name, 0.0) * self.mids[name] / 1e6
-
-    def positions(self) -> dict:
-        return {a: self.position_m(a) for a in self.units if abs(self.position_m(a)) > 1e-9}
+    @property
+    def net(self) -> float:
+        return float(self.position.sum())
 
     @property
     def total(self) -> float:
-        """Cash plus the market value of everything you hold."""
-        return self.cash + sum(u * self.mids[a] for a, u in self.units.items())
+        """Cash plus the value of what you hold. A long position loses as yields rise."""
+        return float(self.cash - self.position @ self.level)
 
-    # Price moves
-    def _move(self, name: str, bps: float) -> float:
-        change = self.mids[name] * bps / 1e4
-        self.mids[name] += change
-        return self.units.get(name, 0.0) * change
+    def swing(self, position=None) -> float:
+        """A normal day's P&L swing on the book, or on one you are considering."""
+        held = self.position if position is None else position
+        return float(normal_day(self.market.cov, held, self.params.vol_multiplier))
+
+    def scenarios(self) -> tuple[float, float]:
+        """P&L if every yield rises 10bp, and if 30-years rise 10bp more than 2-years."""
+        tilt = np.interp([i.years for i in INSTRUMENTS], [2, 10, 30], [-5, 0, 5])
+        return float(-self.position.sum() * 10), float(-self.position @ tilt)
+
+    # Yield moves
+    def _move(self, change: np.ndarray, skip: float = 0.0, skip_index: int = 0) -> float:
+        """Move the curve. `skip` is a new trade whose P&L is counted elsewhere."""
+        held = self.position.copy()
+        held[skip_index] -= skip
+        total, level = -held @ change, -held.sum() * change[TEN]
+        self.pnl["level"] += level
+        self.pnl["curve"] += total - level
+        self.level = self.level + change
+        return total
+
+    def _random_move(self, share_of_day: float) -> float:
+        z = self.rng.standard_normal(len(NAMES))
+        return self._move(self.root @ z * self.params.vol_multiplier * math.sqrt(share_of_day))
 
     def _pass_time(self):
-        """The market does not wait: prices drift until the next client calls."""
+        """Yields drift until the next client asks."""
         dt = float(self.rng.exponential(self.params.minutes_between_orders))
         self.minutes += dt
-        for name in ASSETS:
-            move = self.rng.normal(0, float(vol_bps(ASSETS[name], self.params, dt)))
-            self.pnl["inventory"] += self._move(name, move)
+        self._random_move((1 - OVERNIGHT_SHARE) * dt / TRADING_MINUTES)
         self.history.append(self.total)
-
-    def _record(self, action: str, order: Order, size=0.0, quote=0.0, win=None, note="", spread=0.0):
-        self.log.append({"day": self.day, "minute": round(self.minutes), "action": action, "asset": order.asset,
-                         "client": order.client, "side": "Buy" if order.client_buys else "Sell",
-                         "size_m": round(size, 2), "quote_bps": round(float(quote), 2),
-                         "win_chance": None if win is None else round(float(win), 2),
-                         "spread_usd": round(spread), "note": note})
 
     # What you can do
-    def quote(self, order: Order, size_m: float, view: float = 0.0) -> Quote:
-        return model_quote(ASSETS[order.asset], order.client_buys, size_m, self.position_m(order.asset),
-                           self.params, view)
+    def dv01(self, order: Order, size_m: float) -> float:
+        return size_m * float(self.market.dv01[order.index])
 
-    def position_after(self, order: Order, size_m: float) -> float:
-        return self.position_m(order.asset) + (-size_m if order.client_buys else size_m)
+    def error_sd(self, i: int) -> float:
+        return self.params.mid_error * float(SPREAD[i])
 
-    def within_limit(self, order: Order, size_m: float) -> bool:
-        after = self.position_after(order, size_m)
-        return abs(after) <= MAX_POSITION or abs(after) < abs(self.position_m(order.asset))
+    def quote(self, order: Order, size_m: float, view: float = 0.0, side: int | None = None) -> Quote:
+        return model_quote(self.market, order.index, self.dv01(order, size_m), side or order.side, self.position,
+                           order.informed, self.params, view)
 
-    def show_quote(self, order: Order, size_m: float, quote_bps: float) -> dict:
-        """Show the client a price. They deal, or they go elsewhere."""
-        if not self.within_limit(order, size_m):
-            raise ValueError(f"That would take {order.asset} past your ${MAX_POSITION:.0f}m limit.")
-        p, asset = self.params, ASSETS[order.asset]
-        win = float(win_probability(quote_bps, reference_quote(asset, size_m, p), p))
-        if self.rng.random() >= win:
-            self._record("Lost", order, size_m, quote_bps, win)
-            self._pass_time()
-            return {"dealt": False, "win_chance": win}
+    def position_after(self, order: Order, size_m: float) -> np.ndarray:
+        after = self.position.copy()
+        after[order.index] += order.side * self.dv01(order, size_m)
+        return after
 
-        mid, sign = self.mids[order.asset], (-1 if order.client_buys else 1)
-        units = size_m * 1e6 / mid
-        spread = size_m * USD_PER_BP_LOT * quote_bps
-        self.units[order.asset] = self.units.get(order.asset, 0.0) + sign * units
-        self.cash += -sign * units * mid + spread
-        self.pnl["spread"] += spread
-        self.traded_m += size_m
+    def within_limits(self, after: np.ndarray) -> bool:
+        """Inside both limits, or at least moving back towards them."""
+        net_ok = abs(after.sum()) <= max(NET_LIMIT, abs(self.net))
+        return bool(net_ok and self.swing(after) <= max(RISK_LIMIT, self.swing()))
 
-        # An informed client who is right moves the price their way, against you.
-        adverse = 0.0
-        if order.informed and self.rng.random() < p.toxic_flow_prob:
-            jump = jump_bps(asset, p) * self.rng.uniform(0.5, 1.5) * (1 if order.client_buys else -1)
-            whole_book = self._move(order.asset, jump)
-            adverse = -size_m * USD_PER_BP_LOT * abs(jump)
-            self.pnl["adverse"] += adverse
-            self.pnl["inventory"] += whole_book - adverse
-        self._record("Dealt", order, size_m, quote_bps, win, "Informed: price moved against you" if adverse else "",
-                     spread)
+    def show_quote(self, order: Order, size_m: float, quote: float) -> dict:
+        """Send your price. The client deals with whoever is best."""
+        if not self.within_limits(self.position_after(order, size_m)):
+            raise ValueError("That trade would take you past your risk limits.")
+        p, i, dv01 = self.params, order.index, self.dv01(order, size_m)
+        charge = float(fund_charge(p, order.informed))
+        typical, sd = float(typical_quote(self.market, i, dv01, p)), self.error_sd(i)
+        error = float(self.rng.normal(0, sd))          # your mid against the true one
+        rivals = typical * (1 + p.rival_spread * self.rng.standard_normal(p.rivals)) + charge \
+            + self.rng.normal(0, sd, p.rivals)
+        best_rival, kept = float(rivals.min()), quote + error
+        won = kept < best_rival
+        out = {"won": won, "rank": int((rivals < kept).sum()) + 1, "gap": abs(best_rival - kept),
+               "spread": 0.0, "curse": 0.0, "informed": 0.0}
+        if won:
+            self.position[i] += order.side * dv01
+            self.cash += order.side * dv01 * (self.level[i] + order.side * kept)
+            out["spread"], out["curse"] = dv01 * quote, dv01 * error
+            self.pnl["spread"] += out["spread"]
+            self.pnl["curse"] += out["curse"]
+            self.traded += dv01
+
+        # A fund that is right moves the market, whoever it dealt with.
+        if order.informed and self.rng.random() < p.informed_right:
+            jump = p.informed_move_bp * p.vol_multiplier * self.rng.uniform(0.5, 1.5)
+            change = order.side * jump * self.market.cov[i] / self.market.cov[i, i]
+            self._move(change, skip=order.side * dv01 if won else 0.0, skip_index=i)
+            out["informed"] = -dv01 * jump if won else 0.0
+            self.pnl["informed"] += out["informed"]
+        self._record("Won" if won else "Lost", order, size_m, quote, out)
         self._pass_time()
-        return {"dealt": True, "win_chance": win, "spread": spread, "adverse": adverse}
+        return out
 
     def decline(self, order: Order):
-        self._record("Passed", order, order.size_m)
+        self._record("Passed", order, order.size_m, None, {})
         self._pass_time()
 
-    def hedge(self, name: str, fraction: float = 1.0) -> dict | None:
-        """Trade out of some or all of a position in the market."""
-        p, asset = self.params, ASSETS[name]
-        units = self.units.get(name, 0.0) * fraction
-        size = abs(units) * self.mids[name] / 1e6
-        if size < 1e-9:
+    def plan_hedge(self, instrument: str, ratio: str = MATCH, fraction: float = 1.0) -> dict:
+        """What a hedge would trade, cost and leave you with. Nothing happens yet."""
+        trades = hedge_trades(self.market.cov, self.position, instrument, ratio) * fraction
+        trades[np.abs(trades) < 1] = 0.0
+        cost = np.abs(trades) * hedge_cost_bp(self.market, np.arange(len(NAMES)), trades, self.params)
+        after = self.position + trades
+        return {"trades": trades, "cost": float(cost.sum()), "after": after, "swing": self.swing(after)}
+
+    def hedge(self, instrument: str, ratio: str = MATCH, fraction: float = 1.0) -> dict | None:
+        p, plan = self.params, self.plan_hedge(instrument, ratio, fraction)
+        trades = plan["trades"]
+        if not trades.any():
             return None
-        # Latency cuts both ways: the price can move for or against you.
-        delay_min = self.rng.uniform(0, p.latency_ms_max) / 60_000
-        self.pnl["inventory"] += self._move(name, self.rng.normal(0, float(vol_bps(asset, p, delay_min))))
-        slippage = self.rng.uniform(p.slippage_min, p.slippage_max) * asset.spread_bps
-        cost_bps = 0.5 * asset.spread_bps + slippage + float(impact_bps(asset, size, p))
-        cost = size * USD_PER_BP_LOT * cost_bps
-        self.cash += units * self.mids[name] - cost
-        self.units[name] -= units
+        # The market can move either way while you get the hedge done.
+        delay = self.rng.uniform(0, p.hedge_delay_s) / 60 / TRADING_MINUTES
+        self._random_move((1 - OVERNIGHT_SHARE) * delay)
+        slip = self.rng.uniform(0, p.slippage, len(NAMES)) * SPREAD
+        cost_bp = 0.5 * SPREAD + slip + impact_bp(self.market, np.arange(len(NAMES)), trades, p)
+        cost = float((np.abs(trades) * cost_bp).sum())
+        self.cash += float(trades @ self.level) - cost
+        self.position = self.position + trades
         self.pnl["hedge"] -= cost
         self.history.append(self.total)
-        return {"asset": name, "size_m": size, "cost_bps": cost_bps, "cost": cost,
-                "side": "Sell" if units > 0 else "Buy"}
+        return {"cost": cost, "trades": trades}
 
     def end_day(self) -> float:
-        """Hold what you have overnight and take whatever gap you wake up to."""
-        gap = 0.0
-        for name in ASSETS:
-            scale = ASSETS[name].daily_vol_bps * self.params.vol_multiplier * self.params.overnight_vol_scale
-            gap += self._move(name, self.rng.normal(0, scale))
-        self.pnl["overnight"] += gap
+        """Go home with what you have, and take whatever happens overnight."""
+        change = self._random_move(OVERNIGHT_SHARE)
         self.day, self.minutes = self.day + 1, 0.0
         self.history.append(self.total)
-        return gap
+        return change
 
-
-# ── Strategy test ──────────────────────────────────────────────────────────
-
-def compare_models(asset_name: str, p: Params, sessions: int = 500, orders: int = 80, informed_share: float = 0.3,
-                   seed: int = 1, models=tuple(MODELS)) -> dict:
-    """Run every quoting model through the same simulated clients and prices.
-
-    Each model sees identical orders, price moves and luck, so any difference in
-    the results comes from the quotes. Positions past the limit are hedged back
-    to flat, and whatever is left at the end is sold at the hedge cost.
-    """
-    asset, rng = ASSETS[asset_name], np.random.default_rng(seed)
-    shape = (orders, sessions)
-    buys = rng.random(shape) < 0.5
-    size = np.clip(rng.lognormal(0.3, 0.6, shape), 0.25, 6.0)
-    luck, informed = rng.random(shape), rng.random(shape) < informed_share
-    right = informed & (rng.random(shape) < p.toxic_flow_prob)
-    jump = jump_bps(asset, p) * rng.uniform(0.5, 1.5, shape)
-    move = rng.standard_normal(shape) * vol_bps(asset, p, rng.exponential(p.minutes_between_orders, shape))
-
-    results = {}
-    for model in models:
-        q, pnl = np.zeros(sessions), np.zeros(sessions)
-        held, won = np.zeros(sessions), 0
-        for t in range(orders):
-            quote = model_quote(asset, buys[t], size[t], q, p, model=model).quote_bps
-            dealt = luck[t] < win_probability(quote, reference_quote(asset, size[t], p), p)
-            sign = np.where(buys[t], -1.0, 1.0)
-            pnl += dealt * size[t] * quote * USD_PER_BP_LOT
-            q = q + dealt * sign * size[t]
-            pnl += q * (dealt & right[t]) * -sign * jump[t] * USD_PER_BP_LOT
-            pnl += q * move[t] * USD_PER_BP_LOT
-            over = np.abs(q) > MAX_POSITION
-            pnl -= over * np.abs(q) * expected_hedge_cost(asset, np.abs(q), p) * USD_PER_BP_LOT
-            q = np.where(over, 0.0, q)
-            held, won = held + np.abs(q), won + dealt.sum()
-        pnl -= np.abs(q) * expected_hedge_cost(asset, np.abs(q), p) * USD_PER_BP_LOT
-        results[model] = {"pnl": pnl, "mean": pnl.mean(), "std": pnl.std(ddof=1),
-                          "p5": np.percentile(pnl, 5), "p95": np.percentile(pnl, 95),
-                          "loss_rate": (pnl < 0).mean(),
-                          "avg_position": (held / orders).mean(), "win_rate": won / (orders * sessions)}
-    return results
+    def _record(self, result, order, size_m, quote, out):
+        self.log.append({
+            "day": self.day, "minute": round(self.minutes), "result": result, "client": order.client,
+            "trade": f"{order.verb} {order.instrument}", "size_m": size_m,
+            "quote_bp": None if quote is None else round(quote, 2),
+            "rank": out.get("rank"), "gap_bp": None if not out else round(out["gap"], 2),
+            "charged": round(out.get("spread", 0)), "mid_error": round(out.get("curse", 0)),
+            "moved_after": round(out.get("informed", 0))})
