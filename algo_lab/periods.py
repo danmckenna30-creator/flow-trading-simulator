@@ -25,3 +25,9 @@ def period(frame, name: str, unlock: bool = False):
             raise Locked("The final test data stays locked until the algo is finished.")
         return frame[frame.index > TUNE_END]
     raise ValueError(f"No period called {name}.")
+
+
+def known_by(frame, name: str, unlock: bool = False):
+    """Everything up to the end of a period. An algo sitting an exam can still remember earlier years."""
+    exam = period(frame, name, unlock)
+    return frame[frame.index <= exam.index[-1]]

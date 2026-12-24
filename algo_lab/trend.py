@@ -9,7 +9,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from . import backtest, gilts
+from . import backtest, gilts, periods
 
 # All chosen before seeing any results. See NOTES.md
 LOOKBACK = 100         # days
@@ -85,3 +85,18 @@ def compare(history: pd.DataFrame, sonia: pd.Series) -> dict[str, pd.DataFrame]:
     profit = gilts.daily_profit(history, sonia)["total"].loc[wanted.index[0]:]
     wanted[HOLD] = 1.0
     return {name: backtest.run(wanted[name], profit, gilts.value_of_a_bp(yields)) for name in wanted}
+
+
+def exam(history: pd.DataFrame, sonia: pd.Series, name: str, unlock: bool = False) -> dict[str, pd.DataFrame]:
+    """The same comparison, scored only on the days inside one period.
+
+    The filter still looks back into earlier years, as it would have at the time.
+    """
+    days = periods.period(history, name, unlock).index
+    everything = compare(periods.known_by(history, name, unlock), sonia)
+    return {n: r.loc[r.index.isin(days)] for n, r in everything.items()}
+
+
+def best(results: dict[str, pd.DataFrame]) -> str:
+    """The version that goes on to the final exam: the best return per unit of risk."""
+    return max((NORMAL, SMALLER, SIT_OUT), key=lambda n: backtest.score(results[n])["ratio"])

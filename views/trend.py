@@ -5,12 +5,14 @@ import streamlit as st
 from algo_lab import backtest, gilts, periods, trend
 from terminal import feeds, ui
 
-history, sonia = periods.period(feeds.gilt_history(), "build"), feeds.sonia_history()
+everything, sonia = feeds.gilt_history(), feeds.sonia_history()
+history = periods.period(everything, "build")
 yields = history["10Y"]
 results = trend.compare(history, sonia)
 scores = {name: backtest.score(r) for name, r in results.items()}
 versions = [trend.NORMAL, trend.SMALLER, trend.SIT_OUT]
 hold, normal = scores[trend.HOLD], scores[trend.NORMAL]
+mock = trend.exam(everything, sonia, "tune")
 first = results[trend.NORMAL].index[0]
 
 
@@ -19,19 +21,24 @@ def coin_tosses(days: int, lookback: int):
     return trend.range_from_noise(pd.Series(np.zeros(days)), lookback)
 
 
-ui.page("Trend algo", "Steps 1 to 4 of 5")
+def show(results, key, height=300):
+    """The profit lines and the table for one stretch of data."""
+    ui.chart(ui.lines(pd.DataFrame({n: r["net"].cumsum() for n, r in results.items()}), [ui.BLUE, ui.ORANGE, ui.GREEN, ui.MUTED],
+                      fmt=".1f", suffix="%"), height, key=key)
+    ui.table([{"": n, "A year": (f"{s['return']:+.1f}%", s["return"]), "Risk a year": f"{s['risk']:.1f}%",
+               "Return per risk": f"{s['ratio']:.2f}", "Worst fall": f"{s['worst_fall']:.1f}%", "Costs a year": f"{s['cost']:.2f}%",
+               "Time trading": f"{s['invested']:.0%}"} for n, s in ((n, backtest.score(r)) for n, r in results.items())],
+             tones=("A year",), hide=("Costs a year", "Time trading", "Risk a year"))
+
+
+ui.page("Trend algo", "Mock exam done")
 ui.read("The question: can filtering out the noise make money in 10-year gilts? The algo buys when yields have been falling and sells when "
-        "they've been rising. This is how it did on the first stretch of data.")
+        "they've been rising.")
 
-# ── Result ─────────────────────────────────────────────────────────────────
+# ── Results ────────────────────────────────────────────────────────────────
 
-ui.section("Result so far", f"Profit after costs, % of one unit, added up. {first:%B %Y} to {yields.index[-1]:%B %Y}")
-ui.chart(ui.lines(pd.DataFrame({n: r["net"].cumsum() for n, r in results.items()}), [ui.BLUE, ui.ORANGE, ui.GREEN, ui.MUTED],
-                  fmt=".1f", suffix="%"), 320, key="result")
-ui.table([{"": n, "A year": (f"{s['return']:+.1f}%", s["return"]), "Risk a year": f"{s['risk']:.1f}%",
-           "Return per risk": f"{s['ratio']:.2f}", "Worst fall": f"{s['worst_fall']:.1f}%", "Costs a year": f"{s['cost']:.2f}%",
-           "Time trading": f"{s['invested']:.0%}"} for n, s in scores.items()],
-         tones=("A year",), hide=("Costs a year", "Time trading", "Risk a year"))
+ui.section("The years it was built on", f"Profit after costs, % of one unit, added up. {first:%B %Y} to {yields.index[-1]:%B %Y}")
+show(results, "result")
 ui.source(f"Return per risk is the fair comparison: yearly return divided by how much it swings. Luck alone could move any of these by about "
           f"{normal['luck']:.0f}% a year.")
 beat = [n for n in versions if scores[n]["ratio"] > hold["ratio"]]
@@ -39,6 +46,16 @@ clear = [n for n in versions if scores[n]["return"] > scores[n]["luck"]]
 ui.read(("None of the three beat buying and doing nothing. " if not beat else f"{' and '.join(beat)} beat buying and doing nothing. ")
         + ("None made enough to rule out luck, and the gaps between them are small enough to be luck too."
            if not clear else f"{' and '.join(clear)} made more than luck would explain."))
+
+days, winner = mock[trend.NORMAL].index, trend.best(mock)
+marks = {n: backtest.score(r) for n, r in mock.items()}
+ui.section("Mock exam", f"The same rules on data it hadn't seen. {days[0]:%B %Y} to {days[-1]:%B %Y}")
+show(mock, "mock")
+lost = sum(marks[n]["return"] < 0 for n in versions)
+ui.read(("All three lost money. " if lost == 3 else f"{lost} of the three lost money. " if lost else "All three made money. ")
+        + f"\"{winner}\" had the best return per risk, so it's the only one that can go on to the final exam.")
+ui.source(f"Over only {marks[winner]['years']:.1f} years, luck could move these by about {marks[winner]['luck']:.0f}% a year. So this doesn't prove "
+          "the algo is bad. It does mean there's still no sign that it's good.")
 
 # ── How it works ───────────────────────────────────────────────────────────
 
@@ -85,6 +102,9 @@ ui.source("In real life you'd trade at Tuesday's open. The Bank of England only 
           "price. For a filter this slow it barely matters. The cost is the gap between the buying and selling price, about what the flow "
           "simulator charges.")
 
-ui.section("5. Test on data it hasn't seen", "Not done yet")
-ui.source(f"Everything here stops at {periods.BUILD_END:%B %Y} on purpose. The rest is kept back, so the algo can't learn from it by accident. "
-          "Yields from the Bank of England, SONIA through FRED.")
+ui.section("5. Test on data it hasn't seen")
+ui.table([{"Exam": "Mock", "Data": f"{days[0]:%B %Y} to {days[-1]:%B %Y}", "What happens": "All three sit it. The best return per risk goes on"},
+          {"Exam": "Final", "Data": f"{periods.TUNE_END + pd.Timedelta(days=1):%B %Y} onwards",
+           "What happens": "One version, once. Still locked"}], left=("Data", "What happens"))
+ui.source("To pass the final, it has to beat buying and holding on return per risk, and make more than luck could explain. Those rules were "
+          "written down before either exam. Yields from the Bank of England, SONIA through FRED.")

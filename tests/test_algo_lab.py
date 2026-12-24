@@ -162,3 +162,26 @@ def test_every_version_is_compared_over_the_same_days():
     assert all(x.index.equals(first) for x in r.values()) and first[-1] <= periods.BUILD_END
     assert r[trend.HOLD]["traded"].sum() == 1 and (r[trend.NORMAL]["held"].iloc[2:].abs() == 1).all()
     assert set(r) == {trend.NORMAL, trend.SMALLER, trend.SIT_OUT, trend.HOLD}
+
+
+# ── Step 5 ─────────────────────────────────────────────────────────────────
+
+def test_an_exam_only_scores_its_own_days_and_changes_nothing_before_it():
+    history, sonia = feeds.gilt_history(), feeds.sonia_history()
+    mock = trend.exam(history, sonia, "tune")
+    days = mock[trend.NORMAL].index
+    assert days[0] > periods.BUILD_END and days[-1] <= periods.TUNE_END
+    build, seen = trend.compare(periods.period(history, "build"), sonia), trend.compare(periods.known_by(history, "tune"), sonia)
+    for n in build:
+        pd.testing.assert_frame_equal(seen[n].loc[:periods.BUILD_END], build[n])
+    with pytest.raises(periods.Locked):
+        trend.exam(history, sonia, "final")
+
+
+def test_the_best_return_per_risk_goes_through():
+    def result(mean, swing):
+        net = mean + swing * np.tile([1.0, -1.0], 126)
+        return pd.DataFrame({"net": net, "cost": 0.0, "held": 1.0})
+    r = {trend.NORMAL: result(0.02, 1.0), trend.SMALLER: result(0.015, 0.5), trend.SIT_OUT: result(0.01, 1.0),
+         trend.HOLD: result(9, 1)}
+    assert trend.best(r) == trend.SMALLER

@@ -12,7 +12,7 @@ One algo at a time. Each gets its own file here and its own page in the app.
 | 2 | Run the filter: buy or sell | Done |
 | 3 | Handle noisy times: normal, smaller or sit out | Done |
 | 4 | Trade a day late and pay costs | Done |
-| 5 | Test on data it has not seen | |
+| 5 | Test on data it has not seen | Mock exam done. Final not opened |
 
 Decided before seeing any results:
 
@@ -65,6 +65,19 @@ Rules for step 5, written on 24 December 2026 before running either exam:
 - Final exam, July 2022 onwards: run that one, once. It passes only if it beats buying and holding on return per unit of risk and
   its yearly return is bigger than luck could explain (two standard errors). Otherwise it fails.
 - We already know yields rose a lot after 2021, which suits a trend algo. One big move is not proof, so say so with the result.
+
+Mock exam, run once on 24 December 2026 (March 2018 to June 2022), after costs:
+
+| Version | A year | Risk a year | Return per unit of risk |
+| --- | --- | --- | --- |
+| Trade normally | -3.2% | 6.8% | -0.47 |
+| Smaller when noisy | -6.2% | 8.2% | -0.76 |
+| Sit out when noisy | -4.8% | 5.8% | -0.83 |
+| Buy and hold | -0.2% | 6.8% | -0.03 |
+
+- All three lost. "Trade normally" was best, so it is the only one that can sit the final.
+- Worst moment: March 2020. It traded into selling at 0.83% on the 19th and back into buying at 0.39% on the 23rd.
+- "Smaller when noisy" lost most because these years were calm, so it held more than one unit on average (1.28).
 
 ## 2. Levels calculator (next, and separate)
 
