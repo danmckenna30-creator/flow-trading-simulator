@@ -366,14 +366,14 @@ Result of step 2, run once on 24 December 2026 (978 big moves from December 2001
 - One run. 2015 onwards is unopened for this idea, so a properly different version could still get a fair test there.
 - Ideas for a new version, not started: real headlines, or first copying the published result by ranking markets against each other.
 
-## 5. Riding the crowd in shares (collecting data)
+## 5. Riding the crowd in shares (testing the early years)
 
 **Question:** when a share climbs with no news and a crowd piling in, can you ride it, get off before it falls, and then bet against it?
 Dan's idea, moved from commodities because shares have more small investors and company news can be checked.
 
 | Step | What it does | State |
 | --- | --- | --- |
-| 1 | Collect company lists, prices, news filings and Wikipedia lookups | Lists done |
+| 1 | Collect company lists, prices, news filings and off-exchange trading | Done |
 | 2 | Check the signal on counts only: how many rides, and in which companies | |
 | 3 | Early years: compare the ways of getting off | |
 | 4 | Middle years, with only the best one | |
@@ -401,12 +401,32 @@ Plan, written on 24 December 2026 before looking at any returns. The sizes in th
 - Built-in check: papers find this is stronger in smaller companies. If it only works in big ones, be suspicious.
 - Rough split: early years to the end of 2019, middle years 2020 to 2022, final years 2023 onwards.
 
+Changed later on 24 December 2026, still before looking at any returns:
+
+- **Off-exchange trading replaces Wikipedia.** Dan asked if there was something better, and there is. FINRA publishes how much of every
+  share traded away from the exchanges each day, back to 2010, and that is where most small investors' orders go in the US. Dark pools
+  and banks trade there too, so it is a good sign of small investors and not a perfect one.
+- **Crowd** now means off-exchange trading over the last five days is at least double its middle value over the eight weeks before, and
+  has grown by more than trading on the exchanges. The second half stops a day that is busy for everyone from counting.
+- "The crowd leaves" now means that measure falls to half its peak since getting in.
+- Smaller companies are the S&P 400 only, which are mid-sized. The S&P 600 lists were too patchy. That weakens the built-in check.
+- The early years now start in 2010 and still end in 2019. Middle years 2020 to 2022, final years 2023 onwards, both locked.
+- News is 8-K, 10-Q and 10-K filings. Companies we can't match to filings are left out, because we can't say they had no news.
+- Every profit is compared with the average share in the same sector over the same days. A sign seen at one close is acted on at the next.
+- Costs each way: 0.1% for big companies and 0.2% for smaller ones. Borrowing to bet against costs 0.5% and 2% a year. That is too low for
+  the most crowded shares, which can cost far more to borrow, so results for betting against are on the kind side.
+- A share can't start a new ride for 84 trading days after its last one.
+- **How the early years are judged.** Five ways of getting off are compared: crowd leaves, price slips, two weeks, slices, in and out. The
+  one with the best average for its swing is picked. It passes only if it beats 95% of random picks from all big climbs of the same year
+  and company size, and has less than a 5% chance of nothing, resampling whole quarters.
+- With five tries, one could look good by luck, so a pass only earns a go at the middle years with that one way. If it fails, stop.
+- For information: never getting off early, betting against straight away, and betting against after each way of getting off.
+
 Known problems:
 
 - **Missing companies.** Of 60 picked at random from each 2016 list, Yahoo has July 2016 prices for 44 big and 42 smaller ones. For 2022
   it is 53 and 47. Some only changed ticker and can be found. The rest were bought or went bust, and leaving them out can skew things.
 - The S&P 600 lists start in 2019 and are patchy until 2024, so they need cleaning or leaving out.
-- Wikipedia lookups start in July 2015.
 
 ## Later
 

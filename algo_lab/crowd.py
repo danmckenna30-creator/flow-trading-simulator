@@ -1,0 +1,177 @@
+"""Riding the crowd: when small investors pile into a share with no news, can you ride it and get off in time?
+
+The signal and the ways of getting off are in NOTES.md, and were written before looking at any returns.
+Every table here has days down and shares across.
+"""
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+from .periods import Locked
+
+EARLY_END, MIDDLE_END = pd.Timestamp("2019-12-31"), pd.Timestamp("2022-12-31")
+MONTH, NOISE_DAYS, WEEK, USUAL = 21, 60, 5, 40      # trading days. 40 is eight weeks
+BIG, CROWD, NEWS_SHARE = 1.0, 2.0, 0.5
+NEWS_BEFORE, NEWS_AFTER = 4, 1                      # companies have four business days to file
+LONGEST, SLIP, CLOCK, HALF = 63, 0.10, 10, 0.5
+GAIN, AGAIN = 0.20, 1 / 6                           # Dan's in and out: 100 to 120, back in at 140
+AGAINST_DAYS = 21
+COST = {"big": 0.0010, "smaller": 0.0020}           # each way
+BORROW = {"big": 0.005, "smaller": 0.02}            # a year, to borrow shares and bet against them
+
+NEVER, LEAVES, SLIPS, TIME, SLICES, IN_OUT = ("Never get off early", "Crowd leaves", "Price slips 10%", "Two weeks", "Slices", "In and out")
+WAYS = [LEAVES, SLIPS, TIME, SLICES, IN_OUT]        # the five being compared
+NOW, AFTER = "Bet against straight away", "Bet against after getting off"
+
+
+# ── The signal ─────────────────────────────────────────────────────────────
+
+def crowd_size(off: pd.DataFrame) -> pd.DataFrame:
+    """The last week's off-exchange trading, as a multiple of the middle value of the eight weeks before it."""
+    return off.rolling(WEEK, min_periods=4).mean() / off.rolling(USUAL, min_periods=30).median().shift(WEEK)
+
+
+def near_news(days: pd.DatetimeIndex, filed) -> np.ndarray:
+    """True on days close enough to a company filing that the move could be about it."""
+    hit = np.zeros(len(days) + NEWS_BEFORE + NEWS_AFTER + 1, bool)
+    for spot in days.searchsorted(pd.DatetimeIndex(filed)):
+        if spot < len(days):
+            hit[max(spot - NEWS_BEFORE, 0): spot + NEWS_AFTER + 1] = True
+    return hit[:len(days)]
+
+
+def signals(close, volume, off, news, group) -> dict[str, pd.DataFrame]:
+    """Which shares have climbed a lot, without news, with a crowd piling in. Everything is known at that day's close.
+
+    news is True on days near a filing. group says which shares each one is compared with.
+    """
+    r = np.log(close).diff()
+    other = r.T.groupby(group).transform("mean").T
+    extra = r - other
+    climb = extra.rolling(MONTH, min_periods=18).sum()
+    normal = extra.rolling(NOISE_DAYS, min_periods=45).std().shift(MONTH) * np.sqrt(MONTH)
+    on_news = extra.where(news, 0.0).rolling(MONTH, min_periods=18).sum()
+    big = climb >= BIG * normal
+    quiet = on_news < NEWS_SHARE * climb
+    small, every = crowd_size(off), crowd_size((volume - off).clip(lower=0))
+    crowd = (small >= CROWD) & (small > every)
+    return {"big": big, "quiet": quiet, "crowd": crowd, "size": small, "excess": extra}
+
+
+def starts(fire: pd.DataFrame, allowed: pd.DataFrame, gap: int = LONGEST + MONTH) -> list[tuple[int, int]]:
+    """The first day of each ride, as (day, share). The same share can't start again until `gap` days later."""
+    out = []
+    hits = (fire & allowed).to_numpy()
+    for share in np.flatnonzero(hits.any(axis=0)):
+        last = -gap
+        for day in np.flatnonzero(hits[:, share]):
+            if day - last >= gap:
+                out.append((int(day), int(share)))
+                last = day
+    return sorted(out)
+
+
+# ── Getting off ────────────────────────────────────────────────────────────
+
+def exits(price: np.ndarray, crowd: np.ndarray) -> dict[str, int]:
+    """How many days after getting in each way gets off. Day 0 is the close we get in at.
+
+    A sign seen at one close is acted on at the next.
+    """
+    last = len(price) - 1
+    slipped = np.flatnonzero(price <= np.maximum.accumulate(price) * (1 - SLIP))
+    left = np.flatnonzero(crowd <= np.maximum.accumulate(np.nan_to_num(crowd)) * HALF)
+    act = lambda hit: min(int(hit[0]) + 1, last) if len(hit) else last
+    return {NEVER: last, LEAVES: act(left), SLIPS: act(slipped), TIME: min(CLOCK, last)}
+
+
+def in_and_out(price: np.ndarray, other: np.ndarray, cost: float) -> tuple[float, int]:
+    """Sell after a 20% gain, get back in once it's up another sixth, and stop for good after a 10% slip."""
+    made, peak, mark, holding, bought = 0.0, price[0], price[0], True, 0
+    last, act = len(price) - 1, None
+    for day in range(1, len(price)):
+        if act:                                     # do what was decided at the last close
+            if holding:
+                made += price[day] / price[bought] - other[day] / other[bought] - 2 * cost
+            holding, bought, mark = not holding, day, price[day]
+            if act == "stop":
+                return made, day
+            act = None
+        peak = max(peak, price[day])
+        if price[day] <= peak * (1 - SLIP):
+            if not holding:
+                return made, day
+            act = "stop"
+        elif holding and price[day] >= mark * (1 + GAIN) or not holding and price[day] >= mark * (1 + AGAIN):
+            act = "switch"
+    if holding:
+        made += price[last] / price[bought] - other[last] / other[bought] - 2 * cost
+    return made, last
+
+
+def ride(price: np.ndarray, other: np.ndarray, crowd: np.ndarray, size: str) -> dict[str, float]:
+    """Profit in % for every way of getting off, compared with similar shares, after costs.
+
+    price and other start at the close we get in at. The first LONGEST days are the ride. Anything after is for betting against.
+    """
+    cost, end = COST[size], min(LONGEST, len(price) - 1)
+    gain = lambda a, b: price[b] / price[a] - other[b] / other[a]
+    off = exits(price[:end + 1], crowd[:end + 1])
+    out = {way: gain(0, day) - 2 * cost for way, day in off.items()}
+    out[SLICES] = float(np.mean([out[w] for w in (LEAVES, SLIPS, TIME)]))
+    out[IN_OUT], off[IN_OUT] = in_and_out(price[:end + 1], other[:end + 1], cost)
+    off[SLICES] = max(off[w] for w in (LEAVES, SLIPS, TIME))
+
+    def against(start):
+        stop = min(start + AGAINST_DAYS, len(price) - 1)
+        return -gain(start, stop) - 2 * cost - BORROW[size] * (stop - start) / 252 if stop > start else np.nan
+
+    out[NOW] = against(0)
+    out |= {f"{AFTER}: {way}": against(off[way]) for way in WAYS}
+    out |= {f"days: {way}": off[way] for way in (NEVER, *WAYS)}
+    return {k: v * 100 if not k.startswith("days") else v for k, v in out.items()}
+
+
+# ── Scoring ────────────────────────────────────────────────────────────────
+
+def stretch(table: pd.DataFrame, name: str, unlock: bool = False) -> pd.DataFrame:
+    """One period's rides, by the day they started. A ride only counts if everything about it ended inside the period."""
+    if name == "early":
+        return table[table["ends"] <= EARLY_END]
+    if name == "middle" and unlock:
+        return table[(table["start"] > EARLY_END) & (table["ends"] <= MIDDLE_END)]
+    if name == "final" and unlock:
+        return table[table["start"] > MIDDLE_END]
+    raise Locked("These years stay locked until the early years have been passed.")
+
+
+def chance_of_nothing(profit: pd.Series, when: pd.Series, runs: int = 10_000, seed: int = 1) -> float:
+    """How likely it is that the true average is zero or less. Resamples whole quarters, because rides overlap."""
+    by = profit.groupby(when.dt.to_period("Q")).agg(["sum", "count"]).to_numpy()
+    total = by[np.random.default_rng(seed).integers(len(by), size=(runs, len(by)))].sum(axis=1)
+    return float((total[:, 0] / total[:, 1] <= 0).mean())
+
+
+def beats(real: pd.DataFrame, pool: pd.DataFrame, way: str, sets: int = 1000, seed: int = 1) -> tuple[float, float]:
+    """How often the real rides beat the same number of big climbs picked at random, matched by year and company size."""
+    rng, total = np.random.default_rng(seed), np.zeros(sets)
+    groups = {k: g[way].dropna().to_numpy() for k, g in pool.groupby([pool["start"].dt.year, "size"])}
+    count = 0
+    for key, g in real.groupby([real["start"].dt.year, "size"]):
+        if len(groups.get(key, [])):
+            total += rng.choice(groups[key], (sets, len(g))).sum(axis=1)
+            count += len(g)
+    return float((real[way].mean() > total / max(count, 1)).mean()), float(total.mean() / max(count, 1))
+
+
+def summary(real: pd.DataFrame, pool: pd.DataFrame, way: str) -> dict:
+    p = real[way].dropna()
+    share, fake = beats(real, pool, way)
+    return {"rides": len(p), "average": float(p.mean()), "give": float(2 * p.std() / np.sqrt(len(p))), "swing": float(p.std()),
+            "won": float((p > 0).mean()), "worst": float(p.quantile(0.05)), "fake": fake, "beats": share,
+            "chance_of_nothing": chance_of_nothing(p, real.loc[p.index, "start"]), "per_risk": float(p.mean() / p.std())}
+
+
+def passed(s: dict) -> bool:
+    return bool(s["beats"] >= 0.95 and s["chance_of_nothing"] < 0.05)
