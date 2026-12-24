@@ -41,13 +41,21 @@ def near_news(days: pd.DatetimeIndex, filed) -> np.ndarray:
     return hit[:len(days)]
 
 
-def signals(close, volume, off, news, group) -> dict[str, pd.DataFrame]:
+def similar(returns: pd.DataFrame, group: pd.Series, allowed: pd.DataFrame) -> pd.DataFrame:
+    """The average return of each share's sector, using only companies in the index at the time.
+
+    Companies that join later mostly do so because they went up a lot, so including them early compares with future winners.
+    """
+    return returns.where(allowed).T.groupby(group).transform("mean").T
+
+
+def signals(close, volume, off, news, group, allowed) -> dict[str, pd.DataFrame]:
     """Which shares have climbed a lot, without news, with a crowd piling in. Everything is known at that day's close.
 
     news is True on days near a filing. group says which shares each one is compared with.
     """
     r = np.log(close).diff()
-    other = r.T.groupby(group).transform("mean").T
+    other = similar(r, group, allowed)
     extra = r - other
     climb = extra.rolling(MONTH, min_periods=18).sum()
     normal = extra.rolling(NOISE_DAYS, min_periods=45).std().shift(MONTH) * np.sqrt(MONTH)

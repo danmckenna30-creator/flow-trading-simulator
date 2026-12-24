@@ -422,6 +422,13 @@ Changed later on 24 December 2026, still before looking at any returns:
 - With five tries, one could look good by luck, so a pass only earns a go at the middle years with that one way. If it fails, stop.
 - For information: never getting off early, betting against straight away, and betting against after each way of getting off.
 
+First run of the early years, and a mistake found in it, 24 December 2026:
+
+- The first run had every way of riding losing money, but so did random climbs, which was a warning sign. The sector average included
+  companies before they joined the index. Those went up 23% a year against 16% for members, because rising a lot is how you get in. So
+  every ride was being compared with future winners.
+- Fixed by only averaging companies in the index at the time, with a test. Nothing else changed. The rerun is run two.
+
 Known problems:
 
 - **Missing companies.** Of 60 picked at random from each 2016 list, Yahoo has July 2016 prices for 44 big and 42 smaller ones. For 2022

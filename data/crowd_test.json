@@ -1,0 +1,196 @@
+{
+ "early": {
+  "rides": 2309,
+  "climbs": 10255,
+  "from": "2010-07-01",
+  "to": "2019-08-28",
+  "ways": {
+   "Never get off early": {
+    "rides": 2309,
+    "average": -1.4094276130665182,
+    "give": 0.4439449269878255,
+    "swing": 10.666233048031803,
+    "won": 0.44131658726721523,
+    "worst": -17.80841168849836,
+    "fake": -1.0113501226587955,
+    "beats": 0.033,
+    "chance_of_nothing": 1.0,
+    "per_risk": -0.13213921041473908
+   },
+   "Crowd leaves": {
+    "rides": 2309,
+    "average": -0.5638911824241036,
+    "give": 0.16846788206675342,
+    "swing": 4.047613976410203,
+    "won": 0.4157644001732352,
+    "worst": -6.521784650655961,
+    "fake": -0.5848577537013723,
+    "beats": 0.56,
+    "chance_of_nothing": 1.0,
+    "per_risk": -0.139314466673577
+   },
+   "Price slips 10%": {
+    "rides": 2309,
+    "average": -1.0877120274797025,
+    "give": 0.3473761644941105,
+    "swing": 8.346069299553506,
+    "won": 0.4174967518406236,
+    "worst": -13.41619832941194,
+    "fake": -0.7934463314508603,
+    "beats": 0.041,
+    "chance_of_nothing": 0.9997,
+    "per_risk": -0.13032626359068125
+   },
+   "Two weeks": {
+    "rides": 2309,
+    "average": -0.54482711738338,
+    "give": 0.1802253208666557,
+    "swing": 4.3300985249748685,
+    "won": 0.4421827631009095,
+    "worst": -7.21925153350602,
+    "fake": -0.48244004180530875,
+    "beats": 0.226,
+    "chance_of_nothing": 1.0,
+    "per_risk": -0.1258232611200324
+   },
+   "Slices": {
+    "rides": 2309,
+    "average": -0.7321434424290622,
+    "give": 0.19369280809865858,
+    "swing": 4.653668744286946,
+    "won": 0.41316587267215243,
+    "worst": -7.851107255281709,
+    "fake": -0.6202480423191805,
+    "beats": 0.161,
+    "chance_of_nothing": 1.0,
+    "per_risk": -0.15732607597562126
+   },
+   "In and out": {
+    "rides": 2309,
+    "average": -0.9692015392153511,
+    "give": 0.34768715194201033,
+    "swing": 8.35354109254553,
+    "won": 0.42399307059333047,
+    "worst": -13.41619832941194,
+    "fake": -0.7389834370993067,
+    "beats": 0.074,
+    "chance_of_nothing": 0.999,
+    "per_risk": -0.11602283731868392
+   },
+   "Bet against straight away": {
+    "rides": 2309,
+    "average": -0.029177364796998718,
+    "give": 0.2591451868344873,
+    "swing": 6.226229399233985,
+    "won": 0.48505846686877435,
+    "worst": -9.574214837878072,
+    "fake": -0.053768504297426904,
+    "beats": 0.558,
+    "chance_of_nothing": 0.5759,
+    "per_risk": -0.0046862013790542984
+   },
+   "Bet against after getting off: Crowd leaves": {
+    "rides": 2309,
+    "average": -0.250830810093716,
+    "give": 0.24951959090477632,
+    "swing": 5.994964566208201,
+    "won": 0.4686011260285838,
+    "worst": -9.580597783513907,
+    "fake": -0.207095914682759,
+    "beats": 0.37,
+    "chance_of_nothing": 0.9065,
+    "per_risk": -0.04184024898288362
+   },
+   "Bet against after getting off: Price slips 10%": {
+    "rides": 2309,
+    "average": -0.030084373983958777,
+    "give": 0.26060776271933683,
+    "swing": 6.261369287742418,
+    "won": 0.4997834560415764,
+    "worst": -9.291517018284855,
+    "fake": -0.14668092843505248,
+    "beats": 0.797,
+    "chance_of_nothing": 0.5844,
+    "per_risk": -0.004804759566386463
+   },
+   "Bet against after getting off: Two weeks": {
+    "rides": 2309,
+    "average": -0.22351847255101726,
+    "give": 0.2523630334465955,
+    "swing": 6.0632811950646515,
+    "won": 0.4755305326981377,
+    "worst": -9.493395368700593,
+    "fake": -0.225525276511106,
+    "beats": 0.509,
+    "chance_of_nothing": 0.8775,
+    "per_risk": -0.036864276183158934
+   },
+   "Bet against after getting off: Slices": {
+    "rides": 2309,
+    "average": -0.1212613955491741,
+    "give": 0.2579287114578941,
+    "swing": 6.197002328317842,
+    "won": 0.49501948895625814,
+    "worst": -9.386468113955964,
+    "fake": -0.09826285163135266,
+    "beats": 0.442,
+    "chance_of_nothing": 0.8074,
+    "per_risk": -0.019567750522709607
+   },
+   "Bet against after getting off: In and out": {
+    "rides": 2309,
+    "average": -0.03161866612158692,
+    "give": 0.26040261880231547,
+    "swing": 6.256440494339637,
+    "won": 0.4989172802078822,
+    "worst": -9.375987887262365,
+    "fake": -0.14744290415381933,
+    "beats": 0.793,
+    "chance_of_nothing": 0.5881,
+    "per_risk": -0.005053778766088024
+   }
+  },
+  "days": {
+   "Never get off early": 63.0,
+   "Crowd leaves": 8.712429623213513,
+   "Price slips 10%": 48.890428757037675,
+   "Two weeks": 10.0,
+   "Slices": 49.19272412299697,
+   "In and out": 48.87397141619749
+  },
+  "by_size": {
+   "big": {
+    "Never get off early": -1.145631740126729,
+    "Crowd leaves": -0.4226255621710084,
+    "Price slips 10%": -0.8687644997581503,
+    "Two weeks": -0.3487080949832799,
+    "Slices": -0.5466993856374796,
+    "In and out": -0.7871925968173412,
+    "Bet against straight away": 0.005029968523619689,
+    "Bet against after getting off: Crowd leaves": -0.1666303366378132,
+    "Bet against after getting off: Price slips 10%": 0.17419863313649422,
+    "Bet against after getting off: Two weeks": -0.07178386285144822,
+    "Bet against after getting off: Slices": 0.15044112260300155,
+    "Bet against after getting off: In and out": 0.17525298590941654,
+    "rides": 1283
+   },
+   "smaller": {
+    "Never get off early": -1.7393010097348898,
+    "Crowd leaves": -0.7405420506353331,
+    "Price slips 10%": -1.361503136706556,
+    "Two weeks": -0.7900714699558249,
+    "Slices": -0.9640388857659047,
+    "In and out": -1.1968014155278726,
+    "Bet against straight away": -0.07195320168818146,
+    "Bet against after getting off: Crowd leaves": -0.35612243528272497,
+    "Bet against after getting off: Price slips 10%": -0.2855376860069033,
+    "Bet against after getting off: Two weeks": -0.4132606794170475,
+    "Bet against after getting off: Slices": -0.46102195187397066,
+    "Bet against after getting off: In and out": -0.2903090458055804,
+    "rides": 1026
+   }
+  },
+  "picked": "In and out",
+  "passed": false
+ }
+}

@@ -59,26 +59,37 @@ def market(seed=0, days=400, shares=30):
     return close, volume, off, pd.DataFrame(False, d, s), pd.Series(["A"] * shares, s)
 
 
+def find(*args):
+    return c.signals(*args, args[0].notna())
+
+
+def test_similar_shares_leave_out_future_members():
+    r = pd.DataFrame({"In": [.01, .01], "Also in": [.03, .03], "Joins later": [.50, .50]})
+    allowed = pd.DataFrame({"In": [True, True], "Also in": [True, True], "Joins later": [False, True]})
+    other = c.similar(r, pd.Series("A", r.columns), allowed)
+    assert other["In"].tolist() == pytest.approx([.02, .18]) and other["Joins later"].iloc[0] == pytest.approx(.02)
+
+
 def test_signal_needs_a_climb_no_news_and_small_investors():
     close, volume, off, news, group = market()
     spike = slice(380, 400)
     close.iloc[380:, 0] *= np.cumprod(np.full(20, 1.02))
-    calm = c.signals(close, volume, off, news, group)
+    calm = find(close, volume, off, news, group)
     assert calm["big"].iloc[-1, 0] and calm["quiet"].iloc[-1, 0] and not calm["crowd"].iloc[-1, 0]
     both, small = volume.copy(), volume.copy()
     both.iloc[395:, 0] *= 4
     small.iloc[395:, 0] += off.iloc[395:, 0] * 3
     more = off.copy()
     more.iloc[395:, 0] *= 4
-    assert not c.signals(close, both, more * 0.9, news, group)["crowd"].iloc[-1, 0]         # busy everywhere
-    assert c.signals(close, small, more, news, group)["crowd"].iloc[-1, 0]                       # only the small investors
+    assert not find(close, both, more * 0.9, news, group)["crowd"].iloc[-1, 0]         # busy everywhere
+    assert find(close, small, more, news, group)["crowd"].iloc[-1, 0]                       # only the small investors
     news.iloc[spike, 0] = True
-    assert not c.signals(close, small, more, news, group)["quiet"].iloc[-1, 0]
+    assert not find(close, small, more, news, group)["quiet"].iloc[-1, 0]
 
 
 def test_signal_never_uses_the_future():
     close, volume, off, news, group = market(1)
-    whole, part = c.signals(close, volume, off, news, group), c.signals(*(x.iloc[:300] for x in (close, volume, off, news)), group)
+    whole, part = find(close, volume, off, news, group), find(*(x.iloc[:300] for x in (close, volume, off, news)), group)
     for k in part:
         pd.testing.assert_frame_equal(whole[k].iloc[:300], part[k])
 

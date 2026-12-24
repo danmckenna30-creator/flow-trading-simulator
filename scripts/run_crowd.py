@@ -22,7 +22,7 @@ def rides(data: dict, fire: pd.DataFrame, until: pd.Timestamp) -> pd.DataFrame:
     close = data["close"][keep]
     days, shares = close.index, close.columns
     r = close.pct_change(fill_method=None)
-    other = (1 + r.T.groupby(data["sector"]).transform("mean").T.fillna(0)).cumprod().to_numpy()
+    other = (1 + crowd.similar(r, data["sector"], data["allowed"][keep]).fillna(0)).cumprod().to_numpy()
     price, reading = close.ffill().to_numpy(), crowd.crowd_size(data["off"][keep]).to_numpy()
     size, out = data["size"][keep].to_numpy(), []
     for day, k in crowd.starts(fire[keep], data["allowed"][keep]):
@@ -39,7 +39,7 @@ def main(name: str, path: str):
     if name != "early":
         raise SystemExit("Only the early years are open.")
     data = pd.read_pickle(path)
-    s = crowd.signals(data["close"], data["vol"], data["off"], data["near"], data["sector"])
+    s = crowd.signals(data["close"], data["vol"], data["off"], data["near"], data["sector"], data["allowed"])
     real = crowd.stretch(rides(data, s["big"] & s["quiet"] & s["crowd"], crowd.EARLY_END), name)
     pool = crowd.stretch(rides(data, s["big"], crowd.EARLY_END), name)
     ways = [crowd.NEVER, *crowd.WAYS, crowd.NOW, *(f"{crowd.AFTER}: {w}" for w in crowd.WAYS)]
