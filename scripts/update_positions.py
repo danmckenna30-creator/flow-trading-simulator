@@ -32,14 +32,19 @@ def positions(code: str) -> pd.Series:
     return ((t[FIELDS[0]] - t[FIELDS[1]]) / t[FIELDS[2]]).rename("held")
 
 
-prices = feeds.yahoo([t for _, t in MARKETS.values()], "max")
-parts = []
-for market, (code, ticker) in MARKETS.items():
-    side = fund_match.sides(prices[ticker])
-    week = positions(code)
-    part = side.reindex(week.index, method="ffill", tolerance=pd.Timedelta(days=4)).join(week).dropna()
-    parts.append(part.assign(market=market))
-    print(f"{market}: {len(part)} weeks, {part.index[0].date()} to {part.index[-1].date()}")
-table = pd.concat(parts).round({"held": 4})
-table[fund_match.LOOKBACKS] = table[fund_match.LOOKBACKS].astype(int)
-table[["market", "held", *fund_match.LOOKBACKS]].to_csv(feeds.DATA / "fund_positions.csv", index_label="date")
+def main():
+    prices = feeds.yahoo([t for _, t in MARKETS.values()], "max")
+    parts = []
+    for market, (code, ticker) in MARKETS.items():
+        side = fund_match.sides(prices[ticker])
+        week = positions(code)
+        part = side.reindex(week.index, method="ffill", tolerance=pd.Timedelta(days=4)).join(week).dropna()
+        parts.append(part.assign(market=market))
+        print(f"{market}: {len(part)} weeks, {part.index[0].date()} to {part.index[-1].date()}")
+    table = pd.concat(parts).round({"held": 4})
+    table[fund_match.LOOKBACKS] = table[fund_match.LOOKBACKS].astype(int)
+    table[["market", "held", *fund_match.LOOKBACKS]].to_csv(feeds.DATA / "fund_positions.csv", index_label="date")
+
+
+if __name__ == "__main__":
+    main()
