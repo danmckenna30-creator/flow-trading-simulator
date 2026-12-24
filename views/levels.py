@@ -1,0 +1,76 @@
+import numpy as np
+import pandas as pd
+import streamlit as st
+
+from algo_lab import fund_match, levels
+from terminal import feeds, live, ui
+
+yields = live.rates()[0]["10Y"].dropna()
+table = feeds.fund_positions()
+
+
+@st.cache_data(show_spinner=False)
+def recipe(newest: pd.Timestamp):
+    early, late = table[table["date"] <= fund_match.FIT_END], table[table["date"] > fund_match.FIT_END]
+    mix = fund_match.find_mix(early)
+    equal = pd.Series(1 / len(mix), mix.index)
+    return (mix, fund_match.match(early, mix), fund_match.match(late, mix), fund_match.placebo(late, mix),
+            fund_match.match(late, equal).mean())
+
+
+mix, before, since, fake, equal = recipe(table["date"].max())
+now, levels_now = yields.iloc[-1], levels.level_map(yields, mix)
+nearest = levels_now["away"].abs().idxmin()
+near = levels_now.loc[nearest]
+usual = float(yields.diff().tail(60).std() * 100)
+
+ui.page("Levels", "Step 1 of 4")
+ui.read("The question: do trend funds have to trade at levels we can work out, and could you get there just before them? This page maps where "
+        "they'd switch sides in 10-year gilts. Whether anything happens there hasn't been tested yet.")
+
+# ── The map ────────────────────────────────────────────────────────────────
+
+ui.section("Where trend funds would switch", f"10-year gilt yield, %, and the next day's levels. Yields to {yields.index[-1]:%d %B %Y}")
+recent = yields.tail(250)
+fig = ui.lines(recent.to_frame("Yield"), suffix="%")
+low, high = min(recent.min(), levels_now["level"].min()), max(recent.max(), levels_now["level"].max())
+gap, last = (high - low) * 0.075, np.inf
+for days, row in levels_now.iterrows():
+    fig.add_shape(type="line", x0=recent.index[0], x1=recent.index[-1], y0=row["level"], y1=row["level"],
+                  line=dict(color=ui.ORANGE, width=1 + 5 * row["share"], dash="dot"))
+    last = min(row["level"], last - gap)       # keep close labels apart
+    fig.add_annotation(x=1, xref="paper", y=last, text=f"{days} days, {row['level']:.2f}%", showarrow=False, xanchor="left", xshift=4,
+                       font=dict(color=ui.INK, size=12))
+fig.update_yaxes(range=[min(low, last) - gap, high + gap])
+ui.chart(fig, 340, legend=False, key="map", right=104)
+ui.table([{"Look-back": f"{days} days", "Switch at": f"{r['level']:.2f}%", "Away": f"{r['away']:+.0f}bp",
+           "Share": f"{r['share']:.0%}", "Now": r["holding"].split()[0]} for days, r in levels_now.iterrows()], left=("Now",))
+ui.read(f"The nearest level is {near['level']:.2f}%, {abs(near['away']):.0f}bp {'above' if near['away'] > 0 else 'below'} the last yield. "
+        f"A normal day's move is about {usual:.0f}bp. If the yield {'rose' if near['away'] > 0 else 'fell'} through it, funds looking back "
+        f"{nearest} days would switch from {near['holding'].lower()} to {'short' if near['away'] > 0 else 'long'}. That's about "
+        f"{near['share']:.0%} of trend money.")
+ui.source("Share is how much trend money follows that look-back. Long means they own gilts, short means they've sold them. Thicker lines mean "
+          "more money. The levels move every day, because the day each fund compares with moves too.")
+
+# ── Is it real? ────────────────────────────────────────────────────────────
+
+ui.section("Does the map match what funds really do?", "Managed money, longs minus shorts, % of all open contracts. Weekly")
+market = st.selectbox("Market", list(since.index), index=list(since.index).index("Copper"))
+rows = table[table["market"] == market].set_index("date")
+guess = fund_match.holdings(table, mix)[table["market"] == market].to_numpy()
+fig = ui.lines(pd.DataFrame({"What funds really held": rows["held"] * 100, "What our map says": guess * 100}, index=rows.index), fmt=".0f", suffix="%")
+fig.add_vline(x=fund_match.FIT_END, line=dict(color=ui.RULE, width=1, dash="dash"))
+fig.add_annotation(x=fund_match.FIT_END, y=1, yref="paper", text="Not used to find the mix", showarrow=False, xanchor="left", xshift=5,
+                   font=dict(color=ui.INK))
+ui.chart(fig, 300, key="check")
+ui.strip([("Match since 2019", f"{since.mean():.2f}", "1 is perfect, 0 is no link"),
+          ("Best placebo", f"{fake.max():.2f}", f"Out of {len(fake):,}, using the wrong years"),
+          ("Explains", f"{since.mean() ** 2:.0%}", "Of the ups and downs in holdings"),
+          ("Markets", f"{len(since)}", "The same mix for all of them")])
+ui.table([{"Market": m, "To 2018": f"{before[m]:.2f}", "Since 2019": f"{since[m]:.2f}"} for m in since.sort_values(ascending=False).index])
+ui.read("The mix was found on 2006 to 2018 and then left alone. "
+        + ("It has matched just as well since, so big money managers really do trade a lot like this. "
+           if since.mean() > before.mean() - 0.05 else "It has matched less well since. ")
+        + f"Splitting the money equally between the five types scores {equal:.2f}, so treat the exact shares as rough.")
+ui.source("The big assumption: nobody publishes what funds hold in gilts, so we assume they trade gilts the way they trade these markets. "
+          "Positions from the CFTC. Futures prices from Yahoo Finance. Gilt yields from the Bank of England.")

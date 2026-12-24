@@ -275,6 +275,13 @@ def gilt_history() -> pd.DataFrame:
     return _stored("gilt_curve.csv")
 
 
+def fund_positions() -> pd.DataFrame:
+    """What big money managers held each week in seven futures markets, next to what each type
+    of trend fund should have held. Built by scripts/update_positions.py from CFTC reports."""
+    table = pd.read_csv(DATA / "fund_positions.csv", parse_dates=["date"], index_col="date")
+    return table.rename(columns={c: int(c) for c in table.columns if c.isdigit()}).reset_index()
+
+
 def sonia() -> pd.Series:
     """The overnight rate itself, from the Bank of England via FRED."""
     start = (pd.Timestamp.today() - pd.DateOffset(years=2)).date().isoformat()

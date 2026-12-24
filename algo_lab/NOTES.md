@@ -98,7 +98,7 @@ before them? Public information only.
 
 | Step | What it does | State |
 | --- | --- | --- |
-| 1 | Map the levels, and check the map against what funds really held | |
+| 1 | Map the levels, and check the map against what funds really held | Done |
 | 2 | Find the clusters, where several switch at nearly the same yield | |
 | 3 | Test whether anything happens there, compared with random levels | |
 | 4 | Only if it does: trade it, with costs, and sit the exams | |
@@ -116,6 +116,14 @@ Decided for step 1 on 24 December 2026, before running it:
 - Nothing here looks at profit.
 - Assumption: funds trade gilts much as they trade these markets. Nobody publishes positions in gilts, so this can't be checked.
 - Gilts have been seen up to November 2026. The final exam, if it gets that far, is on US Treasuries.
+
+Found in step 1, 24 December 2026:
+
+- Share of trend money by look-back: 20 days 12%, 50 days 23%, 100 days 20%, 200 days 13%, 250 days 32%.
+- Match with real positions: 0.61 on 2006 to 2018, and 0.65 since 2019 with the mix unchanged. The best of 1,000 placebos was 0.13.
+- An equal split scores 0.64 since 2019, so the exact shares are rough. What matters is having all five.
+- A level can jump from one day to the next, because each fund compares with a single old day. Real funds probably use smoother
+  rules, so treat levels as zones and not exact points.
 
 ## Later
 

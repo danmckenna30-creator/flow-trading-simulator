@@ -26,6 +26,7 @@ pages = [
     st.Page("views/flow.py", title="Flow simulator", url_path="flow"),
     st.Page("views/flow_lab.py", title="Flow lab", url_path="flow-lab"),
     st.Page("views/trend.py", title="Trend algo", url_path="trend"),
+    st.Page("views/levels.py", title="Levels", url_path="levels"),
     st.Page("views/ideas.py", title="Trade ideas", url_path="ideas"),
 ]
 if signed_in:

@@ -215,9 +215,9 @@ def ladder(names: list[str], values: np.ndarray, footer: list[tuple]):
 # ── Charts ─────────────────────────────────────────────────────────────────
 
 def chart(fig: go.Figure, height: int = 300, legend: bool = True, key: str | None = None, hover="x unified",
-          grid: bool = True):
+          grid: bool = True, right: int = 8):
     fig.update_layout(
-        height=height, margin=dict(l=4, r=8, t=26 if legend else 8, b=4), hovermode=hover, showlegend=legend,
+        height=height, margin=dict(l=4, r=right, t=26 if legend else 8, b=4), hovermode=hover, showlegend=legend,
         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font=dict(color=MUTED, size=13, family=BODY),
         legend=dict(orientation="h", yanchor="bottom", y=1.0, x=0, font=dict(color=INK)),
         hoverlabel=dict(bgcolor="#141414", bordercolor=RULE, font=dict(color=INK, family=BODY)))
