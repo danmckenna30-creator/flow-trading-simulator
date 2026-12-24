@@ -275,6 +275,17 @@ def gilt_history() -> pd.DataFrame:
     return _stored("gilt_curve.csv")
 
 
+def treasury_history() -> pd.DataFrame:
+    """US Treasury yields since 2005, stored with the app."""
+    return _stored("ust_curve.csv")
+
+
+def us_auctions(term: str) -> pd.DatetimeIndex:
+    """The days the US sold bonds of one length, such as 10Y. Built by scripts/update_auctions.py."""
+    table = pd.read_csv(DATA / "us_auctions.csv", parse_dates=["date"])
+    return pd.DatetimeIndex(table.loc[table["term"] == term, "date"])
+
+
 def fund_positions() -> pd.DataFrame:
     """What big money managers held each week in seven futures markets, next to what each type
     of trend fund should have held. Built by scripts/update_positions.py from CFTC reports."""

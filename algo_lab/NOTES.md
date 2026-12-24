@@ -207,6 +207,8 @@ Rules for steps 1 and 2, written on 24 December 2026 before looking at any yield
 - Known weaknesses: a New York Fed paper finds much of the move happens within hours, and we only have one yield a day. Some fake
   dates land near auctions of other bonds, which could hide part of a real effect.
 - Not opened: gilt auctions, and US auctions before 2005.
+- Changed before the run: bonds are sorted by how long they have left and not by what they were first sold as, and test auctions under
+  $1bn are dropped. That took out four that were not really 10-year auctions and leaves 246.
 
 ## Later
 
