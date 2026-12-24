@@ -16,7 +16,7 @@ REGIONS = [("gb", "UK", 5), ("us", "US", 5), ("de", "Europe", 3)]
 GNEWS = "https://gnews.io/api/v4/"
 # GNews allows 200 characters. Its general business feed is mostly consumer stories.
 SEARCH = ('"interest rates" OR inflation OR "central bank" OR "Bank of England" OR "Federal Reserve" OR gilts OR '
-          '"bond yields" OR "oil prices" OR "stock market" OR sterling OR tariffs')
+          '"bond yields" OR "oil prices" OR "stock market" OR "the pound" OR tariffs')
 REFRESH_MINUTES = 55  # three requests a run keeps us inside GNews's 100 a day
 
 
@@ -33,7 +33,7 @@ def _last_run() -> dict:
 
 def score_headline(headline: str) -> dict:
     return {"headline": headline, "sentiment": _vader().polarity_scores(headline)["compound"],
-            "relevance": signals.mentions(headline, signals.RELEVANT), "topic": signals.topic(headline)}
+            "relevance": signals.relevance(headline), "topic": signals.topic(headline)}
 
 
 def _articles(country: str, count: int, key: str) -> list[dict]:

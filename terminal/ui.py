@@ -18,7 +18,8 @@ DIVERGING = [[0, "#B4501F"], [0.5, "#161616"], [1, "#2468A8"]]
 BODY, NUMBERS = "'IBM Plex Sans Condensed', sans-serif", "'IBM Plex Mono', monospace"
 
 CSS = f"""<style>
-.block-container {{ max-width: 1440px; margin: 0; padding: 4.4rem 1.5rem 4rem; }}
+[data-testid="stMainBlockContainer"].block-container {{ max-width: 1440px; margin: 0 auto 0 0; padding: 4.4rem 1.5rem 4rem; }}
+[data-testid="stMain"] {{ align-items: flex-start; }}
 [data-testid="stVerticalBlock"] {{ gap: .65rem; }}
 [data-testid="stMarkdownContainer"]:has(> .x) {{ margin-bottom: 0; }}
 .mast {{ display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; border-bottom: 1px solid {RULE};
@@ -57,9 +58,10 @@ button[kind="primary"], button[kind="primaryFormSubmit"] {{ background: {INK} !i
 button[kind="primary"] p, button[kind="primaryFormSubmit"] p {{ color: #000 !important; font-weight: 600; }}
 [data-testid="stAlertContainer"] {{ background: transparent !important; border: 1px solid {RULE}; color: {INK} !important; padding: .6rem .8rem; }}
 [data-testid="stAlertContainer"] p {{ color: {INK} !important; }}
-[data-testid="stMultiSelect"] [data-baseweb="tag"], [data-testid="stMultiSelectTag"] {{ background: {LINE} !important; color: {INK} !important; }}
+[data-testid="stMultiSelect"] [data-baseweb="tag"], [data-testid="stMultiSelectTag"], [data-testid="stMultiSelect"] span:has(> span) {{
+  background: {LINE} !important; color: {INK} !important; }}
 @media (max-width: 640px) {{
-  .block-container {{ padding: 4rem 1rem 3rem; }}
+  [data-testid="stMainBlockContainer"].block-container {{ padding: 4rem 1rem 3rem; }}
   .t td, .t th {{ padding-left: .55rem; }}
   .mast span {{ text-align: right; }}
   .wide .t td.l:first-child {{ min-width: 6.4rem; }}

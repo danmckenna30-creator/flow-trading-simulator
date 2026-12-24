@@ -72,7 +72,7 @@ def load_news() -> pd.DataFrame:
         return frame
     frame["date"] = pd.to_datetime(frame["date"], utc=True, errors="coerce")
     frame["sentiment"] = pd.to_numeric(frame["sentiment"], errors="coerce")
-    frame["relevance"] = [signals.mentions(h, signals.RELEVANT) for h in frame["headline"]]
+    frame["relevance"] = [signals.relevance(h) for h in frame["headline"]]
     recent = frame["date"] >= datetime.now(timezone.utc) - timedelta(hours=24)
     return frame[recent & (frame["relevance"] > 0)].sort_values("date", ascending=False).reset_index(drop=True)
 

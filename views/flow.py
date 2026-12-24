@@ -78,7 +78,8 @@ if not book.log:
             "or another client takes it away.")
 else:
     wins = sum(r["result"] == "Won" for r in book.log)
-    ui.read(f"You are {'up' if book.total >= 0 else 'down'} {ui.money(abs(book.total))} after winning {wins} of {len(book.log)} "
+    standing = "flat" if abs(book.total) < 0.5 else f"{'up' if book.total > 0 else 'down'} {ui.money(abs(book.total))}"
+    ui.read(f"You are {standing} after winning {wins} of {len(book.log)} "
             f"requests. On a normal day the book would make or lose {ui.money(book.swing())}.")
 
 ticket, risk = st.columns([11, 9], gap="large")

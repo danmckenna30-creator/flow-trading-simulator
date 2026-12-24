@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 import streamlit as st
 
-from terminal import ai, news, store
+from terminal import ai, news, signals, store
 
 
 class FakeTab:
@@ -145,3 +145,13 @@ def test_content_files_are_valid():
     practice = json.loads((DATA / "practice.json").read_text(encoding="utf-8"))
     assert set(json.loads((DATA / "themes.json").read_text(encoding="utf-8"))) == set(THEMES)
     assert sum(len(q) for levels in practice["questions"].values() for q in levels.values()) == 90
+
+
+def test_place_names_and_everyday_stories_are_not_market_news():
+    for off_topic in ("Election 2027: Who's running for school boards in Sterling, Rock Falls?",
+                      "Dog pound reopens after refurbishment", "Festive jobs for teenagers"):
+        assert signals.relevance(off_topic) == 0, off_topic
+    for market in ("Sterling slips as traders bet on cuts", "Pound falls to two-month low", "Bank of England holds rates",
+                   "Gold hits record", "US jobs growth beats forecasts"):
+        assert signals.relevance(market) > 0, market
+    assert len(news.SEARCH) <= 200

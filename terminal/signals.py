@@ -81,6 +81,12 @@ RELEVANT = ["inflation", "rates", "fed", "federal reserve", "fomc", "earnings", 
             "gdp", "yields", "treasury", "treasuries", "payrolls", "retail sales", "bank of england", "boe", "gilt",
             "gilts", "ftse", "sterling", "pound", "ecb", "eurozone", "bund", "dax", "oil", "opec", "gold", "copper",
             "sanctions", "tariff", "tariffs", "stocks", "bonds", "dollar", "central bank", "unemployment"]
+# These also turn up in names and everyday stories, such as Sterling, Illinois. Alone they
+# don't make a headline relevant. They need another relevant word, or a word about a move.
+AMBIGUOUS = ["sterling", "pound", "jobs", "growth", "rates", "copper"]
+MOVES = ["rise", "rises", "rose", "fall", "falls", "fell", "slip", "slips", "jump", "jumps", "climb", "climbs", "drop",
+         "drops", "gain", "gains", "slide", "slides", "rally", "rallies", "low", "high", "market", "markets", "traders",
+         "investors", "price", "prices", "economy", "forecast", "forecasts", "euro", "currency"]
 TOPICS = [
     ("inflation", ["inflation", "cpi", "ppi", "rpi"]),
     ("policy", ["fed", "fomc", "ecb", "bank of england", "boe", "interest rate", "interest rates", "rate cut",
@@ -101,6 +107,13 @@ def mentions(text: str, words: list[str]) -> int:
     """
     text = str(text).lower()
     return sum(bool(re.search(rf"(?<![\w]){re.escape(w)}(?![\w])", text)) for w in words)
+
+
+def relevance(headline: str) -> int:
+    """How many market words a headline has. Zero means it isn't shown."""
+    count = mentions(headline, RELEVANT)
+    vague = count == mentions(headline, AMBIGUOUS) == 1 and not mentions(headline, MOVES)
+    return 0 if vague else count
 
 
 def topic(headline: str) -> str:
