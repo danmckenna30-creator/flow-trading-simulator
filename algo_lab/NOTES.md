@@ -569,6 +569,16 @@ Rules, written before running anything:
 Known problem, before running: Yahoo joins one futures contract to the next without adjusting for the gap between them. Those gaps count
 as profit or loss here and wouldn't in real life. It matters most for natural gas and live cattle.
 
+Result, run once on 25 December 2026 (136 trades, build years): **failed.**
+
+- It made 191,773 pounds after costs, but beat only 89% of shifted versions (needed 95%), with a 15% chance of no real profit (needed
+  under 5%). So the mock and final years stay shut for this idea.
+- 36% of trades made money. The typical one lost 859 pounds and the best five made 167,264 between them. The worst fall was 194,853.
+- Buying and holding the same markets made 339,509.
+- All 12 settings made money. That's encouraging, but none of the other 11 was checked against luck.
+- The game has 128 of these signals. The other eight were already past the line on the first day, so nobody could have seen them cross.
+- The Live tab reads today's prices to show where each market stands. It never shows what the rule would have made since 2015.
+
 ## Later
 
 - Dan's idea: estimate fair value before the official number is known, and trade on the gap. The Bank's yield is a record of

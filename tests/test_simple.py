@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from algo_lab import momentum, simple
+from algo_lab import simple
 
 
 def walk(days=1500, seed=0, drift=0.0):
@@ -79,4 +79,18 @@ def test_live_calls():
     assert simple.live_result(p, call | {"took": False})["you"] == 0
     assert simple.live_result(p.iloc[:t["seen"] + 1], call)["status"] == "Waiting for the next close"
     assert simple.live_result(p.iloc[:t["seen"] + 6], call)["status"] == "Open"
-    assert simple.now(p.iloc[:t["seen"] + 1], "Gold")["age"] == 0 and set(simple.MARKETS) == set(momentum.MARKETS)
+    assert simple.now(p.iloc[:t["seen"] + 1], "Gold")["age"] == 0
+
+
+def test_the_practice_signals_are_fair():
+    from terminal import feeds
+    cases = feeds.simple_cases()
+    assert len(cases) == 128 and max(c["end"] for c in cases) <= "2014-12-31"
+    for c in cases:
+        assert len(c["price"]) == len(c["strength"]) == c["leave"] + 1 and c["enter"] == c["seen"] + 1 and c["price"][c["seen"]] == 100
+        assert c["side"] * c["strength"][c["seen"]] >= simple.LINE - .001 and c["rule"] == pytest.approx(simple.yours(c, True, None), abs=.01)
+
+
+def test_the_page_never_gives_the_answer_away():
+    from terminal import replay
+    assert not {"market", "day", "end", "rule"} & set(replay.SHOWN)

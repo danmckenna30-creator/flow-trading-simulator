@@ -27,6 +27,7 @@ pages = [
     st.Page("views/flow_lab.py", title="Flow lab", url_path="flow-lab"),
     st.Page("views/lab.py", title="Algo lab", url_path="algo-lab"),
     st.Page("views/judge.py", title="Crowd game", url_path="crowd-game"),
+    st.Page("views/simple.py", title="You vs the rule", url_path="rule-game"),
     st.Page("views/trend.py", title="Trend algo", url_path="trend"),
     st.Page("views/levels.py", title="Levels", url_path="levels"),
     st.Page("views/auctions.py", title="Auctions", url_path="auctions"),

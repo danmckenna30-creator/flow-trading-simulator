@@ -334,6 +334,11 @@ def crowd_rides() -> pd.DataFrame:
     return pd.read_parquet(DATA / "crowd_rides.parquet")
 
 
+def simple_cases() -> list[dict]:
+    """Past signals for "You vs the rule". Built by scripts/run_simple.py."""
+    return json.loads((DATA / "simple_cases.json").read_text())
+
+
 def crowd_cases() -> list[dict]:
     """300 past crowds for the practice game. Built by scripts/make_cases.py."""
     return json.loads((DATA / "crowd_cases.json").read_text())

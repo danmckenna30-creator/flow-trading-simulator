@@ -7,8 +7,6 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from .momentum import MARKETS  # noqa: F401  (the same markets as the momentum calculator)
-
 LOOKBACK = 252         # trading days, about a year
 LINE = 0.5             # of a normal move over that long
 MONTH, NOISE_DAYS = 21, 60

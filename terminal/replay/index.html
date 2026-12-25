@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: transparent; color: #E6E6E6; font: 15px 'IBM Plex Sans Condensed', 'Arial Narrow', sans-serif; }
+  canvas { display: block; width: 100%; height: 340px; }
+  #say { min-height: 46px; padding: 4px 0 8px; line-height: 1.4; }
+  #say b { font-size: 18px; } .up { color: #63D471; } .down { color: #FF6B5E; }
+  #row { display: flex; flex-wrap: wrap; gap: 8px; }
+  button { min-height: 44px; padding: 0 18px; font: inherit; font-weight: 600; color: #E6E6E6; background: #141414; border: 1px solid #6E6E6E; border-radius: 6px; cursor: pointer; }
+  button.main { background: #E6E6E6; color: #000; border-color: #E6E6E6; }
+  button:focus-visible { outline: 2px solid #4A9EF0; outline-offset: 2px; }
+  button[hidden] { display: none; }
+</style></head><body>
+<canvas id="c" role="img" aria-label="Price and momentum, moving forward a day at a time"></canvas>
+<div id="say" aria-live="polite"></div>
+<div id="row">
+  <button id="take" class="main" hidden>Take it</button><button id="skip" hidden>Skip it</button>
+  <button id="out" class="main" hidden>Get out</button><button id="pause" hidden>Pause</button><button id="speed" hidden>Faster</button>
+</div>
+<script>
+const $ = id => document.getElementById(id), canvas = $("c"), g = canvas.getContext("2d");
+const send = (type, data) => window.parent.postMessage(Object.assign({isStreamlitMessage: true, type}, data), "*");
+const WINDOW = 250, RUN_UP = 90, SPEEDS = [[25, "Faster"], [75, "Faster still"], [200, "Slower"]];
+let k, line, cost, day, phase = "", paused = false, speed = 0, last = 0;
+
+const pounds = x => (x < 0 ? "-" : "+") + "£" + Math.abs(Math.round(x)).toLocaleString("en-GB");
+const made = d => { const end = k.price[d] / k.price[k.enter]; return k.size * (k.side * (end - 1) - cost * (1 + end)); };
+const height = () => send("streamlit:setFrameHeight", {height: document.body.scrollHeight + 4});
+const show = (...ids) => { for (const b of document.querySelectorAll("button")) b.hidden = !ids.includes(b.id); };
+const word = way => way > 0 ? "<b class='up'>BUY</b>" : "<b class='down'>SELL</b>";
+
+function finish(took, out) {
+  phase = "done"; show();
+  $("say").textContent = "Adding it up.";
+  send("streamlit:setComponentValue", {value: {took, out}, dataType: "json"});
+}
+function step(now) {
+  if (phase === "watch" || phase === "ride") {
+    const move = paused ? 0 : Math.min(now - last, 100) / 1000 * SPEEDS[phase === "ride" ? speed : 0][0];
+    const end = phase === "watch" ? k.seen : k.leave;
+    day = Math.min(day + move, end);
+    if (day >= end && phase === "watch") {
+      phase = "ask"; show("take", "skip");
+      $("say").innerHTML = `The rule says ${word(k.side)}. The price has ${k.side > 0 ? "risen" : "fallen"} ${Math.abs(k.momentum[k.seen]).toFixed(1)}% over a year. What do you do?`;
+      height();
+    } else if (day >= end) { finish(true, null); }
+    if (phase === "ride") {
+      const d = Math.floor(day), m = d > k.enter ? made(d) : 0;
+      $("say").innerHTML = `${k.side > 0 ? "Bought" : "Sold"}. Day ${Math.max(d - k.enter, 0)}: <b class="${m < 0 ? "down" : "up"}">${pounds(m)}</b><br>The rule stays in until momentum reaches the ${k.side > 0 ? "sell" : "buy"} line.`;
+    }
+  }
+  last = now; draw(); requestAnimationFrame(step);
+}
+function draw() {
+  if (!k) return;
+  const w = canvas.clientWidth, h = canvas.clientHeight, r = window.devicePixelRatio || 1;
+  if (canvas.width !== Math.round(w * r) || canvas.height !== Math.round(h * r)) { canvas.width = Math.round(w * r); canvas.height = Math.round(h * r); }
+  g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h);
+  const d = Math.floor(day), from = Math.max(0, d - WINDOW), right = 62, x = i => (i - (d - WINDOW)) / WINDOW * (w - right - 6);
+  const top = [18, 205], low = [242, 330];
+  g.font = "13px 'IBM Plex Sans Condensed', 'Arial Narrow', sans-serif"; g.textBaseline = "middle";
+  // price
+  const p = k.price.slice(from, d + 1), a = Math.min(...p), b = Math.max(...p), pad = (b - a || 1) * .08;
+  const y = v => top[1] - (v - a + pad) / (b - a + 2 * pad) * (top[1] - top[0]);
+  g.fillStyle = "#9A9A9A"; g.fillText("Price", 0, 8); g.fillText("Momentum over a year, 1 = a normal year's move", 0, 228);
+  if (phase !== "watch" && d >= k.seen) {
+    const col = k.side > 0 ? "#63D471" : "#FF6B5E", sx = x(k.seen);
+    if (sx > 0) {
+      g.strokeStyle = col; g.lineWidth = 1; g.beginPath(); g.moveTo(sx, top[0]); g.lineTo(sx, low[1]); g.stroke();
+      g.fillStyle = col; const t = k.side > 0 ? "BUY" : "SELL"; g.font = "600 13px 'IBM Plex Sans Condensed', 'Arial Narrow', sans-serif";
+      const tw = g.measureText(t).width + 12; g.fillRect(Math.min(sx - tw - 4, w - right - tw) , top[1] - 20, tw, 20); g.fillStyle = "#000"; g.fillText(t, Math.min(sx - tw - 4, w - right - tw) + 6, top[1] - 10);
+      g.font = "13px 'IBM Plex Sans Condensed', 'Arial Narrow', sans-serif";
+    }
+  }
+  g.strokeStyle = "#E6E6E6"; g.lineWidth = 1.8; g.lineJoin = "round"; g.beginPath();
+  p.forEach((v, i) => i ? g.lineTo(x(from + i), y(v)) : g.moveTo(x(from), y(v))); g.stroke();
+  const px = x(d); g.fillStyle = "#E6E6E6"; g.beginPath(); g.arc(px, y(k.price[d]), 4, 0, 7); g.fill(); g.fillText(k.price[d].toFixed(1), px + 9, y(k.price[d]));
+  // momentum
+  const s = k.strength.slice(from, d + 1), seen = s.filter(v => v !== null), top2 = Math.max(1, ...seen.map(Math.abs)) * 1.08;
+  const z = v => (low[0] + low[1]) / 2 - v / top2 * (low[1] - low[0]) / 2;
+  g.strokeStyle = "#6E6E6E"; g.lineWidth = 1; g.beginPath(); g.moveTo(0, z(0)); g.lineTo(px, z(0)); g.stroke();
+  for (const [v, c, t] of [[line, "#63D471", "Buy line"], [-line, "#FF6B5E", "Sell line"]]) {
+    g.strokeStyle = c; g.setLineDash([5, 4]); g.beginPath(); g.moveTo(0, z(v)); g.lineTo(px, z(v)); g.stroke(); g.setLineDash([]);
+    g.fillStyle = c; g.fillText(t, px + 9, z(v) + (v > 0 ? -5 : 5));
+  }
+  g.strokeStyle = "#4A9EF0"; g.lineWidth = 1.8; g.beginPath(); let on = false;
+  s.forEach((v, i) => { if (v === null) { on = false; return; } on ? g.lineTo(x(from + i), z(v)) : g.moveTo(x(from + i), z(v)); on = true; }); g.stroke();
+  if (k.strength[d] !== null) { g.fillStyle = "#4A9EF0"; g.beginPath(); g.arc(px, z(k.strength[d]), 4, 0, 7); g.fill(); }
+}
+$("take").onclick = () => { phase = "ride"; paused = false; show("out", "pause", "speed"); };
+$("skip").onclick = () => finish(false, null);
+$("out").onclick = () => finish(true, Math.floor(day));
+$("pause").onclick = () => { paused = !paused; $("pause").textContent = paused ? "Play" : "Pause"; };
+$("speed").onclick = () => { speed = (speed + 1) % SPEEDS.length; $("speed").textContent = SPEEDS[speed][1]; };
+window.addEventListener("message", e => {
+  if (e.data.type !== "streamlit:render" || k) return;      // one case each time this loads
+  ({case: k, line, cost} = e.data.args);
+  day = Math.max(0, k.seen - RUN_UP); phase = "watch"; $("say").textContent = "Watching. The rule hasn't said anything yet.";
+  height(); requestAnimationFrame(t => { last = t; step(t); });
+});
+window.addEventListener("resize", height);
+send("streamlit:componentReady", {apiVersion: 1});
+</script></body></html>

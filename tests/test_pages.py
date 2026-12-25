@@ -227,6 +227,42 @@ def test_calling_a_live_crowd(monkeypatch):
     assert "Waiting for the next close" in " ".join(m.value for m in app.markdown) and "Nothing to call" in " ".join(m.value for m in app.markdown)
 
 
+def test_you_vs_the_rule(monkeypatch):
+    from terminal import replay, store
+    saved, answers = {}, iter([{"took": True, "out": None}, {"took": False, "out": None}])
+    monkeypatch.setattr(store, "save_user", lambda user, key, value: bool(saved.update({key: list(value)})) or True)
+    monkeypatch.setattr(replay, "play", lambda *a, **k: None)
+    cases = feeds.simple_cases()
+    app = run("simple.py", username="dan")
+    text = lambda: " ".join(m.value for m in app.markdown)
+    assert not app.exception and cases[0]["market"] not in text() and cases[0]["day"][:4] + "</" not in text()        # still hidden
+    monkeypatch.setattr(replay, "play", lambda *a, **k: next(answers))
+    app = app.run()
+    assert not app.exception and cases[0]["market"] in text() and "Same as the rule." in text() and saved["rule_calls"] == [[0, True, None]]
+    app = button(app, "Next one").click().run()
+    assert not app.exception and "Skipped" in text() and saved["rule_calls"][1] == [1, False, None]
+    for view in ("Scores", "The test"):
+        app = run("simple.py", rule_calls=saved["rule_calls"], rule_view=view)
+        assert not app.exception and ("Your judgement" if view == "Scores" else "Failed.") in " ".join(m.value for m in app.markdown)
+
+
+def test_a_live_rule_call(monkeypatch):
+    from algo_lab import simple
+    from terminal import live
+    days = pd.bdate_range(end=pd.Timestamp.today().normalize(), periods=1500)
+    price = pd.Series(100 * np.exp(np.cumsum(np.random.default_rng(3).normal(0, .01, 1500))), days)
+    s = simple.side(price)
+    seen = int(np.flatnonzero(np.diff(s.to_numpy(), prepend=0.0))[-1])
+    price = price.iloc[:seen + 1].set_axis(days[-seen - 1:])                       # the signal is today's close
+    monkeypatch.setattr(live, "commodity_history", lambda m: {"Gold": (price, None)})
+    app = run("simple.py", rule_view="Live")
+    assert not app.exception and "The rule spoke on" in " ".join(m.value for m in app.markdown)
+    app = button(app, "Take it").click().run()
+    call = app.session_state["rule_live"][0]
+    assert not app.exception and call["took"] and call["seen"] == str(price.index[-1].date())
+    assert "Waiting for the next close" in " ".join(m.value for m in app.markdown) and "Nothing to decide" in " ".join(m.value for m in app.markdown)
+
+
 def test_entry_point_loads(world):
     app = AppTest.from_file(str(ROOT / "dashboard.py"), default_timeout=60).run()
     assert not app.exception, app.exception[0].value
