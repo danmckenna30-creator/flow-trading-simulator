@@ -597,6 +597,13 @@ Written before testing any version of this:
 - **In the game:** shown on a random 64 of the 128 signals, fixed in advance. His exits are scored with and without it. Calls made before this
   was added don't count for that comparison.
 
+Result, run once on 25 December 2026: **failed badly as an automatic exit.**
+
+- It made 44,494 pounds against the rule's 205,787, and beat almost none of the shuffled versions (0.06%, needed 95%).
+- It was better on 65% of the 124 trades it left early. 45% of trades made money instead of 38%, and the worst loss was 2,835 instead of 5,218.
+- But it left all five of the rule's biggest winners early. They made 167,264 with the rule and about nothing with this. Big moves rest on the way.
+- Don't tune the 63 days on these trades now. A new version needs its own rules written here and different data.
+
 ## Later
 
 - Dan's idea: estimate fair value before the official number is known, and trade on the gap. The Bank's yield is a record of

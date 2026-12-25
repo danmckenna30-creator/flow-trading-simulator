@@ -228,6 +228,7 @@ def test_calling_a_live_crowd(monkeypatch):
 
 
 def test_you_vs_the_rule(monkeypatch):
+    from algo_lab import simple
     from terminal import replay, store
     saved, answers = {}, iter([{"took": True, "out": None}, {"took": False, "out": None}])
     monkeypatch.setattr(store, "save_user", lambda user, key, value: bool(saved.update({key: list(value)})) or True)
@@ -238,12 +239,22 @@ def test_you_vs_the_rule(monkeypatch):
     assert not app.exception and cases[0]["market"] not in text() and cases[0]["day"][:4] + "</" not in text()        # still hidden
     monkeypatch.setattr(replay, "play", lambda *a, **k: next(answers))
     app = app.run()
-    assert not app.exception and cases[0]["market"] in text() and "Same as the rule." in text() and saved["rule_calls"] == [[0, True, None]]
+    assert not app.exception and cases[0]["market"] in text() and "Same as the rule." in text() and saved["rule_calls"] == [[0, True, None, simple.helped(0, 128)]]
     app = button(app, "Next one").click().run()
-    assert not app.exception and "Skipped" in text() and saved["rule_calls"][1] == [1, False, None]
+    assert not app.exception and "Skipped" in text() and saved["rule_calls"][1][:3] == [1, False, None]
     for view in ("Scores", "The test"):
         app = run("simple.py", rule_calls=saved["rule_calls"], rule_view=view)
         assert not app.exception and ("Your judgement" if view == "Scores" else "Failed.") in " ".join(m.value for m in app.markdown)
+
+
+def test_old_calls_still_count_and_the_steam_comparison_shows():
+    old = [[0, True, None], [1, True, 300]]                                         # saved before the steam reading existed
+    app = run("simple.py", rule_calls=old, rule_view="Scores")
+    text = " ".join(m.value for m in app.markdown)
+    assert not app.exception and "Your judgement" in text and "steam reading" not in text
+    app = run("simple.py", rule_calls=old + [[2, True, 300, True], [3, True, 300, False]], rule_view="Scores")
+    text = " ".join(m.value for m in app.markdown)
+    assert not app.exception and "With the steam reading (1 so far)" in text and "at least 10 of each" in text
 
 
 def test_a_live_rule_call(monkeypatch):

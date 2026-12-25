@@ -8,11 +8,12 @@ from algo_lab import momentum, simple
 from terminal import feeds, live, replay, store, ui
 
 S = st.session_state
-S.setdefault("rule_calls", [])        # practice: [case, took, out]
+S.setdefault("rule_calls", [])        # practice: [case, took, out, helper]. Older ones have no helper
 S.setdefault("rule_live", [])         # live: {market, seen, made, side, took, out}
 user = S.get("username")
 cases = feeds.simple_cases()
-test = json.loads((feeds.DATA / "simple_test.json").read_text())["build"]       # run once, on 25 December 2026
+results = json.loads((feeds.DATA / "simple_test.json").read_text())               # each run once, on 25 December 2026
+test, steam = results["build"], results["steam"]
 today = lambda: datetime.now(timezone.utc).date().isoformat()
 
 
@@ -34,6 +35,13 @@ def scoreboard(calls: list[dict], key: str):
     ui.table([{"Where the gap comes from": "Average signal you took, if left to the rule", "Result": shown(s["taken"])},
               {"Where the gap comes from": "Average signal you skipped", "Result": shown(s["skipped"])},
               {"Where the gap comes from": "Added by getting out early", "Result": shown(s["exits"])}], tones=("Result",))
+    if e := simple.exits(calls):
+        ui.section("Does the steam reading help you get out?", "What getting out early added to an average trade you took, next to leaving it to the rule")
+        ui.table([{"Your exits": f"With the steam reading ({e['n_with']} so far)", "Added": (pounds(e["with"]), e["with"])},
+                  {"Your exits": f"Without it ({e['n_without']} so far)", "Added": (pounds(e["without"]), e["without"])}], tones=("Added",))
+        ui.source(f"The gap is bigger than {e['beats']:.0%} of random splits. It takes 95% to say it's more than luck."
+                  if min(e["n_with"], e["n_without"]) >= 10 else "It needs at least 10 of each before it's worth reading anything into.")
+        ui.section("Trade by trade")
     if s["shown"] > 1:
         frame = s["running"].rename(columns={"you": "You", "rule": "The rule"})
         frame.index = range(1, len(frame) + 1)
@@ -55,7 +63,7 @@ if view == "Practice":
     called = {c[0]: c for c in S["rule_calls"]}
     showing = S.get("rule_reveal")
     if showing is not None:
-        case, (_, took, out) = cases[showing], called[showing]
+        case, (_, took, out, *rest) = cases[showing], called[showing]
         you, end = simple.yours(case, took, out), simple.exit_day(case, out)
         did = "bought" if case["side"] > 0 else "sold"
         ui.section(case["market"], f"The rule {did} on {pd.Timestamp(case['day']):%d %B %Y} and got out on {pd.Timestamp(case['end']):%d %B %Y}"
@@ -71,6 +79,10 @@ if view == "Practice":
             fig.add_vline(x=end - case["seen"], line=dict(color=ui.BLUE, width=1, dash="dash"),
                           annotation=dict(text="You got out", font=dict(color=ui.INK)), annotation_position="top left")
         ui.chart(fig, 280, legend=False, key="rule_after")
+        if took and rest and rest[0]:
+            empty = simple.ran_out(case)
+            ui.read("It never ran out of steam before the rule got out." if empty is None else
+                    f"It first read out of steam {empty - case['enter']} trading days in. Getting out then would have made {pounds(simple.yours(case, True, empty))}.")
         ui.source("Trading days from the signal across the bottom.")
         if st.button("Next one", type="primary"):
             S["rule_reveal"] = None
@@ -81,13 +93,16 @@ if view == "Practice":
             ui.read("You've done all of them. Have a look at your scores.")
             st.stop()
         ui.section(f"Signal {len(called) + 1}", "A real commodity before 2015. The name and date show once you've finished")
-        answer = replay.play(cases[left[0]], simple.LINE, simple.COST, key=f"replay_{left[0]}")
+        helper = simple.helped(left[0], len(cases))
+        answer = replay.play(cases[left[0]], simple.LINE, simple.COST, key=f"replay_{left[0]}", helper=helper)
         if answer:
-            S["rule_calls"].append([left[0], bool(answer["took"]), answer["out"]])
+            S["rule_calls"].append([left[0], bool(answer["took"]), answer["out"], helper])
             S["rule_reveal"] = left[0]
             save("rule_calls")
             st.rerun()
         ui.source("Every trade is sized so a normal month's move is worth £1,000. You get in, and out, at the close after you press.")
+        ui.source("Half the signals show whether the move is running out of steam once you're in, and half don't, so we can tell if it helps you."
+                  + (" This one does." if helper else " This one doesn't."))
 
 # ── Live ───────────────────────────────────────────────────────────────────
 
@@ -132,8 +147,10 @@ elif view == "Live":
     ui.section("What it's watching", "1.00 is a normal year's move. It buys at 0.50 and sells at -0.50, and in between it keeps what it has")
     away = lambda r: r["strength"] + simple.LINE if r["side"] > 0 else simple.LINE - r["strength"]
     ui.table([{"Market": r["market"], "The rule has": "Bought" if r["side"] > 0 else "Sold", "Since": f"{r['since']:%d %b %Y}",
-               "Over a year": (f"{r['momentum']:+.1f}%", r["momentum"]), "Momentum": f"{r['strength']:+.2f}"} for r in sorted(readings.values(), key=away)],
-             left=("The rule has", "Since"), tones=("Over a year",), hide=("Since",))
+               "Over a year": (f"{r['momentum']:+.1f}%", r["momentum"]), "Momentum": f"{r['strength']:+.2f}", "Steam": r["steam"]} for r in sorted(readings.values(), key=away)],
+             left=("The rule has", "Since", "Steam"), tones=("Over a year",), hide=("Since", "Over a year"))
+    ui.source("Steam compares the last three months with the last year. Building means it's going at least as fast as usual, slowing means it's slower, and "
+              "out of steam means no progress the rule's way for three months.")
     ui.source("The one closest to changing is at the top. This is practice money, and nothing here places a trade. Prices from Yahoo Finance.")
 
 # ── Scores ─────────────────────────────────────────────────────────────────
@@ -141,7 +158,8 @@ elif view == "Live":
 elif view == "Scores":
     ui.section("Practice")
     if S["rule_calls"]:
-        scoreboard([{"rule": cases[k]["rule"], "took": t, "you": simple.yours(cases[k], t, o)} for k, t, o in S["rule_calls"]], "rule_practice")
+        scoreboard([{"rule": cases[k]["rule"], "took": t, "you": simple.yours(cases[k], t, o), "helper": h[0] if h else None}
+                    for k, t, o, *h in S["rule_calls"]], "rule_practice")
     else:
         ui.read("Play a few practice signals first.")
     ui.source("Live calls keep their own score on the Live tab.")
@@ -163,6 +181,14 @@ else:
               {"": "Just buying and holding instead", "Result": ui.money(test["holding"])}])
     ui.read("It loses a little most of the time and makes it back on a few huge trades. So skipping one winner, or getting out of it early, can cost more "
             "than dodging lots of losers saves. That's what your judgement is up against.")
+    ui.section("What if you got out when the steam ran out?", f"The {steam['trades']} trades in the game. Out at the first out-of-steam reading, and not back in")
+    won = steam["steam"] > steam["rule"] and steam["beats"] >= .95
+    ui.result("Passed." if won else "Failed.", f"It made {ui.money(steam['steam'])}, and the rule made {ui.money(steam['rule'])}.", "up" if won else "down")
+    ui.table([{"": "Trades that made money", "Out of steam": f"{steam['won']:.0%}", "The rule": f"{steam['rule_won']:.0%}"},
+              {"": "Worst trade", "Out of steam": ui.money(steam["worst"]), "The rule": ui.money(steam["rule_worst"])},
+              {"": "Made by the best five trades", "Out of steam": ui.money(steam["best5"]), "The rule": ui.money(steam["rule_best5"])}])
+    ui.read(f"It got a better price on {steam['better']:.0%} of the trades it left early, and the worst loss was smaller. But big winners stop for a rest on the way, "
+            "and it got out of those too. So treat out of steam as a reason to look harder, not an order to get out.")
     ui.section("Would other settings do better?", "Total made, by how far it looks back and where the line is")
     names = {21: "A month", 63: "3 months", 126: "6 months", 252: "A year"}
     got = {(o["lookback"], o["line"]): o["total"] for o in test["others"]}
