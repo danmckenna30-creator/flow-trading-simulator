@@ -142,6 +142,19 @@ def followed(idea: str, key: str, since: str) -> dict:
     return adapt_run.follow(version, data, series, dates, pd.Timestamp(since))
 
 
+@st.cache_resource(ttl=24 * 3600, show_spinner="Finding the signals", max_entries=8)
+def rule_signals(line: float) -> list[dict]:
+    """The past signals for "You vs the rule" when the line is somewhere else."""
+    from algo_lab import simple
+    return feeds.simple_cases() if line == simple.LINE else simple.signals(feeds.simple_prices(), line)
+
+
+@st.cache_data(ttl=24 * 3600, show_spinner=False, max_entries=200)
+def rule_what_if(line: float, cut: float) -> dict:
+    from algo_lab import simple
+    return simple.what_if(rule_signals(line), cut)
+
+
 def flow_market():
     """Today's gilt and swap yields, and how they have moved together over the last year."""
     with st.spinner("Loading yields"):

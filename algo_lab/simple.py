@@ -128,13 +128,14 @@ def passed(result: dict) -> bool:
 # ── Is it running out of steam? ─────────────────────────────────────────────
 
 QUICK = 63             # trading days, about three months
+CUT = 0.0              # out of steam once the pace is down to this share of the usual one
 BUILDING, SLOWING, OUT = "Building", "Slowing", "Out of steam"
 
 
-def reading(now: float, usual: float) -> str:
-    """Both are the pace in the trade's direction."""
+def reading(now: float, usual: float, cut: float = CUT) -> str:
+    """Both are the pace in the trade's direction. cut is the share of the usual pace that counts as out of steam."""
     now, usual = round(now, 6), round(usual, 6)          # so a tie counts as a tie
-    return OUT if now <= 0 else BUILDING if now >= usual else SLOWING
+    return OUT if now <= cut * max(usual, 0) else BUILDING if now >= usual else SLOWING
 
 
 def paces(price: np.ndarray, year: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -144,18 +145,56 @@ def paces(price: np.ndarray, year: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return quick, np.log1p(year / 100) * 100 * MONTH / LOOKBACK
 
 
-def case_steam(case: dict) -> dict:
+def case_steam(case: dict, cut: float = CUT) -> dict:
     """The readings for every day of a past signal, using nothing after each day."""
     now, usual = paces(np.array(case["price"], float), np.array(case["momentum"], float))
     known = lambda x: [None if np.isnan(v) else round(float(v), 2) for v in x]
-    state = [None if np.isnan(a) or np.isnan(b) else reading(case["side"] * a, case["side"] * b) for a, b in zip(now, usual)]
+    state = [None if np.isnan(a) or np.isnan(b) else reading(case["side"] * a, case["side"] * b, cut) for a, b in zip(now, usual)]
     return {"pace": known(now), "usual": known(usual), "state": state}
 
 
-def ran_out(case: dict) -> int | None:
+def ran_out(case: dict, cut: float = CUT) -> int | None:
     """The first day in the trade with no steam left, if there's still time to act on it before the rule gets out."""
-    state = case_steam(case)["state"]
+    state = case_steam(case, cut)["state"]
     return next((d for d in range(case["enter"], case["leave"] - 1) if state[d] == OUT), None)
+
+
+def signals(prices: dict[str, pd.Series], line: float = LINE) -> list[dict]:
+    """Every past signal for the game, with the prices around it. The day of the signal is 100."""
+    out = []
+    for market, price in prices.items():
+        sides, s, year = side(price, line=line).to_numpy(), strength(price), momentum(price).to_numpy()
+        first = int(np.argmax(s.notna().to_numpy()))
+        for t in trades(price, sides):
+            if t["seen"] <= first:                 # already past the line on the first day, so nobody saw it cross
+                continue
+            start = max(t["seen"] - BEFORE, 0)
+            cut = slice(start, t["leave"] + 1)
+            known = lambda x, digits: [None if np.isnan(v) else round(float(v), digits) for v in x[cut]]
+            c = {"market": market, "day": str(price.index[t["seen"]].date()), "end": str(price.index[t["leave"]].date()), "cut": t["cut"], "side": t["side"],
+                 "size": round(t["size"], 2), "price": known(price.to_numpy() / price.iloc[t["seen"]] * 100, 3),
+                 "momentum": known(year, 1), "strength": known(s.to_numpy(), 3)}
+            c |= {k: t[k] - start for k in ("seen", "enter", "leave")}
+            c["rule"] = round(yours(c, True, None), 2)
+            out.append(c)
+    return [out[k] for k in np.random.default_rng(25).permutation(len(out))]         # a random order, the same every time
+
+
+LINES = [round(0.1 + 0.05 * k, 2) for k in range(29)]             # what the sliders can be set to
+CUTS = [round(-0.5 + 0.05 * k, 2) for k in range(26)]
+SEEN = {(0.25, CUT), (LINE, CUT), (1.0, CUT)}                     # Dan saw how these did on the test tab before there were sliders
+
+
+def what_if(cases: list[dict], cut: float) -> dict:
+    """What a pair of settings would have done in the game's years: following the rule, and getting out when the steam runs out."""
+    steam = np.array([yours(c, True, ran_out(c, cut)) for c in cases])
+    rule = np.array([c["rule"] for c in cases])
+    return {"signals": len(cases), "rule": float(rule.sum()), "won": float((rule > 0).mean()), "steam": float(steam.sum()), "steam_won": float((steam > 0).mean())}
+
+
+def needed(tries: int) -> float:
+    """How many random versions a setting has to beat. It goes up with every setting tried, because one will look good by luck."""
+    return 1 - 0.05 / max(tries, 1)
 
 
 def steam_test(cases: list[dict], runs: int = 5000, seed: int = 1) -> dict:

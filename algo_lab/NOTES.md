@@ -604,6 +604,14 @@ Result, run once on 25 December 2026: **failed badly as an automatic exit.**
 - But it left all five of the rule's biggest winners early. They made 167,264 with the rule and about nothing with this. Big moves rest on the way.
 - Don't tune the 63 days on these trades now. A new version needs its own rules written here and different data.
 
+Sliders, Dan's idea, 25 December 2026: the line (0.1 to 1.5) and how slow counts as out of steam (-50% to 75% of the usual pace).
+
+- They only change the practice game. The Live tab and both tests above keep the standard 0.5 and 0%.
+- A different line gives different signals, so each line keeps its own score. The signal on screen goes to the back when a setting changes,
+  because he may have seen how it goes.
+- Every setting looked at counts as a try, starting from the three lines already shown on the test tab. The bar is 1 minus 5% over the tries.
+- Anything that clears it still needs its rules written here and a test on 2015 onwards, once.
+
 ## Later
 
 - Dan's idea: estimate fair value before the official number is known, and trade on the gap. The Bank's yield is a record of

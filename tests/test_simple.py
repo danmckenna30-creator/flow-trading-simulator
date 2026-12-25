@@ -139,3 +139,17 @@ def test_half_the_signals_get_the_steam_reading_and_exits_are_compared():
     e = simple.exits([call(100, True), call(300, True), call(-100, False), call(9999, None), call(0, False, False)])
     assert e["with"] == 200 and e["without"] == -100 and (e["n_with"], e["n_without"]) == (2, 1)
     assert simple.exits([call(1, True)]) is None and simple.exits([]) is None
+
+
+def test_the_sliders():
+    from terminal import feeds
+    prices, standard = feeds.simple_prices(), feeds.simple_cases()
+    assert simple.signals(prices) == standard and max(p.index[-1] for p in prices.values()) <= pd.Timestamp("2014-12-31")
+    assert len(simple.signals(prices, 0.2)) > len(standard) > len(simple.signals(prices, 1.2))
+    assert simple.LINE in simple.LINES and simple.CUT in simple.CUTS and simple.LINES[-1] == 1.5 and simple.CUTS[-1] == 0.75
+    early, late = (simple.what_if(standard, c) for c in (0.5, -0.5))
+    assert early["rule"] == late["rule"] == pytest.approx(simple.steam_test(standard, runs=1)["rule"]) and early["steam"] != late["steam"]
+    assert all((simple.ran_out(c, 0.5) or 9999) <= (simple.ran_out(c) or 9999) for c in standard)          # a higher cut never warns later
+    assert simple.needed(1) == .95 and simple.needed(10) == pytest.approx(.995)
+    beats = __import__("json").loads((feeds.DATA / "simple_test.json").read_text())["beats"]
+    assert set(beats) == {str(x) for x in simple.LINES}

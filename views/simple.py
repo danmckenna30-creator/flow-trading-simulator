@@ -8,10 +8,24 @@ from algo_lab import momentum, simple
 from terminal import feeds, live, replay, store, ui
 
 S = st.session_state
-S.setdefault("rule_calls", [])        # practice: [case, took, out, helper]. Older ones have no helper
+S.setdefault("rule_calls", [])        # practice: [case, took, out, helper, line, cut]. Older ones are shorter
 S.setdefault("rule_live", [])         # live: {market, seen, made, side, took, out}
 user = S.get("username")
-cases = feeds.simple_cases()
+S.setdefault("rule_settings", [simple.LINE, simple.CUT])
+S.setdefault("rule_tries", [])        # every pair of settings you've looked at
+line, cut = S["rule_settings"]
+STANDARD = (simple.LINE, simple.CUT)
+cases = live.rule_signals(line)
+
+
+def full(call: list) -> tuple:
+    """A practice call with the settings it was made under. Before the sliders, everything was standard."""
+    k, took, out, *rest = call
+    helper, at, steam_at = (*rest, *(None, simple.LINE, simple.CUT)[len(rest):])
+    return k, took, out, helper, at, steam_at
+
+
+mine = [c for c in map(full, S["rule_calls"]) if c[4] == line]       # a different line means different signals
 results = json.loads((feeds.DATA / "simple_test.json").read_text())               # each run once, on 25 December 2026
 test, steam = results["build"], results["steam"]
 today = lambda: datetime.now(timezone.utc).date().isoformat()
@@ -51,7 +65,7 @@ def scoreboard(calls: list[dict], key: str):
     ui.source("In pounds, after costs. A few signals say very little, because most of the rule's money comes from a handful of trades.")
 
 
-ui.page("You vs the rule", f"{len(S['rule_calls'])} of {len(cases)} practice signals")
+ui.page("You vs the rule", f"{len(mine)} of {len(cases)} practice signals")
 ui.read("The rule watches momentum and says buy or sell. You decide whether to take it, and when to get out. Then we see who did better.")
 if not user:
     ui.source("You're a guest, so your calls disappear when you close this page. Sign in to keep them.")
@@ -60,10 +74,10 @@ view = st.segmented_control("View", ["Practice", "Live", "Scores", "The test"], 
 # ── Practice ───────────────────────────────────────────────────────────────
 
 if view == "Practice":
-    called = {c[0]: c for c in S["rule_calls"]}
+    called = {c[0]: c for c in mine}
     showing = S.get("rule_reveal")
     if showing is not None:
-        case, (_, took, out, *rest) = cases[showing], called[showing]
+        case, (_, took, out, helper, _, steam_at) = cases[showing], called[showing]
         you, end = simple.yours(case, took, out), simple.exit_day(case, out)
         did = "bought" if case["side"] > 0 else "sold"
         ui.section(case["market"], f"The rule {did} on {pd.Timestamp(case['day']):%d %B %Y} and got out on {pd.Timestamp(case['end']):%d %B %Y}"
@@ -79,8 +93,8 @@ if view == "Practice":
             fig.add_vline(x=end - case["seen"], line=dict(color=ui.BLUE, width=1, dash="dash"),
                           annotation=dict(text="You got out", font=dict(color=ui.INK)), annotation_position="top left")
         ui.chart(fig, 280, legend=False, key="rule_after")
-        if took and rest and rest[0]:
-            empty = simple.ran_out(case)
+        if took and helper:
+            empty = simple.ran_out(case, steam_at)
             ui.read("It never ran out of steam before the rule got out." if empty is None else
                     f"It first read out of steam {empty - case['enter']} trading days in. Getting out then would have made {pounds(simple.yours(case, True, empty))}.")
         ui.source("Trading days from the signal across the bottom.")
@@ -88,21 +102,59 @@ if view == "Practice":
             S["rule_reveal"] = None
             st.rerun()
     else:
-        left = [k for k in range(len(cases)) if k not in called]
+        passed = S.setdefault("rule_passed", [])                       # shown when the settings changed, so they go to the back
+        left = sorted((k for k in range(len(cases)) if k not in called), key=lambda k: [line, k] in passed)
         if not left:
             ui.read("You've done all of them. Have a look at your scores.")
-            st.stop()
-        ui.section(f"Signal {len(called) + 1}", "A real commodity before 2015. The name and date show once you've finished")
-        helper = simple.helped(left[0], len(cases))
-        answer = replay.play(cases[left[0]], simple.LINE, simple.COST, key=f"replay_{left[0]}", helper=helper)
-        if answer:
-            S["rule_calls"].append([left[0], bool(answer["took"]), answer["out"], helper])
-            S["rule_reveal"] = left[0]
-            save("rule_calls")
+        else:
+            now = left[0]
+            ui.section(f"Signal {len(called) + 1}", "A real commodity before 2015. The name and date show once you've finished")
+            helper = simple.helped(now, len(cases))
+            answer = replay.play(cases[now], line, simple.COST, key=f"replay_{line}_{cut}_{now}", helper=helper, cut=cut)
+            if answer:
+                S["rule_calls"].append([now, bool(answer["took"]), answer["out"], helper, line, cut])
+                S["rule_reveal"] = now
+                save("rule_calls")
+                st.rerun()
+            ui.source("Every trade is sized so a normal month's move is worth £1,000. You get in, and out, at the close after you press.")
+            ui.source("Half the signals show whether the move is running out of steam once you're in, and half don't, so we can tell if it helps you."
+                      + (" This one does." if helper else " This one doesn't."))
+
+    ui.section("Change the settings", "Changing either one starts you on a different signal")
+    with st.form("rule_sliders", border=False):
+        big = st.select_slider("How big a move causes a signal", simple.LINES, line, format_func=lambda x: f"{x:.2f}",
+                               help="1.00 is a normal year's move. Lower gives more signals, sooner. Higher gives fewer, later.")
+        slow = st.select_slider("How slow counts as out of steam, as a share of the usual pace", simple.CUTS, cut, format_func=lambda x: f"{x:.0%}",
+                                help="0% means the move has stopped. Higher warns you sooner. Below 0% waits until it's going backwards.")
+        a, b, _ = st.columns([1, 1, 2])
+        use, reset = a.form_submit_button("Use these", type="primary"), b.form_submit_button("Back to standard")
+    if use or reset:
+        chosen = [*STANDARD] if reset else [big, slow]
+        if chosen != [line, cut]:
+            if showing is None and left:
+                passed.append([line, left[0]])
+            S.update(rule_settings=chosen, rule_reveal=None)
+            save("rule_settings")
+            if chosen not in S["rule_tries"]:
+                S["rule_tries"].append(chosen)
+                save("rule_tries")
             st.rerun()
-        ui.source("Every trade is sized so a normal month's move is worth £1,000. You get in, and out, at the close after you press.")
-        ui.source("Half the signals show whether the move is running out of steam once you're in, and half don't, so we can tell if it helps you."
-                  + (" This one does." if helper else " This one doesn't."))
+
+    tries = len({tuple(x) for x in S["rule_tries"]} | simple.SEEN)
+    bar, changed = simple.needed(tries), (line, cut) != STANDARD
+    columns = {"Yours": (line, cut), "Standard": STANDARD} if changed else {"Standard": STANDARD}
+    got = {name: live.rule_what_if(*at) | {"beats": results["beats"][str(at[0])]} for name, at in columns.items()}
+    row = lambda label, show: {"If you took every signal": label, **{name: show(g) for name, g in got.items()}}
+    ui.table([row("Signals", lambda g: str(g["signals"])), row("Following the rule", lambda g: ui.short(g["rule"])),
+              row("Trades that made money", lambda g: f"{g['won']:.0%}"), row("Beats random dates", lambda g: f"{g['beats']:.1%}"),
+              row("Getting out when steam runs out", lambda g: ui.short(g["steam"])), row("Trades that made money, that way", lambda g: f"{g['steam_won']:.0%}")])
+    if changed:
+        good = got["Yours"]["rule"] > 0 and got["Yours"]["beats"] >= bar
+        ui.result("Clears the bar." if good else "Doesn't clear the bar.",
+                  f"The rule has to beat {bar:.1%} of random dates, because {tries} settings have been looked at so far. "
+                  + ("It could still be luck, so it needs a proper test on years we haven't used." if good else ""), "up" if good else "")
+    ui.source("All before 2015. The more settings you try, the more likely one looks great by luck, so the bar goes up each time. "
+              "Nothing here checks the steam results against luck.")
 
 # ── Live ───────────────────────────────────────────────────────────────────
 
@@ -151,15 +203,19 @@ elif view == "Live":
              left=("The rule has", "Since", "Steam"), tones=("Over a year",), hide=("Since", "Over a year"))
     ui.source("Steam compares the last three months with the last year. Building means it's going at least as fast as usual, slowing means it's slower, and "
               "out of steam means no progress the rule's way for three months.")
+    if (line, cut) != STANDARD:
+        ui.source("This tab always uses the standard settings, whatever your sliders say.")
     ui.source("The one closest to changing is at the top. This is practice money, and nothing here places a trade. Prices from Yahoo Finance.")
 
 # ── Scores ─────────────────────────────────────────────────────────────────
 
 elif view == "Scores":
     ui.section("Practice")
-    if S["rule_calls"]:
-        scoreboard([{"rule": cases[k]["rule"], "took": t, "you": simple.yours(cases[k], t, o), "helper": h[0] if h else None}
-                    for k, t, o, *h in S["rule_calls"]], "rule_practice")
+    if (line, cut) != STANDARD or any(full(c)[4] != line for c in S["rule_calls"]):
+        ui.source(f"These are your signals with the line at {line:.2f}. Each line has its own score. Change it at the bottom of the Practice tab.")
+    if mine:                                   # the steam comparison only counts calls made with the steam slider where it is now
+        scoreboard([{"rule": cases[k]["rule"], "took": t, "you": simple.yours(cases[k], t, o), "helper": h if at == cut else None}
+                    for k, t, o, h, _, at in mine], "rule_practice")
     else:
         ui.read("Play a few practice signals first.")
     ui.source("Live calls keep their own score on the Live tab.")

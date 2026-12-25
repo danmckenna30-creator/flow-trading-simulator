@@ -339,6 +339,12 @@ def simple_cases() -> list[dict]:
     return json.loads((DATA / "simple_cases.json").read_text())
 
 
+def simple_prices() -> dict[str, pd.Series]:
+    """Commodity prices to the end of 2014, for changing the settings in "You vs the rule"."""
+    frame = pd.read_parquet(DATA / "simple_prices.parquet")
+    return {m: frame[m].dropna() for m in frame}
+
+
 def crowd_cases() -> list[dict]:
     """300 past crowds for the practice game. Built by scripts/make_cases.py."""
     return json.loads((DATA / "crowd_cases.json").read_text())

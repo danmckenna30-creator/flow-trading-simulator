@@ -11,6 +11,6 @@ _chart = components.declare_component("rule_replay", path=str(Path(__file__).par
 SHOWN = ("price", "momentum", "strength", "side", "size", "seen", "enter", "leave", "cut")      # never the market or the dates
 
 
-def play(case: dict, line: float, cost: float, key: str, helper: bool = False) -> dict | None:
-    """helper shows whether the move is running out of steam. Returns {took, out} once you've finished. out is the day you got out, or None if you left it to the rule."""
-    return _chart(case={k: case[k] for k in SHOWN}, steam=simple.case_steam(case) if helper else None, line=line, cost=cost, key=key, default=None)
+def play(case: dict, line: float, cost: float, key: str, helper: bool = False, cut: float = simple.CUT) -> dict | None:
+    """helper shows whether the move is running out of steam, and cut is what counts as that. Returns {took, out} once you've finished. out is the day you got out, or None if you left it to the rule."""
+    return _chart(case={k: case[k] for k in SHOWN}, steam=simple.case_steam(case, cut) if helper else None, line=line, cost=cost, key=key, default=None)

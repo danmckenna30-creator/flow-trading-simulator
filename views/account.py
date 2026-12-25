@@ -33,7 +33,7 @@ else:
                 st.error("Too many tries. Reload the page to start again.")
             elif matches(name, password):
                 S.update(username=name, tries=0, **{
-                    k: v for k, v in store.load_user(name).items() if k in ("trade_ideas", "prep_scores", "crowd_calls", "live_calls", "rule_calls", "rule_live", "lab_log", "adapt_log", "running")})
+                    k: v for k, v in store.load_user(name).items() if k in ("trade_ideas", "prep_scores", "crowd_calls", "live_calls", "rule_calls", "rule_live", "rule_settings", "rule_tries", "lab_log", "adapt_log", "running")})
                 st.rerun()
             else:
                 st.error("That username and password don't match.")

@@ -3,6 +3,7 @@
     python scripts/run_simple.py build
     python scripts/run_simple.py cases
     python scripts/run_simple.py steam
+    python scripts/run_simple.py sliders
 
 Prices come from Yahoo each time and are cut off at the end of 2014 before anything is worked out.
 """
@@ -33,23 +34,9 @@ def test():
 
 
 def cases():
-    out = []
-    for market, price in prices().items():
-        sides, s = simple.side(price).to_numpy(), simple.strength(price)
-        first = int(np.argmax(s.notna().to_numpy()))
-        for t in simple.trades(price, sides):
-            if t["seen"] <= first:                 # already past the line on the first day, so nobody saw it cross
-                continue
-            start = max(t["seen"] - simple.BEFORE, 0)
-            cut = slice(start, t["leave"] + 1)
-            line = lambda x, digits: [None if np.isnan(v) else round(float(v), digits) for v in x[cut]]
-            c = {"market": market, "day": str(price.index[t["seen"]].date()), "end": str(price.index[t["leave"]].date()), "cut": t["cut"], "side": t["side"],
-                 "size": round(t["size"], 2), "price": line(price.to_numpy() / price.iloc[t["seen"]] * 100, 3),
-                 "momentum": line(simple.momentum(price).to_numpy(), 1), "strength": line(s.to_numpy(), 3)}
-            c |= {k: t[k] - start for k in ("seen", "enter", "leave")}
-            c["rule"] = round(simple.yours(c, True, None), 2)
-            out.append(c)
-    out = [out[k] for k in np.random.default_rng(25).permutation(len(out))]          # a random order, the same every time
+    data = prices()
+    pd.DataFrame(data).to_parquet(feeds.DATA / "simple_prices.parquet")              # for changing the settings in the game
+    out = simple.signals(data)
     (feeds.DATA / "simple_cases.json").write_text(json.dumps(out, separators=(",", ":")) + "\n")
     print(len(out), "signals,", sum(c["rule"] > 0 for c in out), "made money, longest", max(c["leave"] - c["seen"] for c in out), "days, typical",
           np.median([c["leave"] - c["seen"] for c in out]))
@@ -62,5 +49,14 @@ def steam():
     print(json.dumps(store["steam"], indent=1))
 
 
+def sliders():
+    """How many random versions the rule beats at every position of the slider, so the page doesn't have to work it out."""
+    data = feeds.simple_prices()
+    path = feeds.DATA / "simple_test.json"
+    store = json.loads(path.read_text()) | {"beats": {str(x): simple.run(data, line=x)["beats"] for x in simple.LINES}}
+    path.write_text(json.dumps(store, indent=1) + "\n")
+    print(len(store["beats"]), "positions stored")
+
+
 if __name__ == "__main__":
-    {"build": test, "cases": cases, "steam": steam}[sys.argv[1]]()
+    {"build": test, "cases": cases, "steam": steam, "sliders": sliders}[sys.argv[1]]()
