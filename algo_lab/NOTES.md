@@ -579,6 +579,24 @@ Result, run once on 25 December 2026 (136 trades, build years): **failed.**
 - The game has 128 of these signals. The other eight were already past the line on the first day, so nobody could have seen them cross.
 - The Live tab reads today's prices to show where each market stands. It never shows what the rule would have made since 2015.
 
+### Running out of steam, 25 December 2026
+
+After playing the game Dan thought the signals were good and the exits were where it went wrong. He wanted something that keeps calculating
+while he's in a trade, based on the move itself and not on what other trades did.
+
+A look at the 128 game trades came first: 69% were up 1,000 pounds or more at some point, but 38% finished in profit.
+
+Written before testing any version of this:
+
+- **Pace now** is the average move a month over the last 63 trading days. **Usual pace** is the same over 252. Both in the trade's direction.
+- **Out of steam:** pace now is zero or less. **Building:** at least the usual pace. **Slowing:** anything in between.
+- **The test:** get out at the close after the first out-of-steam reading, or with the rule if that's sooner, and don't get back in. The same
+  128 trades. To pass it has to make more than the rule, and beat 95% of 5,000 versions that get out as early but on the wrong trades
+  (the share of each trade held is shuffled between trades).
+- One version, run once. It's shown in the game whatever the result, because it's there to inform Dan and not to decide.
+- **In the game:** shown on a random 64 of the 128 signals, fixed in advance. His exits are scored with and without it. Calls made before this
+  was added don't count for that comparison.
+
 ## Later
 
 - Dan's idea: estimate fair value before the official number is known, and trade on the gap. The Bank's yield is a record of

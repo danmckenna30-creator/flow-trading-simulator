@@ -125,6 +125,71 @@ def passed(result: dict) -> bool:
     return bool(result["total"] > 0 and result["beats"] >= 0.95 and result["chance_of_nothing"] < 0.05)
 
 
+# ── Is it running out of steam? ─────────────────────────────────────────────
+
+QUICK = 63             # trading days, about three months
+BUILDING, SLOWING, OUT = "Building", "Slowing", "Out of steam"
+
+
+def reading(now: float, usual: float) -> str:
+    """Both are the pace in the trade's direction."""
+    now, usual = round(now, 6), round(usual, 6)          # so a tie counts as a tie
+    return OUT if now <= 0 else BUILDING if now >= usual else SLOWING
+
+
+def paces(price: np.ndarray, year: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The average move a month, in %, over the last three months and the last year. year is the move over a year, in %."""
+    quick = np.full(len(price), np.nan)
+    quick[QUICK:] = np.log(price[QUICK:] / price[:-QUICK]) * 100 * MONTH / QUICK
+    return quick, np.log1p(year / 100) * 100 * MONTH / LOOKBACK
+
+
+def case_steam(case: dict) -> dict:
+    """The readings for every day of a past signal, using nothing after each day."""
+    now, usual = paces(np.array(case["price"], float), np.array(case["momentum"], float))
+    known = lambda x: [None if np.isnan(v) else round(float(v), 2) for v in x]
+    state = [None if np.isnan(a) or np.isnan(b) else reading(case["side"] * a, case["side"] * b) for a, b in zip(now, usual)]
+    return {"pace": known(now), "usual": known(usual), "state": state}
+
+
+def ran_out(case: dict) -> int | None:
+    """The first day in the trade with no steam left, if there's still time to act on it before the rule gets out."""
+    state = case_steam(case)["state"]
+    return next((d for d in range(case["enter"], case["leave"] - 1) if state[d] == OUT), None)
+
+
+def steam_test(cases: list[dict], runs: int = 5000, seed: int = 1) -> dict:
+    """Getting out when the steam runs out, next to the rule, and next to getting out just as early on the wrong trades."""
+    outs = [ran_out(c) for c in cases]
+    rule, steam = (np.array([yours(c, True, o) for c, o in zip(cases, x)]) for x in ([None] * len(cases), outs))
+    held = np.array([(exit_day(c, o) - c["enter"]) / (c["leave"] - c["enter"]) for c, o in zip(cases, outs)])
+    paths = [np.array([yours(c, True, d - 1) for d in range(c["enter"] + 1, c["leave"] + 1)]) for c in cases]      # what each exit day would make
+    rng, fakes = np.random.default_rng(seed), np.zeros(runs)
+    for k in range(runs):
+        fakes[k] = sum(p[max(round(h * len(p)), 1) - 1] for p, h in zip(paths, rng.permutation(held)))
+    return {"trades": len(cases), "early": sum(o is not None for o in outs), "rule": float(rule.sum()), "steam": float(steam.sum()),
+            "won": float((steam > 0).mean()), "rule_won": float((rule > 0).mean()), "better": float((steam > rule + .5).sum() / max(sum(o is not None for o in outs), 1)),
+            "worst": float(np.min(steam)), "rule_worst": float(np.min(rule)), "best5": float(np.sort(steam)[-5:].sum()), "rule_best5": float(np.sort(rule)[-5:].sum()),
+            "beats": float((steam.sum() > fakes).mean()), "fake": float(np.median(fakes))}
+
+
+def helped(case: int, total: int, seed: int = 26) -> bool:
+    """Whether this practice signal shows the steam reading. A fixed random half do."""
+    return bool(np.random.default_rng(seed).permutation(total)[case] < total // 2)
+
+
+def exits(calls: list[dict], runs: int = 5000, seed: int = 1) -> dict | None:
+    """What getting out early added to each trade you took, with and without the steam reading. Needs at least one of each."""
+    t = pd.DataFrame([c for c in calls if c["took"] and c["helper"] is not None])
+    if not len(t) or t["helper"].nunique() < 2:
+        return None
+    gap, shown = (t["you"] - t["rule"]).to_numpy(), t["helper"].to_numpy(bool)
+    diff = lambda s: gap[s].mean() - gap[~s].mean()
+    rng = np.random.default_rng(seed)
+    return {"with": float(gap[shown].mean()), "without": float(gap[~shown].mean()), "n_with": int(shown.sum()), "n_without": int((~shown).sum()),
+            "beats": float(np.mean([diff(shown) > diff(rng.permutation(shown)) for _ in range(runs)]))}
+
+
 # ── You against the rule ───────────────────────────────────────────────────
 
 def exit_day(case: dict, out: int | None) -> int:
@@ -160,9 +225,11 @@ def now(price: pd.Series, market: str) -> dict:
     """Today's reading, and the last time the rule changed its mind."""
     price = price[price > 0].dropna()
     sides = side(price)
-    seen = int(np.flatnonzero(np.diff(sides.to_numpy(), prepend=0.0))[-1])
+    seen, way = int(np.flatnonzero(np.diff(sides.to_numpy(), prepend=0.0))[-1]), float(sides.iloc[-1])
+    quick, usual = paces(price.to_numpy(), momentum(price).to_numpy())
     return {"market": market, "date": price.index[-1], "momentum": float(momentum(price).iloc[-1]), "strength": float(strength(price).iloc[-1]),
-            "side": float(sides.iloc[-1]), "since": price.index[seen], "age": len(price) - 1 - seen}
+            "side": way, "since": price.index[seen], "age": len(price) - 1 - seen,
+            "pace": float(quick[-1]), "usual": float(usual[-1]), "steam": reading(way * quick[-1], way * usual[-1])}
 
 
 def live_result(price: pd.Series, call: dict) -> dict:

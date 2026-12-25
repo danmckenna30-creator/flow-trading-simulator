@@ -94,3 +94,48 @@ def test_the_practice_signals_are_fair():
 def test_the_page_never_gives_the_answer_away():
     from terminal import replay
     assert not {"market", "day", "end", "rule"} & set(replay.SHOWN)
+
+
+def rising_then_flat(days=700, turn=450, side=1.0):
+    p = 100 * np.exp(side * np.minimum(np.arange(days), turn) * 0.002)
+    price = pd.Series(p)
+    return {"price": p.tolist(), "momentum": simple.momentum(price).tolist(), "side": side, "size": 1000.0, "enter": 301, "leave": days - 1}
+
+
+@pytest.mark.parametrize("side", [1.0, -1.0])
+def test_steam_runs_out_three_months_after_a_move_stops(side):
+    c = rising_then_flat(side=side)
+    s = simple.case_steam(c)
+    assert s["state"][449] == simple.BUILDING and s["state"][480] == simple.SLOWING and s["state"][100] is None
+    assert simple.ran_out(c) == 450 + simple.QUICK
+    assert s["pace"][400] == pytest.approx(side * 0.2 * simple.MONTH, abs=.01)               # 0.2% a day
+
+
+def test_steam_never_uses_the_future():
+    c = rising_then_flat()
+    later = c | {"price": c["price"][:400] + [50.0] * 300}
+    assert simple.case_steam(c)["state"][:400] == simple.case_steam(later)["state"][:400]
+
+
+def test_steam_test_rewards_only_good_timing():
+    rng = np.random.default_rng(4)
+
+    def one(good):
+        turn = int(rng.integers(380, 600))
+        drift = np.where(np.arange(800) < turn, .003, -.003 if good else .003)
+        p = 100 * np.exp(np.cumsum(drift + rng.normal(0, .002 if good else .02, 800)))
+        return {"price": p.tolist(), "momentum": simple.momentum(pd.Series(p)).tolist(), "side": 1.0, "size": 1000.0, "enter": 301, "leave": 799}
+
+    good = simple.steam_test([one(True) for _ in range(20)], runs=200)
+    assert good["steam"] > good["rule"] and good["beats"] >= .95 and good["early"] == 20
+    trend = simple.steam_test([one(False) for _ in range(20)], runs=200)
+    assert trend["steam"] < trend["rule"]
+
+
+def test_half_the_signals_get_the_steam_reading_and_exits_are_compared():
+    shown = [simple.helped(k, 128) for k in range(128)]
+    assert sum(shown) == 64 and shown == [simple.helped(k, 128) for k in range(128)]
+    call = lambda you, helper, took=True: {"rule": 0, "you": you, "took": took, "helper": helper}
+    e = simple.exits([call(100, True), call(300, True), call(-100, False), call(9999, None), call(0, False, False)])
+    assert e["with"] == 200 and e["without"] == -100 and (e["n_with"], e["n_without"]) == (2, 1)
+    assert simple.exits([call(1, True)]) is None and simple.exits([]) is None

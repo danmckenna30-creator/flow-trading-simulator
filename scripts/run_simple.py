@@ -2,6 +2,7 @@
 
     python scripts/run_simple.py build
     python scripts/run_simple.py cases
+    python scripts/run_simple.py steam
 
 Prices come from Yahoo each time and are cut off at the end of 2014 before anything is worked out.
 """
@@ -54,5 +55,12 @@ def cases():
           np.median([c["leave"] - c["seen"] for c in out]))
 
 
+def steam():
+    path = feeds.DATA / "simple_test.json"
+    store = json.loads(path.read_text()) | {"steam": simple.steam_test(feeds.simple_cases())}
+    path.write_text(json.dumps(store, indent=1) + "\n")
+    print(json.dumps(store["steam"], indent=1))
+
+
 if __name__ == "__main__":
-    {"build": test, "cases": cases}[sys.argv[1]]()
+    {"build": test, "cases": cases, "steam": steam}[sys.argv[1]]()
