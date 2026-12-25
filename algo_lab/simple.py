@@ -185,16 +185,32 @@ CUTS = [round(-0.5 + 0.05 * k, 2) for k in range(26)]
 SEEN = {(0.25, CUT), (LINE, CUT), (1.0, CUT)}                     # Dan saw how these did on the test tab before there were sliders
 
 
-def what_if(cases: list[dict], cut: float) -> dict:
-    """What a pair of settings would have done in the game's years: following the rule, and getting out when the steam runs out."""
+PROFITS = [0, 250, 500, 750, 1000, 1500, 2000, 3000, 4000, 5000, 7500, 10000]          # 0 is off
+
+
+def what_if(cases: list[dict], cut: float, target: float = 0) -> dict:
+    """What some settings would have done in the game's years: following the rule, getting out when the steam runs out, and
+    getting out at a profit target or when the steam runs out, whichever is first."""
+    first = lambda *days: min((d for d in days if d is not None), default=None)
+    profit = np.array([yours(c, True, first(ran_out(c, cut), hit_profit(c, target))) for c in cases])
     steam = np.array([yours(c, True, ran_out(c, cut)) for c in cases])
     rule = np.array([c["rule"] for c in cases])
-    return {"signals": len(cases), "rule": float(rule.sum()), "won": float((rule > 0).mean()), "steam": float(steam.sum()), "steam_won": float((steam > 0).mean())}
+    return {"signals": len(cases), "rule": float(rule.sum()), "won": float((rule > 0).mean()), "steam": float(steam.sum()), "steam_won": float((steam > 0).mean()),
+            "profit": float(profit.sum()), "profit_won": float((profit > 0).mean())}
 
 
 def needed(tries: int) -> float:
     """How many random versions a setting has to beat. It goes up with every setting tried, because one will look good by luck."""
     return 1 - 0.05 / max(tries, 1)
+
+
+def hit_profit(case: dict, target: float) -> int | None:
+    """The first day you're up by the target, if there's still time to act on it before the rule gets out."""
+    if not target:
+        return None
+    end = np.array(case["price"][case["enter"]:case["leave"]]) / case["price"][case["enter"]]
+    up = np.flatnonzero(case["size"] * (case["side"] * (end - 1) - COST * (1 + end)) >= target)
+    return case["enter"] + int(up[0]) if len(up) else None
 
 
 def steam_test(cases: list[dict], runs: int = 5000, seed: int = 1) -> dict:
@@ -236,10 +252,21 @@ def exit_day(case: dict, out: int | None) -> int:
     return case["leave"] if out is None else min(max(out + 1, case["enter"] + 1), case["leave"])
 
 
-def yours(case: dict, took: bool, out: int | None) -> float:
-    """Pounds your version of a trade made. out is the day you pressed get out, or None if you left it to the rule."""
+def halves(case: dict, out: int | None, half: int) -> tuple[float, float]:
+    """Pounds made by the half you sold on the way, and by the half you kept."""
+    first = half if out is None else min(half, out)
+    return yours(case, True, first) / 2, yours(case, True, out) / 2
+
+
+def yours(case: dict, took: bool, out: int | None, half: int | None = None) -> float:
+    """Pounds your version of a trade made. out is the day you pressed get out, or None if you left it to the rule.
+
+    half is the day you pressed sell half, if you did.
+    """
     if not took:
         return 0.0
+    if half is not None:
+        return sum(halves(case, out, half))
     return make(np.array(case["price"]), case["side"], case["size"], case["enter"], exit_day(case, out))
 
 

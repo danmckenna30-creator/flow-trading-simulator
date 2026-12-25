@@ -612,6 +612,14 @@ Sliders, Dan's idea, 25 December 2026: the line (0.1 to 1.5) and how slow counts
 - Every setting looked at counts as a try, starting from the three lines already shown on the test tab. The bar is 1 minus 5% over the tries.
 - Anything that clears it still needs its rules written here and a test on 2015 onwards, once.
 
+Sell half and take profit, Dan's ideas, 25 December 2026, practice game only:
+
+- He was winning a lot (11 of 13) and often took a profit as soon as he had one. A quick look at 0.65 and 40% tried six profit targets, with
+  and without the steam exit. Lower targets won more often and mostly made less. That was a look around, not a test.
+- **Sell half** gets half out at the next close, once a trade. Both halves have the same entry, so comparing them shows whether taking
+  profit early helps him.
+- **Take profit** is off by default. It sees the profit at one close and gets out of everything at the next, like every other exit here.
+
 ## Later
 
 - Dan's idea: estimate fair value before the official number is known, and trade on the gap. The Bank's yield is a record of

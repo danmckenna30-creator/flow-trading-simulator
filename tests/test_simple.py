@@ -153,3 +153,21 @@ def test_the_sliders():
     assert simple.needed(1) == .95 and simple.needed(10) == pytest.approx(.995)
     beats = __import__("json").loads((feeds.DATA / "simple_test.json").read_text())["beats"]
     assert set(beats) == {str(x) for x in simple.LINES}
+
+
+def test_selling_half():
+    c = case([100, 100, 110, 120, 90])
+    a, b = simple.halves(c, None, 2)                                                    # half out at 120, the rest left to the rule at 90
+    assert a == pytest.approx(simple.yours(c, True, 2) / 2) and b == pytest.approx(simple.yours(c, True, None) / 2)
+    assert simple.yours(c, True, None, 2) == pytest.approx(a + b) and simple.yours(c, False, None, 2) == 0
+    assert simple.yours(c, True, 1, 2) == pytest.approx(simple.yours(c, True, 1))       # the first half never gets out after the second
+
+
+def test_take_profit():
+    c = case([100, 100, 104, 110, 120, 90])
+    assert simple.hit_profit(c, 0) is None and simple.hit_profit(c, 5000) is None
+    assert simple.hit_profit(c, 90) == 3 and simple.yours(c, True, 3) == pytest.approx(simple.make(np.array(c["price"]), 1, 1000, 1, 4))
+    assert simple.hit_profit(case([100, 100, 100, 200]), 500) is None                   # the rule is getting out at that close anyway
+    from terminal import feeds
+    off, on = (simple.what_if(feeds.simple_cases(), 0.0, x) for x in (0, 500))
+    assert off["profit"] == off["steam"] and on["profit_won"] > off["steam_won"]

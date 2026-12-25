@@ -19,17 +19,19 @@
 <div id="steam" hidden><div><small>Steam</small><b id="state"></b></div><div><small>Pace now, a month</small><b id="pace"></b></div><div><small>Usual, a month</small><b id="usual"></b></div></div>
 <div id="row">
   <button id="take" class="main" hidden>Take it</button><button id="skip" hidden>Skip it</button>
-  <button id="out" class="main" hidden>Get out</button><button id="pause" hidden>Pause</button><button id="speed" hidden>Faster</button>
+  <button id="out" class="main" hidden>Get out</button><button id="half" hidden>Sell half</button><button id="pause" hidden>Pause</button><button id="speed" hidden>Faster</button>
 </div>
 <script>
 const $ = id => document.getElementById(id), canvas = $("c"), g = canvas.getContext("2d");
 const send = (type, data) => window.parent.postMessage(Object.assign({isStreamlitMessage: true, type}, data), "*");
 const WINDOW = 250, RUN_UP = 90, SPEEDS = [[25, "Faster"], [75, "Faster still"], [200, "Slower"]];
 const STEAM = {'Building': '#4A9EF0', 'Slowing': '#FF9F43', 'Out of steam': '#D9689B'};
-let k, line, cost, steam, had = false, stopped = false, day, phase = "", paused = false, speed = 0, last = 0;
+let k, line, cost, target = 0, half = null, steam, had = false, stopped = false, day, phase = "", paused = false, speed = 0, last = 0;
 
 const pounds = x => (x < 0 ? "-" : "+") + "£" + Math.abs(Math.round(x)).toLocaleString("en-GB");
-const made = d => { const end = k.price[d] / k.price[k.enter]; return k.size * (k.side * (end - 1) - cost * (1 + end)); };
+const whole = d => { const end = k.price[d] / k.price[k.enter]; return k.size * (k.side * (end - 1) - cost * (1 + end)); };
+const sold = () => Math.min(Math.max(half + 1, k.enter + 1), k.leave);      // the close the first half got out at
+const made = d => half === null ? whole(d) : (whole(Math.min(d, sold())) + whole(d)) / 2;
 const month = x => x === null ? '' : (x > 0 ? '+' : '') + x.toFixed(1) + '%';
 const height = () => send("streamlit:setFrameHeight", {height: document.body.scrollHeight + 4});
 const show = (...ids) => { for (const b of document.querySelectorAll("button")) b.hidden = !ids.includes(b.id); };
@@ -38,34 +40,43 @@ const word = way => way > 0 ? "<b class='up'>BUY</b>" : "<b class='down'>SELL</b
 function finish(took, out) {
   phase = "done"; show(); $("steam").hidden = true;
   $("say").textContent = "Adding it up.";
-  send("streamlit:setComponentValue", {value: {took, out}, dataType: "json"});
+  send("streamlit:setComponentValue", {value: {took, out, half}, dataType: "json"});
 }
 function step(now) {
   if (phase === "watch" || phase === "ride") {
     const move = paused ? 0 : Math.min(now - last, 100) / 1000 * SPEEDS[phase === "ride" ? speed : 0][0];
     const end = phase === "watch" ? k.seen : k.leave;
+    const from = Math.floor(day);
     day = Math.min(day + move, end);
+    if (phase === "ride") for (let d = from + 1; d <= Math.floor(day); d++) {        // every day counts, however fast it's going
+      if (target && d > k.enter && d < k.leave && made(d) >= target) { day = d; finish(true, d); break; }
+      if (stops(d)) { day = d; break; }
+    }
     if (day >= end && phase === "watch") {
       phase = "ask"; show("take", "skip");
       $("say").innerHTML = `The rule says ${word(k.side)}. The price has ${k.side > 0 ? "risen" : "fallen"} ${Math.abs(k.momentum[k.seen]).toFixed(1)}% over a year. What do you do?`;
       height();
-    } else if (day >= end) { finish(true, null); }
+    } else if (phase === "ride" && day >= end) { finish(true, null); }
     if (phase === "ride") {
       const d = Math.floor(day), m = d > k.enter ? made(d) : 0;
-      $("say").innerHTML = `${k.side > 0 ? "Bought" : "Sold"}. Day ${Math.max(d - k.enter, 0)}: <b class="${m < 0 ? "down" : "up"}">${pounds(m)}</b><br>The rule stays in until momentum reaches the ${k.side > 0 ? "sell" : "buy"} line.`;
+      $("say").innerHTML = `${k.side > 0 ? "Bought" : "Sold"}. Day ${Math.max(d - k.enter, 0)}: <b class="${m < 0 ? "down" : "up"}">${pounds(m)}</b>${half === null ? "" : d >= sold() ? `. Banked ${pounds(whole(sold()) / 2)}, half still running` : ". Half gets out at the next close"}<br>The rule stays in until momentum reaches the ${k.side > 0 ? "sell" : "buy"} line.`;
       if (steam && phase === "ride") gauge(d);
     }
   }
   last = now; draw(); requestAnimationFrame(step);
 }
+function stops(d) {                                       // stop once, the first time it runs out of steam
+  if (!steam || stopped) return false;
+  const now = steam.state[d];
+  if (now && now !== "Out of steam") had = true;
+  if (now !== "Out of steam" || !had || d >= k.leave - 1) return false;
+  stopped = true; paused = true; $("pause").textContent = "Keep going";
+  return true;
+}
 function gauge(d) {
   const now = steam.state[d];
   $("state").textContent = now || ""; $("state").style.color = STEAM[now] || "#E6E6E6";
   $("pace").textContent = month(steam.pace[d]); $("usual").textContent = month(steam.usual[d]);
-  if (now && now !== "Out of steam") had = true;
-  if (now === "Out of steam" && had && !stopped && d < k.leave - 1) {      // stop once, the first time it runs out
-    stopped = true; paused = true; $("pause").textContent = "Keep going";
-  }
   if (paused && stopped && $("pause").textContent === "Keep going")
     $("say").innerHTML = $("say").innerHTML.split("<br>")[0] + "<br>It's out of steam for now. That can be the end, or just a rest.";
 }
@@ -109,14 +120,15 @@ function draw() {
   }
   if (k.strength[d] !== null) { g.fillStyle = "#4A9EF0"; g.beginPath(); g.arc(px, z(k.strength[d]), 4, 0, 7); g.fill(); }
 }
-$("take").onclick = () => { phase = "ride"; paused = false; show("out", "pause", "speed"); if (steam) { $("steam").hidden = false; gauge(k.seen); } requestAnimationFrame(height); };
+$("take").onclick = () => { phase = "ride"; paused = false; show("out", "half", "pause", "speed"); $("half").textContent = k.side > 0 ? "Sell half" : "Buy back half"; if (steam) { stops(k.seen); $("steam").hidden = false; gauge(k.seen); } requestAnimationFrame(height); };
 $("skip").onclick = () => finish(false, null);
 $("out").onclick = () => finish(true, Math.floor(day));
+$("half").onclick = () => { half = Math.floor(day); $("half").hidden = true; };
 $("pause").onclick = () => { paused = !paused; $("pause").textContent = paused ? "Play" : "Pause"; };
 $("speed").onclick = () => { speed = (speed + 1) % SPEEDS.length; $("speed").textContent = SPEEDS[speed][1]; };
 window.addEventListener("message", e => {
   if (e.data.type !== "streamlit:render" || k) return;      // one case each time this loads
-  ({case: k, line, cost, steam} = e.data.args);
+  ({case: k, line, cost, steam, target} = e.data.args);
   day = Math.max(0, k.seen - RUN_UP); phase = "watch"; $("say").textContent = "Watching. The rule hasn't said anything yet.";
   height(); requestAnimationFrame(t => { last = t; step(t); });
 });

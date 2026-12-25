@@ -239,7 +239,7 @@ def test_you_vs_the_rule(monkeypatch):
     assert not app.exception and cases[0]["market"] not in text() and cases[0]["day"][:4] + "</" not in text()        # still hidden
     monkeypatch.setattr(replay, "play", lambda *a, **k: next(answers))
     app = app.run()
-    assert not app.exception and cases[0]["market"] in text() and "Same as the rule." in text() and saved["rule_calls"] == [[0, True, None, simple.helped(0, 128), .5, 0]]
+    assert not app.exception and cases[0]["market"] in text() and "Same as the rule." in text() and saved["rule_calls"] == [[0, True, None, simple.helped(0, 128), .5, 0, None, 0]]
     app = button(app, "Next one").click().run()
     assert not app.exception and "Skipped" in text() and saved["rule_calls"][1][:3] == [1, False, None]
     for view in ("Scores", "The test"):
@@ -252,21 +252,39 @@ def test_changing_the_rule_settings(monkeypatch):
     from terminal import live, replay, store
     played, saved = [], {}
     monkeypatch.setattr(store, "save_user", lambda user, key, value: bool(saved.update({key: list(value)})) or True)
-    monkeypatch.setattr(replay, "play", lambda case, line, cost, key, helper, cut: played.append((line, cut, key, len(case["price"]))))
+    monkeypatch.setattr(replay, "play", lambda case, line, cost, key, helper, cut, target: played.append((line, cut, key, target)))
     app = run("simple.py", username="dan", rule_calls=[[0, True, None]])
     text = lambda: " ".join(m.value for m in app.markdown)
-    assert not app.exception and played[-1][2] == "replay_0.5_0.0_1" and "1 of 128" in text() and "the bar." not in text()
+    assert not app.exception and played[-1][2] == "replay_0.5_0.0_0_1" and "1 of 128" in text() and "the bar." not in text()
     app.select_slider[1].set_value(0.5)
     app = button(app, "Use these").click().run()                                      # same signals, but not the one that was on screen
-    assert not app.exception and played[-1][:3] == (0.5, 0.5, "replay_0.5_0.5_2") and "1 of 128" in text() and "4 settings" in text()
+    assert not app.exception and played[-1][:3] == (0.5, 0.5, "replay_0.5_0.5_0_2") and "1 of 128" in text() and "4 settings" in text()
     app.select_slider[0].set_value(1.0)
     app = button(app, "Use these").click().run()
     assert not app.exception and played[-1][0] == 1.0 and f"0 of {len(live.rule_signals(1.0))} practice" in text()
-    assert saved["rule_settings"] == [1.0, 0.5] and saved["rule_tries"] == [[0.5, 0.5], [1.0, 0.5]] and "5 settings" in text()
+    assert saved["rule_settings"] == [1.0, 0.5, 0] and saved["rule_tries"] == [[0.5, 0.5], [1.0, 0.5]] and "5 settings" in text()
     app = button(app, "Back to standard").click().run()
-    assert not app.exception and app.session_state["rule_settings"] == [simple.LINE, simple.CUT] and "1 of 128" in text()
+    assert not app.exception and app.session_state["rule_settings"] == [simple.LINE, simple.CUT, 0] and "1 of 128" in text()
     scores = run("simple.py", rule_calls=[[0, True, None], [0, True, None, True, 1.0, 0.0]], rule_settings=[1.0, 0.0], rule_view="Scores")
     assert not scores.exception and "took 1 of 1" in " ".join(m.value for m in scores.markdown)
+
+
+def test_selling_half_and_taking_profit(monkeypatch):
+    from terminal import replay
+    played = []
+    monkeypatch.setattr(replay, "play", lambda *a, **k: played.append(k["target"]))
+    app = run("simple.py", rule_settings=[0.65, 0.4])                                  # saved before take profit existed
+    text = lambda: " ".join(m.value for m in app.markdown)
+    assert not app.exception and played[-1] == 0 and "or when steam runs out" not in text()
+    app.select_slider[2].set_value(500)
+    app = button(app, "Use these").click().run()
+    assert not app.exception and played[-1] == 500 and "Out at £500, or when steam runs out" in text() and app.session_state["rule_tries"] == [[0.65, 0.4]]
+    case = feeds.simple_cases()[0]
+    monkeypatch.setattr(replay, "play", lambda *a, **k: {"took": True, "out": case["enter"] + 60, "half": case["enter"] + 20})
+    app = run("simple.py")
+    assert not app.exception and "The half you sold on the way" in text() and app.session_state["rule_calls"][0][6:] == [case["enter"] + 20, 0]
+    app = run("simple.py", rule_calls=[*map(list, app.session_state["rule_calls"])], rule_view="Scores")
+    assert not app.exception and "Does selling half early help?" in text()
 
 
 def test_old_calls_still_count_and_the_steam_comparison_shows():

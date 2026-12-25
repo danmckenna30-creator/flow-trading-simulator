@@ -150,9 +150,9 @@ def rule_signals(line: float) -> list[dict]:
 
 
 @st.cache_data(ttl=24 * 3600, show_spinner=False, max_entries=200)
-def rule_what_if(line: float, cut: float) -> dict:
+def rule_what_if(line: float, cut: float, target: float) -> dict:
     from algo_lab import simple
-    return simple.what_if(rule_signals(line), cut)
+    return simple.what_if(rule_signals(line), cut, target)
 
 
 def flow_market():
