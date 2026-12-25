@@ -546,6 +546,29 @@ wouldn't work, and test it going forward.
   followed. Gilt auctions can't be, because there's no live list.
 - Seven more ways of getting off a crowd were added to the stored rides for this. They weren't part of the crowd test.
 
+## 9. Simple momentum, and you vs the rule
+
+Dan's idea, 25 December 2026, from a momentum video: buy once a rise is big enough, sell once a fall is, but with a person who can
+say no. `simple.py` is the rule, `scripts/run_simple.py` the test, `views/simple.py` the page.
+
+Rules, written before running anything:
+
+- **Momentum** is the price now against 252 trading days ago (a year). That length comes from Moskowitz, Ooi and Pedersen (2012) and
+  not from our results.
+- **The line** is half a normal year's move, worked out from the last 252 daily moves. So it means the same in gas as in gold.
+- Buy at or above the line, sell at or below minus the line. In between, keep what you have. Seen at one close, traded at the next.
+- Every trade is sized when it starts so that a normal month's move is worth 1,000 pounds, using the last 60 days. Costs are 0.05% each way.
+- The same 13 commodities as section 4. Build years to the end of 2014, mock 2015 to 2019, final 2020 onwards.
+- **To pass the build years:** make money after costs, beat 95% of 1,000 versions with the same trades shifted to random dates, and have
+  under a 5% chance of no real profit, resampling whole quarters. Only a pass opens the mock years. If it fails, stop.
+- For information only, build years: looking back 21, 63, 126 and 252 days, with lines of 0.25, 0.5 and 1. The best of these is not a result,
+  because picking it afterwards is how you fool yourself.
+- **The game** uses only build-year signals, with the market and dates hidden. Dan takes or skips each one and can get out early.
+  His picks are compared with the same number of picks at random, and his exits with the rule's.
+
+Known problem, before running: Yahoo joins one futures contract to the next without adjusting for the gap between them. Those gaps count
+as profit or loss here and wouldn't in real life. It matters most for natural gas and live cattle.
+
 ## Later
 
 - Dan's idea: estimate fair value before the official number is known, and trade on the gap. The Bank's yield is a record of
