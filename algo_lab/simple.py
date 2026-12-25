@@ -1,0 +1,190 @@
+"""Simple momentum: buy once a rise is big enough, sell once a fall is. And the game where you can say no.
+
+The rules are in NOTES.md, section 9, and were written before any of this was run.
+"""
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+from .momentum import MARKETS  # noqa: F401  (the same markets as the momentum calculator)
+
+LOOKBACK = 252         # trading days, about a year
+LINE = 0.5             # of a normal move over that long
+MONTH, NOISE_DAYS = 21, 60
+WORTH = 1000           # pounds: what a normal month's move makes or loses
+COST = 0.0005          # each way
+TRY_LOOKBACKS, TRY_LINES = [21, 63, 126, 252], [0.25, 0.5, 1.0]
+BEFORE = 250           # days the game shows before a signal
+DAYS_TO_CALL = 3       # trading days to make a live call
+
+
+# ── The rule ───────────────────────────────────────────────────────────────
+
+def momentum(price: pd.Series, lookback: int = LOOKBACK) -> pd.Series:
+    """The move over the lookback, in %."""
+    return (price / price.shift(lookback) - 1) * 100
+
+
+def strength(price: pd.Series, lookback: int = LOOKBACK) -> pd.Series:
+    """The same move as a share of a normal one, so 1 means a normal move whatever the market."""
+    r = np.log(price).diff()
+    return r.rolling(lookback).sum() / (r.rolling(lookback).std() * np.sqrt(lookback))
+
+
+def side(price: pd.Series, lookback: int = LOOKBACK, line: float = LINE) -> pd.Series:
+    """+1 bought, -1 sold, 0 before the first signal. Decided at each close using nothing after it."""
+    s = strength(price, lookback)
+    call = pd.Series(np.where(s >= line, 1.0, np.where(s <= -line, -1.0, np.nan)), price.index)
+    return call.ffill().fillna(0.0)
+
+
+def normal_month(price: pd.Series) -> np.ndarray:
+    """A normal month's move, as a share of the price, from the last 60 days."""
+    return (price.pct_change().rolling(NOISE_DAYS).std() * np.sqrt(MONTH)).to_numpy()
+
+
+def make(price: np.ndarray, way: float, size: float, enter: int, leave: int) -> float:
+    """Pounds made between two closes, after costs. size is the pounds traded."""
+    end = price[leave] / price[enter]
+    return size * (way * (end - 1) - COST * (1 + end))
+
+
+def trades(price: pd.Series, sides: np.ndarray) -> list[dict]:
+    """Every trade: seen at one close, done at the next, and held until the rule changes its mind.
+
+    The last one is closed at the final price, because we can't see past it.
+    """
+    p, usual = price.to_numpy(), normal_month(price)
+    changes = np.flatnonzero(np.diff(sides, prepend=0.0))
+    out = []
+    for n, seen in enumerate(changes):
+        enter = seen + 1
+        last = n + 1 == len(changes)
+        leave = len(p) - 1 if last else min(changes[n + 1] + 1, len(p) - 1)
+        if sides[seen] == 0 or enter >= leave or not usual[seen] > 0:
+            continue
+        size = WORTH / usual[seen]
+        out.append({"seen": int(seen), "enter": int(enter), "leave": int(leave), "side": float(sides[seen]), "size": float(size), "cut": last,
+                    "made": float(make(p, sides[seen], size, enter, leave))})
+    return out
+
+
+def daily(price: pd.Series, found: list[dict]) -> pd.Series:
+    """The same trades as pounds made each day. Adds up to exactly the same total."""
+    p, out = price.to_numpy(), np.zeros(len(price))
+    for t in found:
+        a, b, size = t["enter"], t["leave"], t["size"]
+        out[a + 1:b + 1] += t["side"] * size * np.diff(p[a:b + 1]) / p[a]
+        out[a] -= size * COST
+        out[b] -= size * COST * p[b] / p[a]
+    return pd.Series(out, price.index)
+
+
+# ── The test ───────────────────────────────────────────────────────────────
+
+def shifted(price: pd.Series, sides: np.ndarray, rng) -> float:
+    """What the same pattern of buying and selling makes when it's moved to random dates."""
+    first = int(np.argmax(sides != 0))
+    moved = sides.copy()
+    moved[first:] = np.roll(sides[first:], rng.integers(1, len(sides) - first))
+    return sum(t["made"] for t in trades(price, moved))
+
+
+def chance_of_nothing(pounds: pd.Series, runs: int = 10_000, seed: int = 1) -> float:
+    """How likely it is that there's no real profit. Resamples whole quarters, all markets together."""
+    by = pounds.groupby(pounds.index.to_period("Q")).sum().to_numpy()
+    return float((by[np.random.default_rng(seed).integers(len(by), size=(runs, len(by)))].sum(axis=1) <= 0).mean())
+
+
+def run(prices: dict[str, pd.Series], lookback: int = LOOKBACK, line: float = LINE, sets: int = 1000, seed: int = 1) -> dict:
+    """The rule on every market. prices must already stop where the stretch being tested stops."""
+    rng, found, pounds, fakes, holding = np.random.default_rng(seed), [], [], np.zeros(sets), 0.0
+    by_market = {}
+    for market, price in prices.items():
+        sides = side(price, lookback, line).to_numpy()
+        t = trades(price, sides)
+        found += t
+        pounds.append(daily(price, t))
+        by_market[market] = sum(x["made"] for x in t)
+        if sets and t:
+            fakes += [shifted(price, sides, rng) for _ in range(sets)]
+        holding += sum(x["made"] for x in trades(price, np.where(sides != 0, 1.0, 0.0)))
+    total = pd.concat(pounds, axis=1).fillna(0).sum(axis=1).sort_index()
+    made = np.array([t["made"] for t in found])
+    years = len(total[total.ne(0).cummax()]) / 252
+    month = total.groupby(total.index.to_period("M")).sum()
+    out = {"trades": len(made), "won": float((made > 0).mean()), "average": float(made.mean()), "typical": float(np.median(made)), "total": float(made.sum()),
+           "best5": float(np.sort(made)[-5:].sum()), "years": years, "ratio": float(month.mean() / month.std() * np.sqrt(12)),
+           "fall": float((total.cumsum() - total.cumsum().cummax().clip(lower=0)).min()), "chance_of_nothing": chance_of_nothing(total),
+           "holding": holding, "markets": by_market, "to": str(max(p.index[-1] for p in prices.values()).date())}
+    if sets:
+        out |= {"beats": float((made.sum() > fakes).mean()), "fake": float(np.median(fakes)), "fake_high": float(np.percentile(fakes, 95))}
+    return out
+
+
+def passed(result: dict) -> bool:
+    return bool(result["total"] > 0 and result["beats"] >= 0.95 and result["chance_of_nothing"] < 0.05)
+
+
+# ── You against the rule ───────────────────────────────────────────────────
+
+def exit_day(case: dict, out: int | None) -> int:
+    """The close you get out at: the one after you pressed the button, and never later than the rule."""
+    return case["leave"] if out is None else min(max(out + 1, case["enter"] + 1), case["leave"])
+
+
+def yours(case: dict, took: bool, out: int | None) -> float:
+    """Pounds your version of a trade made. out is the day you pressed get out, or None if you left it to the rule."""
+    if not took:
+        return 0.0
+    return make(np.array(case["price"]), case["side"], case["size"], case["enter"], exit_day(case, out))
+
+
+def scores(calls: list[dict], runs: int = 5000, seed: int = 1) -> dict:
+    """calls each have rule (what the rule made), you (what you made) and took."""
+    t = pd.DataFrame(calls)
+    took = t["took"].astype(bool)
+    n, rule = int(took.sum()), t["rule"].to_numpy()
+    out = {"shown": len(t), "took": n, "you": float(t["you"].sum()), "rule": float(rule.sum()), "exits": float((t["you"] - t["rule"])[took].sum()),
+           "taken": float(t["rule"][took].mean()) if n else None, "skipped": float(t["rule"][~took].mean()) if n < len(t) else None,
+           "running": t[["you", "rule"]].cumsum(), "beats": None}
+    if 0 < n < len(t):       # the same number of picks, made at random
+        rng = np.random.default_rng(seed)
+        random = np.array([rule[rng.permutation(len(t))[:n]].sum() for _ in range(runs)])
+        out["beats"] = float((rule[took].sum() > random).mean())
+    return out
+
+
+# ── Right now ──────────────────────────────────────────────────────────────
+
+def now(price: pd.Series, market: str) -> dict:
+    """Today's reading, and the last time the rule changed its mind."""
+    price = price[price > 0].dropna()
+    sides = side(price)
+    seen = int(np.flatnonzero(np.diff(sides.to_numpy(), prepend=0.0))[-1])
+    return {"market": market, "date": price.index[-1], "momentum": float(momentum(price).iloc[-1]), "strength": float(strength(price).iloc[-1]),
+            "side": float(sides.iloc[-1]), "since": price.index[seen], "age": len(price) - 1 - seen}
+
+
+def live_result(price: pd.Series, call: dict) -> dict:
+    """How a live call is going, for you and for the rule. call has seen, made, took and out, all dates.
+
+    The rule gets in at the close after the signal. You get in at the first close after the day you made the call.
+    """
+    price = price[price > 0].dropna()
+    days, p, sides = price.index, price.to_numpy(), side(price).to_numpy()
+    seen = int(days.searchsorted(pd.Timestamp(call["seen"])))
+    after = lambda day: int(days.searchsorted(pd.Timestamp(day), side="right"))
+    if seen >= len(p) or seen + 1 >= len(p):
+        return {"status": "Waiting for the next close", "rule": 0.0, "you": 0.0}
+    way, size = call["side"], WORTH / normal_month(price)[seen]
+    change = np.flatnonzero(sides[seen:] != way)
+    leave = min(seen + int(change[0]) + 1, len(p) - 1) if len(change) else len(p) - 1
+    closed = bool(len(change)) and seen + int(change[0]) + 1 < len(p)
+    enter = after(call["made"])
+    end = min(after(call["out"]), leave) if call.get("out") else leave
+    you = make(p, way, size, enter, min(end, len(p) - 1)) if call["took"] and enter < min(end, len(p) - 1) else 0.0
+    waiting = call["took"] and enter >= len(p)
+    status = "Waiting for the next close" if waiting else "Done" if closed else "Out" if call.get("out") else "Open" if call["took"] else "Skipped"
+    return {"status": status, "rule": make(p, way, size, seen + 1, leave), "you": you}

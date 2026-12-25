@@ -1,0 +1,82 @@
+"""Simple momentum: no peeking, the money adds up, and the game scores fairly."""
+import numpy as np
+import pandas as pd
+import pytest
+
+from algo_lab import momentum, simple
+
+
+def walk(days=1500, seed=0, drift=0.0):
+    r = np.random.default_rng(seed).normal(drift, 0.01, days)
+    return pd.Series(100 * np.exp(np.cumsum(r)), pd.bdate_range("2005-01-03", periods=days))
+
+
+def test_the_rule_never_uses_the_future():
+    p = walk()
+    changed = p.copy()
+    changed.iloc[1000:] *= np.linspace(1, 3, 500)
+    assert simple.side(p).iloc[:1000].equals(simple.side(changed).iloc[:1000])
+
+
+def test_it_buys_rises_sells_falls_and_waits_in_between():
+    p = walk()
+    s, sides = simple.strength(p), simple.side(p)
+    assert (sides[s >= simple.LINE] == 1).all() and (sides[s <= -simple.LINE] == -1).all() and (sides.iloc[:simple.LOOKBACK] == 0).all()
+    middle = s.abs() < simple.LINE
+    assert (sides[middle] == sides.shift(1)[middle]).all()
+
+
+def test_trades_happen_the_day_after_and_match_the_daily_money():
+    p = walk(seed=3)
+    sides = simple.side(p).to_numpy()
+    found = simple.trades(p, sides)
+    assert len(found) > 2 and simple.daily(p, found).sum() == pytest.approx(sum(t["made"] for t in found))
+    for a, b in zip(found, found[1:]):
+        assert a["enter"] == a["seen"] + 1 and a["leave"] == b["enter"] and a["side"] == -b["side"]
+    t, v = found[0], p.to_numpy()
+    by_hand = t["size"] * t["side"] * (v[t["leave"]] / v[t["enter"]] - 1)
+    assert by_hand - t["made"] == pytest.approx(t["size"] * simple.COST * (1 + v[t["leave"]] / v[t["enter"]]))
+
+
+def test_noise_fails_and_a_real_trend_passes():
+    noise = simple.run({str(k): walk(2500, k) for k in range(4)}, sets=200)
+    rng = np.random.default_rng(9)
+    way = np.repeat(rng.choice([-1, 1], 10), 500)
+    trending = {str(k): pd.Series(100 * np.exp(np.cumsum(way * .002 + rng.normal(0, .01, 5000))), pd.bdate_range("1994-01-03", periods=5000)) for k in range(4)}
+    assert not simple.passed(noise) and simple.passed(simple.run(trending, sets=200))
+
+
+def case(price, side=1.0):
+    return {"price": price, "side": side, "size": 1000.0, "enter": 1, "leave": len(price) - 1}
+
+
+def test_your_version_of_a_trade():
+    c = case([100, 100, 110, 120, 90])
+    cost = lambda end: 1000 * simple.COST * (1 + end)
+    assert simple.yours(c, False, None) == 0
+    assert simple.yours(c, True, None) == pytest.approx(-100 - cost(.9))
+    assert simple.yours(c, True, 2) == pytest.approx(200 - cost(1.2))              # pressed on day 2, out at the close of day 3
+    assert simple.yours(c, True, 9) == simple.yours(c, True, None)                 # never later than the rule
+
+
+def test_scores_split_picking_from_getting_out():
+    calls = [{"rule": r, "took": t, "you": y} for r, t, y in ((100, True, 150), (-50, False, 0), (80, True, 80), (-90, False, 0), (-60, False, 0), (-10, False, 0))]
+    s = simple.scores(calls)
+    assert s["you"] == 230 and s["rule"] == -30 and s["exits"] == 50 and s["taken"] == 90 and s["skipped"] == pytest.approx(-52.5)
+    assert 0.85 < s["beats"] < 1
+    assert simple.scores([{"rule": 5, "took": True, "you": 5}])["beats"] is None
+
+
+def test_live_calls():
+    p = walk(seed=3)
+    t = simple.trades(p, simple.side(p).to_numpy())[1]
+    days = p.index
+    call = {"seen": str(days[t["seen"]].date()), "made": str(days[t["seen"]].date()), "side": t["side"], "took": True}
+    done = simple.live_result(p, call)
+    assert done["status"] == "Done" and done["you"] == pytest.approx(done["rule"]) == pytest.approx(t["made"])
+    early = simple.live_result(p, call | {"out": str(days[t["enter"] + 4].date())})
+    assert early["you"] == pytest.approx(simple.make(p.to_numpy(), t["side"], t["size"], t["enter"], t["enter"] + 5)) and early["rule"] == done["rule"]
+    assert simple.live_result(p, call | {"took": False})["you"] == 0
+    assert simple.live_result(p.iloc[:t["seen"] + 1], call)["status"] == "Waiting for the next close"
+    assert simple.live_result(p.iloc[:t["seen"] + 6], call)["status"] == "Open"
+    assert simple.now(p.iloc[:t["seen"] + 1], "Gold")["age"] == 0 and set(simple.MARKETS) == set(momentum.MARKETS)
