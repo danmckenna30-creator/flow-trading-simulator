@@ -1,15 +1,13 @@
 import json
-from datetime import datetime, timezone
 
 import pandas as pd
 import streamlit as st
 
-from algo_lab import momentum, simple
-from terminal import feeds, live, replay, store, ui
+from algo_lab import simple
+from terminal import feeds, live, paper_box, replay, store, ui
 
 S = st.session_state
 S.setdefault("rule_calls", [])        # practice: [case, took, out, helper, line, cut, half, target]. Older ones are shorter
-S.setdefault("rule_live", [])         # live: {market, seen, made, side, took, out}
 user = S.get("username")
 S.setdefault("rule_settings", [simple.LINE, simple.CUT, 0])
 S.setdefault("rule_tries", [])        # every pair of settings you've looked at
@@ -27,7 +25,6 @@ def full(call: list) -> tuple:
 mine = [c for c in map(full, S["rule_calls"]) if c[4] == line]       # a different line means different signals
 results = json.loads((feeds.DATA / "simple_test.json").read_text())               # each run once, on 25 December 2026
 test, steam = results["build"], results["steam"]
-today = lambda: datetime.now(timezone.utc).date().isoformat()
 
 
 def save(key: str):
@@ -171,53 +168,7 @@ if view == "Practice":
 # ── Live ───────────────────────────────────────────────────────────────────
 
 elif view == "Live":
-    prices = {m: p for m, (p, _) in live.commodity_history(momentum.MARKETS).items() if len(p) > 2 * simple.LOOKBACK}
-    if not prices:
-        ui.section("Right now")
-        ui.read("Prices didn't load, so there's nothing to show. Try again in a few minutes.")
-        st.stop()
-    readings = {m: simple.now(p, m) for m, p in prices.items()}
-    made = {(c["market"], c["seen"]) for c in S["rule_live"]}
-    waiting = [r for m, r in readings.items() if r["age"] < simple.DAYS_TO_CALL and (m, str(r["since"].date())) not in made]
-    ui.section("Your decision", f"Prices to {max(r['date'] for r in readings.values()):%d %B %Y}")
-    for r in waiting:
-        buy, m = r["side"] > 0, r["market"]
-        ui.result("BUY" if buy else "SELL", f"{m}. The rule spoke on {r['since']:%d %B}. The price is {r['momentum']:+.1f}% over the last year.", "up" if buy else "down")
-        ui.chart(ui.lines(pd.DataFrame({m: prices[m].tail(simple.BEFORE)}), [ui.INK]), 220, legend=False, key=f"wait_{m}")
-        a, b, _ = st.columns([1, 1, 3])
-        took = True if a.button("Take it", key=f"take_{m}", type="primary") else False if b.button("Skip it", key=f"skip_{m}") else None
-        if took is not None:
-            S["rule_live"].append({"market": m, "seen": str(r["since"].date()), "made": today(), "side": r["side"], "took": took, "out": None})
-            save("rule_live")
-            st.rerun()
-    if not waiting:
-        ui.read("Nothing to decide right now. The rule changes its mind about eight times a year across all 13 markets, and you get three trading days each time.")
-
-    rows, results = [], [(c, simple.live_result(prices[c["market"]], c)) for c in S["rule_live"] if c["market"] in prices]
-    for c, r in reversed(results):
-        rows.append({"Market": c["market"], "Call": ("Bought" if c["side"] > 0 else "Sold") if c["took"] else "Skipped", "Status": r["status"],
-                     "You": (pounds(r["you"]), r["you"]), "The rule": (pounds(r["rule"]), r["rule"])})
-    if rows:
-        ui.section("Your live calls", "Pounds so far, after costs")
-        ui.table(rows, left=("Call", "Status"), tones=("You", "The rule"))
-        riding = [c for c, r in results if c["took"] and not c["out"] and r["status"] == "Open"]
-        if riding:
-            pick = st.selectbox("Get out early", range(len(riding)), format_func=lambda k: riding[k]["market"], index=None, placeholder="Pick a trade")
-            if pick is not None and st.button("Get out at the next close"):
-                riding[pick]["out"] = today()
-                save("rule_live")
-                st.rerun()
-
-    ui.section("What it's watching", "1.00 is a normal year's move. It buys at 0.50 and sells at -0.50, and in between it keeps what it has")
-    away = lambda r: r["strength"] + simple.LINE if r["side"] > 0 else simple.LINE - r["strength"]
-    ui.table([{"Market": r["market"], "The rule has": "Bought" if r["side"] > 0 else "Sold", "Since": f"{r['since']:%d %b %Y}",
-               "Over a year": (f"{r['momentum']:+.1f}%", r["momentum"]), "Momentum": f"{r['strength']:+.2f}", "Steam": r["steam"]} for r in sorted(readings.values(), key=away)],
-             left=("The rule has", "Since", "Steam"), tones=("Over a year",), hide=("Since", "Over a year"))
-    ui.source("Steam compares the last three months with the last year. Building means it's going at least as fast as usual, slowing means it's slower, and "
-              "out of steam means no progress the rule's way for three months.")
-    if (line, cut) != STANDARD:
-        ui.source("This tab always uses the standard settings, whatever your sliders say.")
-    ui.source("The one closest to changing is at the top. This is practice money, and nothing here places a trade. Prices from Yahoo Finance.")
+    paper_box.show(line, cut, target)
 
 # ── Scores ─────────────────────────────────────────────────────────────────
 
@@ -236,7 +187,7 @@ elif view == "Scores":
             ui.source("If the half you kept does better, you're taking profit too soon. Give it about 20 trades, because one huge winner can swing it.")
     else:
         ui.read("Play a few practice signals first.")
-    ui.source("Live calls keep their own score on the Live tab.")
+    ui.source("Your fake money account keeps its own score on the Live tab.")
 
 # ── The test ───────────────────────────────────────────────────────────────
 

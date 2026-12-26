@@ -142,6 +142,47 @@ def followed(idea: str, key: str, since: str) -> dict:
     return adapt_run.follow(version, data, series, dates, pd.Timestamp(since))
 
 
+@st.cache_resource
+def _last_good() -> dict:
+    return {}
+
+
+def _or_last_good(name: str, get):
+    """If a download fails, use the last one that worked. It still carries its true times."""
+    try:
+        got = get()
+    except Exception:
+        got = {}
+    if len(got):
+        _last_good()[name] = got
+    return _last_good().get(name, {})
+
+
+@st.cache_data(ttl=3600, show_spinner="Loading prices")
+def _paper_history(tickers: list[str]):
+    return (_or_last_good("daily", lambda: feeds.yahoo(tickers, "max")), _or_last_good("hourly", lambda: feeds.intraday(tickers, "60d", "1h")))
+
+
+@st.cache_data(ttl=55, show_spinner=False)
+def _paper_now(tickers: list[str]):
+    return _or_last_good("minutes", lambda: feeds.intraday(tickers, "5d", "5m"))
+
+
+def paper_markets(markets: dict, now: pd.Timestamp) -> dict:
+    """Each commodity's closing prices, and its prices through the day, up to now."""
+    from algo_lab import paper
+    tickers = [t for _, t in markets.values()]
+    (daily, hourly), minutes = _paper_history(tickers), _paper_now(tickers)
+    nothing, out = pd.DataFrame({"Open": [], "Close": []}, pd.DatetimeIndex([], tz="UTC"), dtype=float), {}
+    for name, (_, t) in markets.items():
+        if t not in daily or daily[t].count() < 600:
+            continue
+        long, short = (x[t] if t in x else nothing for x in (hourly, minutes))
+        bars = pd.concat([long[long.index < short.index[0]], short]) if len(short) else long
+        out[name] = paper.Market.at(daily[t], bars, now)
+    return out
+
+
 @st.cache_resource(ttl=24 * 3600, show_spinner="Finding the signals", max_entries=8)
 def rule_signals(line: float) -> list[dict]:
     """The past signals for "You vs the rule" when the line is somewhere else."""

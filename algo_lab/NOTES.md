@@ -577,7 +577,7 @@ Result, run once on 25 December 2026 (136 trades, build years): **failed.**
 - Buying and holding the same markets made 339,509.
 - All 12 settings made money. That's encouraging, but none of the other 11 was checked against luck.
 - The game has 128 of these signals. The other eight were already past the line on the first day, so nobody could have seen them cross.
-- The Live tab reads today's prices to show where each market stands. It never shows what the rule would have made since 2015.
+- The Live tab never shows what the rule would have made between 2015 and the day an account opens.
 
 ### Running out of steam, 25 December 2026
 
@@ -606,7 +606,7 @@ Result, run once on 25 December 2026: **failed badly as an automatic exit.**
 
 Sliders, Dan's idea, 25 December 2026: the line (0.1 to 1.5) and how slow counts as out of steam (-50% to 75% of the usual pace).
 
-- They only change the practice game. The Live tab and both tests above keep the standard 0.5 and 0%.
+- They change the practice game, and a fake money account takes them when it opens. Both tests above keep the standard 0.5 and 0%.
 - A different line gives different signals, so each line keeps its own score. The signal on screen goes to the back when a setting changes,
   because he may have seen how it goes.
 - Every setting looked at counts as a try, starting from the three lines already shown on the test tab. The bar is 1 minus 5% over the tries.
@@ -619,6 +619,23 @@ Sell half and take profit, Dan's ideas, 25 December 2026, practice game only:
 - **Sell half** gets half out at the next close, once a trade. Both halves have the same entry, so comparing them shows whether taking
   profit early helps him.
 - **Take profit** is off by default. It sees the profit at one close and gets out of everything at the next, like every other exit here.
+
+**Fake money in real time (`paper.py`), Dan's idea, 26 December 2026.** It replaces the first version of the Live tab.
+
+- Two accounts open together with the same pot. The rule joins all 13 trades it's already in, then takes every new signal. Dan's takes only
+  what he picks, and he can sell half or get out early. The rule changing its mind always closes his trade too.
+- Settings, pot and fee are fixed when it opens. Starting again is allowed, but it shows which attempt this is.
+- Each trade is sized so a normal month's move is worth 0.25% of the starting pot. At that size the rule's worst fall before 2015 would have
+  been about half the pot.
+- Costs: the fee he picks on every order, 0.05% each way, and 3% a year of the position's size for holding it. The 3% is a guess.
+- It trades in real time, because Dan wanted it like real life. An order goes through at the first price published after it, from 5-minute
+  bars. The feed is about ten minutes behind, so an order waits for the feed to reach it and nobody can use a price already gone. If the
+  market is shut it goes through when it opens.
+- The signal and the take profit are still judged on daily closes, like the practice game. Their orders go in at 11pm UTC that day.
+- Order prices are saved once known, because 5-minute prices only go back 5 days and hourly ones 60. If nobody opens the page for longer
+  than that, the next daily close is used. Everything else is worked out again from published prices.
+- Known problem: the jump when Yahoo moves to the next futures contract counts as profit or loss here. Both accounts get it. Real contracts
+  also come in fixed sizes, often far bigger than these.
 
 ## Later
 

@@ -44,6 +44,16 @@ def yahoo(tickers: list[str], period: str = "2y", field: str = "Close") -> pd.Da
     return frame.groupby(level=0).last().dropna(how="all").dropna(axis=1, how="all")
 
 
+def intraday(tickers: list[str], period: str, interval: str) -> dict[str, pd.DataFrame]:
+    """Open and close through the day for each ticker, by the UTC time each bar starts. Futures are about ten minutes behind."""
+    import yfinance as yf
+    raw = yf.download(tickers, period=period, interval=interval, auto_adjust=True, progress=False, threads=True, group_by="column")
+    if raw is None or raw.empty:
+        return {}
+    raw.index = pd.to_datetime(raw.index, utc=True)
+    return {t: pd.DataFrame({"Open": raw["Open"][t], "Close": raw["Close"][t]}).dropna() for t in raw["Close"] if raw["Close"][t].notna().any()}
+
+
 def yahoo_bars(ticker: str, start: str) -> pd.DataFrame:
     """Daily high, low and close since a date, for checking stops and targets."""
     import yfinance as yf

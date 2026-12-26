@@ -297,21 +297,34 @@ def test_old_calls_still_count_and_the_steam_comparison_shows():
     assert not app.exception and "With the steam reading (1 so far)" in text and "at least 10 of each" in text
 
 
-def test_a_live_rule_call(monkeypatch):
-    from algo_lab import simple
-    from terminal import live
-    days = pd.bdate_range(end=pd.Timestamp.today().normalize(), periods=1500)
-    price = pd.Series(100 * np.exp(np.cumsum(np.random.default_rng(3).normal(0, .01, 1500))), days)
-    s = simple.side(price)
-    seen = int(np.flatnonzero(np.diff(s.to_numpy(), prepend=0.0))[-1])
-    price = price.iloc[:seen + 1].set_axis(days[-seen - 1:])                       # the signal is today's close
-    monkeypatch.setattr(live, "commodity_history", lambda m: {"Gold": (price, None)})
-    app = run("simple.py", rule_view="Live")
-    assert not app.exception and "The rule spoke on" in " ".join(m.value for m in app.markdown)
+def test_the_fake_money_account(monkeypatch):
+    from terminal import live, paper_box, store
+    from test_paper import world
+    saved, at = {}, [pd.Timestamp("2026-12-29T14:01Z")]
+    monkeypatch.setattr(store, "save_user", lambda user, key, value: bool(saved.update({key: json.loads(json.dumps(value))})) or True)
+    monkeypatch.setattr(paper_box, "clock", lambda: at[0])
+    monkeypatch.setattr(live, "paper_markets", lambda markets, now: world(now=now)[0])
+    app = run("simple.py", username="dan", rule_view="Live", rule_settings=[0.65, 0.4, 0])
+    text = lambda: " ".join(m.value for m in app.markdown)
+    assert not app.exception and "a signal at 0.65, out of steam at 40%" in text() and not app.warning
+    app = button(app, "Open the account").click().run()
+    assert not app.exception and saved["paper"]["line"] == 0.65 and "1 waiting" in text() and "joining late" in text()
     app = button(app, "Take it").click().run()
-    call = app.session_state["rule_live"][0]
-    assert not app.exception and call["took"] and call["seen"] == str(price.index[-1].date())
-    assert "Waiting for the next close" in " ".join(m.value for m in app.markdown) and "Nothing to decide" in " ".join(m.value for m in app.markdown)
+    assert not app.exception and "Waiting for a price" in text() and "Nothing to decide" in text() and len(saved["paper"]["orders"]) == 1
+    at[0] = pd.Timestamp("2026-12-30T15:01Z")                                          # come back the next day, on another device
+    app = run("simple.py", username="dan", rule_view="Live", paper=saved["paper"])
+    assert not app.exception and "Open</td>" in text() and saved["paper"]["fills"]
+    app.selectbox(key="paper_manage").set_value(0)
+    app = app.run()
+    app = button(app, "Sell half").click().run()
+    assert not app.exception and saved["paper"]["orders"][0]["half"] and "Selling half" in text()
+    app = button(app, "Get out").click().run()
+    assert not app.exception and saved["paper"]["orders"][0]["out"] and "Getting out" in text()
+    at[0] = pd.Timestamp("2026-12-31T15:00Z")
+    app = run("simple.py", username="dan", rule_view="Live", paper=saved["paper"])
+    assert not app.exception and "Closed</td>" in text()
+    guest = run("simple.py", rule_view="Live")
+    assert not guest.exception and guest.warning
 
 
 def test_entry_point_loads(world):

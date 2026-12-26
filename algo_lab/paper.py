@@ -1,0 +1,188 @@
+"""A fake money account that runs with the real markets: the rule takes every trade, you take the ones you want.
+
+An order goes through at the first price published after it was made. That price is kept, because the feed only goes back
+so far. Everything else is worked out from published prices each time. Rules are in NOTES.md, section 9.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+import pandas as pd
+
+from . import simple
+from .momentum import MARKETS
+
+POTS, FEES = [1_000, 5_000, 10_000, 50_000, 100_000], [0.0, 1.0, 2.0, 5.0, 10.0]
+RISK = 0.0025          # a normal month's move on one trade, as a share of the pot
+HOLDING = 0.03         # of the position's size a year, for keeping it open. A guess at a typical figure
+SETTLED = pd.Timedelta(hours=23)       # UTC. By then every one of these markets has its closing price
+
+
+def utc(when) -> pd.Timestamp:
+    when = pd.Timestamp(when)
+    return when.tz_localize("UTC") if when.tzinfo is None else when.tz_convert("UTC")
+
+
+@dataclass
+class Market:
+    """daily has closing prices by date. bars has open and close through the day, by UTC start time, and can be empty."""
+    daily: pd.Series
+    bars: pd.DataFrame
+
+    @classmethod
+    def at(cls, daily: pd.Series, bars: pd.DataFrame, now: pd.Timestamp) -> Market:
+        """Only what was known by now. A day still trading isn't a close yet."""
+        daily = daily[daily > 0].dropna()
+        daily = daily[(daily.index.day_of_week < 5) & (daily.index.tz_localize("UTC") + SETTLED <= now)]
+        return cls(daily, bars[bars.index <= now].dropna())
+
+    def settled_at(self, k: int) -> pd.Timestamp:
+        return self.daily.index[k].tz_localize("UTC") + SETTLED
+
+    def marks(self) -> pd.Series:
+        """The price through time: daily closes, then the prices through the day where there are any."""
+        closes = pd.Series(self.daily.to_numpy(), self.daily.index.tz_localize("UTC") + SETTLED)
+        if self.bars.empty:
+            return closes
+        return pd.concat([closes[closes.index < self.bars.index[0]], self.bars["Close"]])
+
+    def fill(self, when: pd.Timestamp) -> tuple[pd.Timestamp, float] | None:
+        """The first price published at or after an order. None if there hasn't been one yet."""
+        if not self.bars.empty and self.bars.index[0] <= when:
+            k = self.bars.index.searchsorted(when)
+            return (self.bars.index[k], float(self.bars["Open"].iloc[k])) if k < len(self.bars) else None
+        closes = self.marks()                                # nobody opened the page for so long that the bars have gone
+        k = closes.index.searchsorted(when)
+        return (closes.index[k], float(closes.iloc[k])) if k < len(closes) else None
+
+
+class Fills:
+    """Order prices, kept once known so they never change."""
+
+    def __init__(self, kept: dict):
+        self.kept, self.new = kept, False
+
+    def get(self, name: str, market: Market, when: pd.Timestamp) -> tuple[pd.Timestamp, float] | None:
+        key = f"{name}|{when.isoformat()}"
+        if key in self.kept:
+            at, price = self.kept[key]
+            return utc(at), price
+        got = market.fill(when)
+        if got:
+            self.kept[key], self.new = [got[0].isoformat(), got[1]], True
+        return got
+
+
+# ── One trade ──────────────────────────────────────────────────────────────
+
+def value(times: pd.DatetimeIndex, price: np.ndarray, way: float, size: float, fee: float, into: tuple, parts: list[tuple[float, tuple | None]]) -> tuple[np.ndarray, np.ndarray]:
+    """Pounds made and costs paid by each time. parts are (share of the trade, when and where it got out, or None)."""
+    made, costs = np.zeros(len(times)), np.full(len(times), fee + size * simple.COST)
+    for share, out in parts:
+        gone = np.zeros(len(times), bool) if out is None else np.asarray(times >= out[0])
+        worth = np.where(gone, out[1] if out else np.nan, price) / into[1]
+        until = times if out is None else times.where(~gone, out[0])
+        made += share * size * way * (worth - 1)
+        costs += share * size * HOLDING * np.maximum(np.asarray((until - into[0]).total_seconds()), 0) / (365 * 86400)
+        costs += np.where(gone, fee + share * size * simple.COST * worth, 0.0)
+    return made - costs, costs
+
+
+def trade(name: str, market: Market, fills: Fills, account: dict, way: float, made: pd.Timestamp, leave: pd.Timestamp | None, half: pd.Timestamp | None = None,
+          target: float = 0) -> dict:
+    """A trade from the order to now. leave is when the order to get out was made, and half when half was sold."""
+    blank = {"path": None, "costs": 0.0, "half": None, "profit": 0.0}
+    into = fills.get(name, market, made)
+    if leave is not None and (into is None or leave <= into[0]):
+        return blank | {"status": "Cancelled"}
+    if into is None:
+        return blank | {"status": "Waiting for a price"}
+    before = market.daily[market.daily.index.tz_localize("UTC") + SETTLED <= made]
+    size = RISK * account["pot"] / simple.normal_month(before)[-1]
+    fee = account["fee"]
+    first = fills.get(name, market, half) if half is not None and (leave is None or half < leave) else None
+
+    if target:                                              # looked at on each closing price, like the practice game
+        closes = pd.Series(market.daily.to_numpy(), market.daily.index.tz_localize("UTC") + SETTLED)
+        closes = closes[closes.index > into[0]]
+        if len(closes):
+            so_far, _ = value(closes.index, closes.to_numpy(), way, size, fee, into, [(1.0, None)] if first is None else [(.5, first), (.5, None)])
+            hit = np.flatnonzero(so_far >= target)
+            if len(hit) and (leave is None or closes.index[hit[0]] < leave):
+                leave = closes.index[hit[0]]
+                if half is not None and half >= leave:
+                    half = first = None
+    out = fills.get(name, market, leave) if leave is not None else None
+    marks = market.marks()
+    marks = marks[marks.index > into[0]]
+    times = pd.DatetimeIndex([into[0], *marks.index, *([out[0]] if out else []), *([first[0]] if first else [])]).unique().sort_values()
+    price = pd.Series([into[1]], [into[0]])
+    price = pd.concat([price, marks]).groupby(level=0).last().reindex(times, method="ffill").to_numpy()
+    path, costs = value(times, price, way, size, fee, into, [(1.0, out)] if first is None else [(.5, first), (.5, out)])
+    status = "Open" if leave is None else "Closed" if out else "Getting out"
+    waiting = half is not None and first is None and (leave is None or half < leave)
+    return {"status": status, "path": pd.Series(path, times), "costs": float(costs[-1]), "profit": float(path[-1]), "size": float(size), "in": into, "out": out,
+            "half": "Sold half" if first else "Selling half" if waiting else None}
+
+
+# ── The two accounts ───────────────────────────────────────────────────────
+
+def stints(sides: np.ndarray) -> list[tuple[int, int | None, float]]:
+    """Every stretch the rule spent on one side: the close it was seen at, the close it changed at, and which side."""
+    seen = np.flatnonzero(np.diff(sides, prepend=0.0))
+    return [(int(a), int(b) if b is not None else None, float(sides[a])) for a, b in zip(seen, [*seen[1:], None]) if sides[a]]
+
+
+def rules_trades(name: str, market: Market, fills: Fills, account: dict) -> list[dict]:
+    """The rule joins everything it's already in when the account opens, and then takes every new signal."""
+    opened, out = utc(account["opened"]), []
+    for seen, change, way in stints(simple.side(market.daily, line=account["line"]).to_numpy()):
+        leave = None if change is None else market.settled_at(change)
+        if leave is None or leave > opened:
+            out.append({"market": name, "side": way, **trade(name, market, fills, account, way, max(market.settled_at(seen), opened), leave)})
+    return out
+
+
+def your_trade(market: Market, fills: Fills, account: dict, order: dict) -> dict:
+    """One trade you took. It ends when you say so, when your take profit is hit, or when the rule changes its mind."""
+    made, times = utc(order["made"]), market.daily.index.tz_localize("UTC") + SETTLED
+    sides = simple.side(market.daily, line=account["line"]).to_numpy()
+    changed = np.flatnonzero((sides != order["side"]) & (times > made))
+    leave = [times[changed[0]]] if len(changed) else []
+    leave += [utc(order["out"])] if order.get("out") else []
+    half = utc(order["half"]) if order.get("half") else None
+    return trade(order["market"], market, fills, account, order["side"], made, min(leave, default=None), half, account["target"] * RISK * account["pot"] / simple.WORTH)
+
+
+def curve(trades: list[dict], opened: pd.Timestamp, now: pd.Timestamp, pot: float) -> pd.Series:
+    """The account's value through time, starting from the pot."""
+    out = pd.Series([pot, pot], [opened, now], dtype=float)
+    paths = [t["path"] for t in trades if t["path"] is not None]
+    if paths:
+        total = pd.concat(paths, axis=1).sort_index().ffill().fillna(0.0).sum(axis=1) + pot
+        out = pd.concat([out.iloc[:1], total[total.index > opened], pd.Series([total.iloc[-1]], [max(now, total.index[-1])])])
+    return out.groupby(level=0).last()
+
+
+def results(markets: dict[str, Market], account: dict, now: pd.Timestamp) -> dict:
+    """Both accounts right now. New order prices are added to account["fills"], and changed says if there were any."""
+    fills, opened = Fills(account["fills"]), utc(account["opened"])
+    rule = [t for name, m in markets.items() for t in rules_trades(name, m, fills, account)]
+    yours = [{**o, **(your_trade(markets[o["market"]], fills, account, o) if o["took"] else {"status": "Skipped", "path": None, "costs": 0.0, "profit": 0.0})}
+             for o in account["orders"] if o["market"] in markets]
+    you, theirs = (curve(t, opened, now, account["pot"]) for t in (yours, rule))
+    return {"yours": yours, "rule_trades": rule, "curves": pd.DataFrame({"you": you, "rule": theirs}).sort_index().ffill(), "you": float(you.iloc[-1]),
+            "rule": float(theirs.iloc[-1]), "costs": sum(t["costs"] for t in yours), "rule_costs": sum(t["costs"] for t in rule), "changed": fills.new,
+            "missing": sorted(set(MARKETS) - set(markets))}
+
+
+def undecided(readings: dict[str, dict], account: dict) -> list[str]:
+    """Trades the rule is in that you haven't taken or skipped yet. The newest signal is first."""
+    def answered(m, r):
+        return any(o["market"] == m and o["side"] == r["side"] and utc(o["made"]) >= utc(r["since"]) + SETTLED for o in account["orders"])
+    return sorted((m for m, r in readings.items() if not answered(m, r)), key=lambda m: readings[m]["age"])
+
+
+def open_account(pot: float, fee: float, line: float, cut: float, target: float, now: pd.Timestamp, attempt: int = 1) -> dict:
+    return {"pot": pot, "fee": fee, "line": line, "cut": cut, "target": target, "opened": now.isoformat(), "attempt": attempt, "orders": [], "fills": {}}

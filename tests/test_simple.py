@@ -67,19 +67,11 @@ def test_scores_split_picking_from_getting_out():
     assert simple.scores([{"rule": 5, "took": True, "you": 5}])["beats"] is None
 
 
-def test_live_calls():
+def test_todays_reading():
     p = walk(seed=3)
     t = simple.trades(p, simple.side(p).to_numpy())[1]
-    days = p.index
-    call = {"seen": str(days[t["seen"]].date()), "made": str(days[t["seen"]].date()), "side": t["side"], "took": True}
-    done = simple.live_result(p, call)
-    assert done["status"] == "Done" and done["you"] == pytest.approx(done["rule"]) == pytest.approx(t["made"])
-    early = simple.live_result(p, call | {"out": str(days[t["enter"] + 4].date())})
-    assert early["you"] == pytest.approx(simple.make(p.to_numpy(), t["side"], t["size"], t["enter"], t["enter"] + 5)) and early["rule"] == done["rule"]
-    assert simple.live_result(p, call | {"took": False})["you"] == 0
-    assert simple.live_result(p.iloc[:t["seen"] + 1], call)["status"] == "Waiting for the next close"
-    assert simple.live_result(p.iloc[:t["seen"] + 6], call)["status"] == "Open"
-    assert simple.now(p.iloc[:t["seen"] + 1], "Gold")["age"] == 0
+    r = simple.now(p.iloc[:t["seen"] + 1], "Gold")
+    assert r["age"] == 0 and r["side"] == t["side"] and r["since"] == p.index[t["seen"]]
 
 
 def test_the_practice_signals_are_fair():

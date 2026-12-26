@@ -14,7 +14,6 @@ WORTH = 1000           # pounds: what a normal month's move makes or loses
 COST = 0.0005          # each way
 TRY_LOOKBACKS, TRY_LINES = [21, 63, 126, 252], [0.25, 0.5, 1.0]
 BEFORE = 250           # days the game shows before a signal
-DAYS_TO_CALL = 3       # trading days to make a live call
 
 
 # ── The rule ───────────────────────────────────────────────────────────────
@@ -287,35 +286,12 @@ def scores(calls: list[dict], runs: int = 5000, seed: int = 1) -> dict:
 
 # ── Right now ──────────────────────────────────────────────────────────────
 
-def now(price: pd.Series, market: str) -> dict:
+def now(price: pd.Series, market: str, line: float = LINE, cut: float = CUT) -> dict:
     """Today's reading, and the last time the rule changed its mind."""
     price = price[price > 0].dropna()
-    sides = side(price)
+    sides = side(price, line=line)
     seen, way = int(np.flatnonzero(np.diff(sides.to_numpy(), prepend=0.0))[-1]), float(sides.iloc[-1])
     quick, usual = paces(price.to_numpy(), momentum(price).to_numpy())
     return {"market": market, "date": price.index[-1], "momentum": float(momentum(price).iloc[-1]), "strength": float(strength(price).iloc[-1]),
             "side": way, "since": price.index[seen], "age": len(price) - 1 - seen,
-            "pace": float(quick[-1]), "usual": float(usual[-1]), "steam": reading(way * quick[-1], way * usual[-1])}
-
-
-def live_result(price: pd.Series, call: dict) -> dict:
-    """How a live call is going, for you and for the rule. call has seen, made, took and out, all dates.
-
-    The rule gets in at the close after the signal. You get in at the first close after the day you made the call.
-    """
-    price = price[price > 0].dropna()
-    days, p, sides = price.index, price.to_numpy(), side(price).to_numpy()
-    seen = int(days.searchsorted(pd.Timestamp(call["seen"])))
-    after = lambda day: int(days.searchsorted(pd.Timestamp(day), side="right"))
-    if seen >= len(p) or seen + 1 >= len(p):
-        return {"status": "Waiting for the next close", "rule": 0.0, "you": 0.0}
-    way, size = call["side"], WORTH / normal_month(price)[seen]
-    change = np.flatnonzero(sides[seen:] != way)
-    leave = min(seen + int(change[0]) + 1, len(p) - 1) if len(change) else len(p) - 1
-    closed = bool(len(change)) and seen + int(change[0]) + 1 < len(p)
-    enter = after(call["made"])
-    end = min(after(call["out"]), leave) if call.get("out") else leave
-    you = make(p, way, size, enter, min(end, len(p) - 1)) if call["took"] and enter < min(end, len(p) - 1) else 0.0
-    waiting = call["took"] and enter >= len(p)
-    status = "Waiting for the next close" if waiting else "Done" if closed else "Out" if call.get("out") else "Open" if call["took"] else "Skipped"
-    return {"status": status, "rule": make(p, way, size, seen + 1, leave), "you": you}
+            "pace": float(quick[-1]), "usual": float(usual[-1]), "steam": reading(way * quick[-1], way * usual[-1], cut)}
