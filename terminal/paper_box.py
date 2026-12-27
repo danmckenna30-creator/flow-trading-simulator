@@ -6,7 +6,7 @@ import re
 import pandas as pd
 import streamlit as st
 
-from algo_lab import movers, paper, simple
+from algo_lab import analysts, movers, paper, simple
 
 from . import feeds, live, store, ui
 
@@ -202,9 +202,12 @@ def trade_row(t: dict) -> dict:
 
 
 def equities(account: dict, r: dict, markets: dict, readings: dict):
-    part = st.segmented_control("Part", ["Big movers", "Search", "Your list"], default="Big movers", label_visibility="collapsed", key="paper_equities") or "Big movers"
+    part = st.segmented_control("Part", ["Big movers", "Search", "Your list", "Score"], default="Big movers", label_visibility="collapsed", key="paper_equities") or "Big movers"
     if part == "Your list":
         one_kind("Equities", account, r, markets, readings)
+        return
+    if part == "Score":
+        analyst_score()
         return
     data = live.movers()
     if part == "Big movers":
@@ -222,12 +225,14 @@ def big_movers(data: dict, account: dict, r: dict, markets: dict, readings: dict
     way = a.segmented_control("Side", ["Buy", "Sell"], default="Buy", label_visibility="collapsed", key="paper_way") or "Buy"
     first = b.segmented_control("Order", ["Biggest moves", "Newest signals"], default="Biggest moves", label_visibility="collapsed", key="paper_order") or "Biggest moves"
     found = movers.picked(rows, account["line"], account["cut"], 1 if way == "Buy" else -1, first == "Newest signals")
+    if st.toggle("Only ones analysts back", key="paper_backed"):
+        found = [x for x in found if analysts.label(x.get("forecast"), x["side"]) == analysts.BACKED]
     if not found:
         ui.read("Nothing on this side right now.")
         return
     since = lambda x: f"Before {pd.Timestamp(x[1:]):%b %y}" if x[0] == "<" else f"{pd.Timestamp(x):%d %b %y}"
     ui.table([{"Company": x["name"], "Over a year": (f"{x['year']:+.0f}%", x["year"]), "This week": (f"{x['week']:+.1f}%", x["week"]), "Since": since(x["since"]),
-               "Steam": x["steam"], "Index": x["index"]} for x in found[:SHOWN]], left=("Since", "Steam", "Index"), tones=("Over a year", "This week"), hide=("Steam", "Index"))
+               "Analysts": analysts.label(x.get("forecast"), x["side"]), "Steam": x["steam"], "Index": x["index"]} for x in found[:SHOWN]], left=("Since", "Analysts", "Steam", "Index"), tones=("Over a year", "This week"), hide=("This week", "Steam", "Index"))
     ui.source(f"The top {min(SHOWN, len(found))} of {len(found):,} the rule would {way.lower()}. " + ("These have already moved the most, so you'd be joining late, and with this many companies "
               "some get here by luck." if first == "Biggest moves" else "These crossed your signal line most recently, so you'd be joining early, but more of them will fizzle out."))
     names = {x["name"]: x["ticker"] for x in found[:SHOWN]}
@@ -257,6 +262,19 @@ def search(data: dict, account: dict, r: dict, markets: dict, readings: dict):
         look(*found, account, r, markets, readings)
     elif pick:
         look(*names[pick], account, r, markets, readings)
+
+
+def analyst_score():
+    log = live.signal_log()
+    ui.section("Do the backed ones do better?", "Every new signal on every company, with the label it had that night")
+    result = lambda g, k: (f"{g[k]:+.1f}%", g[k]) if g[k] is not None else "Not yet"
+    ui.table([{"Analysts": g["group"], "Signals": str(g["signals"]), "After 1 month": result(g, "m1"), "After 3 months": result(g, "m3"), "Done 3 months": str(g["m3_done"])}
+              for g in analysts.score(log)], tones=("After 1 month", "After 3 months"), hide=("Done 3 months",))
+    ui.read("There's enough here now to look at blending the two together." if analysts.ready(log) else
+            f"It's too early to tell. Once {analysts.WANTED} backed and {analysts.WANTED} not backed signals have done three months, we can look at letting analysts change how big a move you need.")
+    ui.source("The results are how much better each one did than the typical company in the same country, before costs. A SELL does well when it falls behind. It starts from the "
+              f"next day's close, and uses the standard signal line of {simple.LINE:.2f}, whatever yours is locked at. Labels are saved the night a signal appears and never changed.")
+    ui.source(f"Backed means the average forecast for next year's profit has moved more than {analysts.MOVED:.0f}% in 90 days, the same way as the signal, with at least {analysts.FEWEST} analysts.")
 
 
 def look(name: str, ticker: str, account: dict, r: dict, markets: dict, readings: dict):
@@ -322,6 +340,12 @@ def one_market(name: str, account: dict, market: paper.Market, r: dict, state: s
     ui.chart(ui.lines(pd.DataFrame({name: price}), [ui.INK]), 220, legend=False, key="paper_price")
     ui.strip([("Over a year", f"{r['momentum']:+.1f}%", "price", ui.tone(r["momentum"])), ("Steam", r["steam"], "for the rule's side"),
               ("Pace now", f"{r['pace']:+.1f}%", "a month"), ("Usual pace", f"{r['usual']:+.1f}%", "a month")])
+    code = ticker or paper.tickers(account)[name]
+    if code not in paper.MARKETS.values() or code in live.movers()["shares"]:                # indexes, funds and futures don't have profit forecasts
+        listed = live.movers()["shares"].get(code)
+        f = listed.get("forecast") if listed else live.forecast(code)
+        word = analysts.label(f, r["side"])
+        ui.result(f"Analysts: {word.lower()}.", analysts.explain(f), {analysts.BACKED: "up", analysts.NOT: "down"}.get(word, ""))
     if t is not None and t["path"] is not None:
         ui.section("Your trade", "Closed" if state == "Out" else "Closes by itself if the rule changes its mind")
         figures(t)

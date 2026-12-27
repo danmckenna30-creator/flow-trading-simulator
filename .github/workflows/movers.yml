@@ -1,5 +1,6 @@
 name: Daily movers
 # Runs the momentum rule on about 1,200 companies after each trading day, and saves it to data/movers.json.
+# Also saves each new signal with what analysts thought that night, in data/signals.json.
 # To stop it: Actions tab, Daily movers, then "Disable workflow".
 on:
   schedule:
@@ -7,7 +8,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [scripts/update_movers.py, .github/workflows/movers.yml]
+    paths: [scripts/update_movers.py, algo_lab/analysts.py, .github/workflows/movers.yml]
 permissions:
   contents: write
 concurrency: daily-movers
@@ -25,7 +26,7 @@ jobs:
       - run: python scripts/update_movers.py
       - name: Save what it found
         run: |
-          git add data/movers.json
+          git add data/movers.json data/signals.json
           git diff --cached --quiet && exit 0
           git -c user.name="Daily movers" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Movers: daily update"
           git pull --rebase origin main

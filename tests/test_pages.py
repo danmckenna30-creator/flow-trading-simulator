@@ -393,8 +393,14 @@ def listed(monkeypatch):
     from terminal import live
     row = lambda name, year, since, side: {"name": name, "index": "S&P 500", "year": year, "week": 1.0, "strength": 1.0, "pace": 1.0, "usual": 2.0, "day": "2026-12-28",
                                            "calls": [[len(simple.LINES), side, since]]}
+    says = {"PFE": 10.0, "DELL": 0.0, "RH": -10.0}
+    monkeypatch.setattr(live, "forecast", lambda ticker: None)
     monkeypatch.setattr(live, "movers", lambda: {"date": "2026-12-28", "checked": 4, "shares": {
         "PFE": row("Pfizer", 40, "2026-12-01", 1), "DELL": row("Dell <Tech>", 190, "2025-08-07", 1), "RH": row("RH", -69, "<2025-04-01", -1), "MRNA": row("Moderna, Inc.", 670, "2026-01-21", 1)}})
+    listed = live.movers()
+    for t, x in says.items():
+        listed["shares"][t]["forecast"] = {"change": x, "people": 9, "loss": False, "day": "2026-12-28"}
+    monkeypatch.setattr(live, "movers", lambda: listed)
     return trading(monkeypatch, None, [pd.Timestamp("2026-12-29T14:01Z")])
 
 
@@ -420,6 +426,26 @@ def test_big_movers(monkeypatch):
     app = run("trading.py", username="dan", paper=account(), paper_view="Equities")
     app = box(app).set_value("Moderna, Inc.").run()                                      # already in the account under its own name
     assert not app.exception and "Skip it" in [b.label for b in app.button]
+
+
+def test_the_analyst_label_on_the_page(monkeypatch):
+    from algo_lab import analysts
+    from terminal import live
+    from test_paper import account
+    listed(monkeypatch)
+    app = run("trading.py", username="dan", paper=account(), paper_view="Equities")
+    assert all(f">{x}</td>" in said(app) for x in ("Backed", "Not backed", "No data"))
+    app = app.toggle(key="paper_backed").set_value(True).run()
+    assert not app.exception and app.selectbox[0].options == ["Pfizer"]
+    app = app.selectbox[0].set_value("Pfizer").run()
+    assert "Analysts: backed." in said(app) and "up 10% in 90 days" in said(app)
+    app = run("trading.py", username="dan", paper=account(), paper_view="Commodities")
+    assert not app.exception and "Analysts:" not in said(app)                             # gold has no profits to forecast
+    app = run("trading.py", username="dan", paper=account(), paper_view="Equities", paper_equities="Score")
+    assert not app.exception and "too early to tell" in said(app)
+    monkeypatch.setattr(live, "signal_log", lambda: [{"label": g, "m1": 1.5, "m3": 2.5} for g in (analysts.BACKED, analysts.NOT)] * 100)
+    app = run("trading.py", username="dan", paper=account(), paper_view="Equities", paper_equities="Score")
+    assert not app.exception and "enough here now" in said(app) and "+2.5%" in said(app)
 
 
 def test_searching_for_a_company(monkeypatch):

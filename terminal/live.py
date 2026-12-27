@@ -176,6 +176,21 @@ def movers() -> dict:
     return feeds.movers()
 
 
+@st.cache_data(ttl=600, show_spinner=False)
+def signal_log() -> list[dict]:
+    return feeds.signal_log()
+
+
+@st.cache_data(ttl=12 * 3600, show_spinner=False, max_entries=200)
+def forecast(ticker: str) -> dict | None:
+    """What analysts say about a company that isn't on the nightly list."""
+    from algo_lab import analysts
+    try:
+        return analysts.read(*feeds.forecast(ticker))
+    except Exception:
+        return None
+
+
 def paper_markets(markets: dict, now: pd.Timestamp) -> dict:
     """Each market's closing prices, and its prices through the day, up to now. markets has a Yahoo ticker for each name."""
     from algo_lab import movers, paper

@@ -689,6 +689,30 @@ Big movers and search, Dan's idea, 27 December 2026 (`movers.py`, `scripts/updat
 - The biggest movers are the ones that have already gone furthest, and out of 1,200 some will be there by luck.
 - Up to 30 companies a simulation, because their prices load every minute.
 
+Analyst label and running score, Dan's idea, 27 December 2026 (`analysts.py`). Written before there were any results:
+
+- **Why:** a price can climb on hype. If analysts are raising their profit forecasts too, there may be a real reason. Mentions on Reddit or X mostly follow the price,
+  so they'd confirm nearly everything, and the Crowd test in section 5 failed.
+- **Label:** the average forecast for next year's profit now against 90 days ago, from Yahoo. More than 2% the same way as the signal is backed. Flat or the other way is
+  not backed. Under 3 analysts, a zero, or a forecast that more than doubles or halves between two readings is no data. RH, Lennar and KB Home all "fell" over 50% in a week in
+  December 2026, which looks like bad data.
+- **It changes nothing else.** Signals, trades and the rule's account ignore it.
+- **Running score:** every new signal at the standard 0.5 line is saved in `data/signals.json` with that night's label, which never changes. Each is measured from the next
+  close, after 21 and 63 trading days, against the middle company in the same country. For a sell, falling behind counts as good. Costs are left out.
+- A signal is dropped only if the close that caused it turns out to be a wrong price.
+- **Weak spots:** analysts often raise forecasts because the price rose, so the label isn't fully separate evidence. Signals also come in bunches, so 100 of them is
+  worth fewer than 100 separate tests.
+
+**RECHECK LATER: blending the two.** On hold since 27 December 2026.
+
+- **When:** once 100 backed and 100 not backed signals have done three months. The Score page says so when it happens. At about 70 new signals a month, that's
+  likely to be the second half of 2027.
+- **The idea:** let the label change how big a move is needed. For a buy, something like 0.40 if forecasts are rising, 0.50 if flat and 0.65 if falling. Flipped for a sell.
+  Those are examples, not settings to use.
+- **Only go ahead if** the backed ones beat the others by at least 2 points over three months, and the gap is more than twice its standard error with signals from the same
+  week counted together. If not, keep the label for information, or drop it.
+- **Then** pick the numbers on the signals saved so far, and test them on ones that come afterwards.
+
 ## Later
 
 - Dan's idea: estimate fair value before the official number is known, and trade on the gap. The Bank's yield is a record of

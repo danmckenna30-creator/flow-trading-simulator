@@ -379,6 +379,20 @@ def crowd_live() -> dict:
     return json.loads((DATA / "crowd_live.json").read_text())
 
 
+def forecast(ticker: str) -> tuple[list[float], float]:
+    """The average forecast for next year's profit per share, now and 7, 30, 60 and 90 days ago, and how many analysts are in it."""
+    import yfinance as yf
+    k = yf.Ticker(ticker)
+    x = k.eps_trend.loc["+1y"]                   # both of these come from one request
+    return [float(x[c]) for c in ("current", "7daysAgo", "30daysAgo", "60daysAgo", "90daysAgo")], float(k.earnings_estimate.loc["+1y", "numberOfAnalysts"])
+
+
+def signal_log() -> list[dict]:
+    """Every signal since December 2026 with the analyst label it had that night. scripts/update_movers.py adds to it."""
+    path = DATA / "signals.json"
+    return json.loads(path.read_text()) if path.exists() else []
+
+
 def movers() -> dict:
     """The simple momentum rule on about 1,200 companies. scripts/update_movers.py replaces it every weekday night."""
     return json.loads((DATA / "movers.json").read_text())
