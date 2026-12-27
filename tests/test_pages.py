@@ -327,6 +327,21 @@ def test_the_fake_money_account(monkeypatch):
     assert not guest.exception and guest.warning
 
 
+def test_the_fake_money_account_with_every_market(monkeypatch):
+    from algo_lab import paper
+    from terminal import live, paper_box
+    from test_paper import account, world
+    now = pd.Timestamp("2026-12-29T14:01Z")
+    monkeypatch.setattr(paper_box, "clock", lambda: now)
+    monkeypatch.setattr(live, "paper_markets", lambda markets, now: {name: world(now=now)[0]["Gold"] for name in markets})
+    app = run("simple.py", rule_view="Live", paper=account())
+    text = lambda: " ".join(m.value for m in app.markdown)
+    assert not app.exception and "22 waiting" in text() and "Equities" in text() and "S&amp;P 500" in text()
+    app.session_state["paper_kind"] = "Bonds"
+    app = app.run()
+    assert not app.exception and len(app.selectbox(key="paper_pick").options) == len(paper.KINDS["Bonds"]) and "yields will fall" in text()
+
+
 def test_entry_point_loads(world):
     app = AppTest.from_file(str(ROOT / "dashboard.py"), default_timeout=60).run()
     assert not app.exception, app.exception[0].value

@@ -637,6 +637,19 @@ Sell half and take profit, Dan's ideas, 25 December 2026, practice game only:
 - Known problem: the jump when Yahoo moves to the next futures contract counts as profit or loss here. Both accounts get it. Real contracts
   also come in fixed sizes, often far bigger than these.
 
+Equities and bonds, Dan's idea, 27 December 2026. Written before seeing any result:
+
+- Added to the same account: S&P 500, Nasdaq 100, Russell 2000, FTSE 100, DAX, Nikkei 225, US 10-year, US 30-year and UK gilts. That makes 22 markets.
+- Same rule, sizing and costs. We have never tested it on these, and the account isn't a test either. It's a live look.
+- The rule joins them at 2pm UTC on Sunday 27 December, or when the account opens if that's later. Every market was shut, so an account opened
+  before then gets the same first prices as one opened after.
+- FTSE 100, DAX and UK gilts are funds, because Yahoo has no futures for them. All three reinvest what they pay out. Funds that pay it out would
+  look like they'd lost money on that day. They only trade in the daytime.
+- US 2-year and 5-year are left out. They move so little that the position would be big enough for the 3% holding cost to eat much of a normal
+  month's move. It still costs about £4 a month on the US 10-year, against £25 for a normal month.
+- More trades at the same size means more at risk in total, and the six equity markets often fall together.
+- Moves in the exchange rate are ignored, as they already were for commodities.
+
 ## Later
 
 - Dan's idea: estimate fair value before the official number is known, and trade on the gap. The Bank's yield is a record of

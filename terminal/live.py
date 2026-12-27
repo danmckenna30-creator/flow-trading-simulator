@@ -169,12 +169,12 @@ def _paper_now(tickers: list[str]):
 
 
 def paper_markets(markets: dict, now: pd.Timestamp) -> dict:
-    """Each commodity's closing prices, and its prices through the day, up to now."""
+    """Each market's closing prices, and its prices through the day, up to now. markets has a Yahoo ticker for each name."""
     from algo_lab import paper
-    tickers = [t for _, t in markets.values()]
+    tickers = list(markets.values())
     (daily, hourly), minutes = _paper_history(tickers), _paper_now(tickers)
     nothing, out = pd.DataFrame({"Open": [], "Close": []}, pd.DatetimeIndex([], tz="UTC"), dtype=float), {}
-    for name, (_, t) in markets.items():
+    for name, t in markets.items():
         if t not in daily or daily[t].count() < 600:
             continue
         long, short = (x[t] if t in x else nothing for x in (hourly, minutes))

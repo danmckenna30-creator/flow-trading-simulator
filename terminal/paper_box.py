@@ -4,11 +4,13 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from algo_lab import momentum, paper, simple
+from algo_lab import paper, simple
 
 from . import live, store, ui
 
 S = st.session_state
+SIGNALS = 13                                    # a year, on average since 2021, at lines of 0.5 and 0.65
+DAYTIME = {"FTSE 100", "DAX", "UK gilts"}
 
 
 def clock() -> pd.Timestamp:
@@ -50,7 +52,7 @@ def running():
     account, now = S["paper"], clock()
     if not account:
         return
-    markets = live.paper_markets(momentum.MARKETS, now)
+    markets = live.paper_markets(paper.MARKETS, now)
     if not markets:
         ui.section("Your fake money account")
         ui.read("Prices didn't load, so there's nothing to show. Try again in a few minutes. Nothing you've saved is lost.")
@@ -93,10 +95,11 @@ def summary(account: dict, r: dict, markets: dict):
         frame = r["curves"].rename(columns={"you": "You", "rule": "The rule"})
         frame.index = frame.index.tz_convert("Europe/London").tz_localize(None)
         ui.chart(ui.lines(frame, [ui.BLUE, ui.MUTED], fmt=",.2f"), 240, key="paper_curve")
+        ui.table([{"Made so far": k["kind"], "You": gain(k["you"]), "The rule": gain(k["rule"])} for k in paper.by_kind(r)], tones=("You", "The rule"))
     newest = max(x.marks().index[-1] for x in markets.values())
     late = clock() - newest
     ui.source(f"Newest price: {newest.tz_convert('Europe/London'):%A %d %B, %H:%M}. " + ("Updates every minute while this page is open, about ten minutes behind the market."
-              if late < pd.Timedelta(hours=1) else "The markets look shut right now. They open late on Sunday evening and close on Friday evening, UK time."))
+              if late < pd.Timedelta(hours=1) else "The markets look shut right now. Most open late on Sunday evening and close on Friday evening, UK time."))
     if r["missing"]:
         st.warning(f"Prices for {', '.join(r['missing'])} didn't load, so those trades are missing from the totals right now.")
 
@@ -114,9 +117,13 @@ def decide(markets: dict, readings: dict, account: dict):
     waiting = paper.undecided(readings, account)
     ui.section("Your decision", f"{len(waiting)} waiting" if waiting else "")
     if not waiting:
-        ui.read("Nothing to decide right now. A new one shows up here when the rule changes its mind, about eight times a year across all 13 markets.")
+        ui.read(f"Nothing to decide right now. A new one shows up here when the rule changes its mind, about {SIGNALS} times a year across all {len(paper.MARKETS)} markets.")
         return
     word = lambda m: "BUY" if readings[m]["side"] > 0 else "SELL"
+    kinds = [k for k in paper.KINDS if any(paper.KIND[m] == k for m in waiting)]
+    if len(kinds) > 1:
+        kind = st.segmented_control("Kind", ["All", *kinds], default="All", label_visibility="collapsed", key="paper_kind")
+        waiting = [m for m in waiting if kind not in kinds or paper.KIND[m] == kind]
     pick = st.selectbox("Trade", waiting, format_func=lambda m: f"{m}: {word(m)}", label_visibility="collapsed", key="paper_pick")
     r = readings[pick]
     new = r["since"] >= pd.Timestamp(account["opened"]).tz_localize(None).normalize()
@@ -128,7 +135,10 @@ def decide(markets: dict, readings: dict, account: dict):
         order(pick, r["side"], True)
     if b.button("Skip it", key="paper_skip"):
         order(pick, r["side"], False)
-    ui.source("Goes through at the first price after you press. If the market's shut, that's when it next opens.")
+    ui.source("Goes through at the first price after you press. If the market's shut, that's when it next opens."
+              + (" This one only trades in the daytime." if pick in DAYTIME else ""))
+    if paper.KIND[pick] == "Bonds":
+        ui.source("This is the bond's price, so buying it means you think yields will fall, and selling it means you think they'll rise.")
 
 
 def trades(markets: dict, readings: dict, r: dict):
@@ -163,13 +173,14 @@ def watching(readings: dict, account: dict):
     x = account["line"]
     ui.section("What the rule is watching", f"1.00 is a normal year's move. It buys at {x:.2f} and sells at -{x:.2f}, and in between it keeps what it has")
     away = lambda r: r["strength"] + x if r["side"] > 0 else x - r["strength"]
-    ui.table([{"Market": r["market"], "The rule has": "Bought" if r["side"] > 0 else "Sold", "Since": f"{r['since']:%d %b %Y}",
+    ui.table([{"Market": r["market"], "Type": paper.KIND[r["market"]], "The rule has": "Bought" if r["side"] > 0 else "Sold", "Since": f"{r['since']:%d %b %Y}",
                "Over a year": (f"{r['momentum']:+.1f}%", r["momentum"]), "Momentum": f"{r['strength']:+.2f}", "Steam": r["steam"]} for r in sorted(readings.values(), key=away)],
-             left=("The rule has", "Since", "Steam"), tones=("Over a year",), hide=("Since", "Over a year"))
+             left=("Type", "The rule has", "Since", "Steam"), tones=("Over a year",), hide=("Type", "Since", "Over a year"))
     ui.source(f"The one closest to changing is at the top. The rule only changes its mind on closing prices, and these are to "
               f"{max(r['date'] for r in readings.values()):%d %B %Y}. Prices from Yahoo Finance.")
     ui.source("This is practice money, and nothing here places a real trade. Yahoo's prices can jump when one futures contract moves to the next, and real contracts come in "
-              "fixed sizes that are often far bigger than these.")
+              "fixed sizes that are often far bigger than these. FTSE 100, DAX and UK gilts are funds that follow them. Changes in the exchange rate aren't counted.")
+    ui.source("The rule was only ever tested on commodities, and it failed. We haven't tested it on equities or bonds, so treat those as an experiment.")
 
 
 def restart(account: dict):

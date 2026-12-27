@@ -10,12 +10,19 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from . import simple
-from .momentum import MARKETS
+from . import momentum, simple
 
 POTS, FEES = [1_000, 5_000, 10_000, 50_000, 100_000], [0.0, 1.0, 2.0, 5.0, 10.0]
 RISK = 0.0025          # a normal month's move on one trade, as a share of the pot
 HOLDING = 0.03         # of the position's size a year, for keeping it open. A guess at a typical figure
+
+# Yahoo's ticker for each market. FTSE 100, DAX and UK gilts are funds that reinvest what they pay out, so nobody misses a dividend.
+KINDS = {"Commodities": {name: ticker for name, (_, ticker) in momentum.MARKETS.items()},
+         "Equities": {"S&P 500": "ES=F", "Nasdaq 100": "NQ=F", "Russell 2000": "RTY=F", "FTSE 100": "VUKG.L", "DAX": "EXS1.DE", "Nikkei 225": "NKD=F"},
+         "Bonds": {"US 10-year": "ZN=F", "US 30-year": "ZB=F", "UK gilts": "VGVA.L"}}
+MARKETS = {name: ticker for group in KINDS.values() for name, ticker in group.items()}
+KIND = {name: kind for kind, group in KINDS.items() for name in group}
+ADDED = pd.Timestamp("2026-12-27T14:00Z")          # when equities and bonds joined. Every market was shut
 SETTLED = pd.Timedelta(hours=23)       # UTC. By then every one of these markets has its closing price
 
 
@@ -137,6 +144,8 @@ def stints(sides: np.ndarray) -> list[tuple[int, int | None, float]]:
 def rules_trades(name: str, market: Market, fills: Fills, account: dict) -> list[dict]:
     """The rule joins everything it's already in when the account opens, and then takes every new signal."""
     opened, out = utc(account["opened"]), []
+    if KIND[name] != "Commodities":                          # accounts opened before these were added get them from then on
+        opened = max(opened, ADDED)
     for seen, change, way in stints(simple.side(market.daily, line=account["line"]).to_numpy()):
         leave = None if change is None else market.settled_at(change)
         if leave is None or leave > opened:
@@ -175,6 +184,12 @@ def results(markets: dict[str, Market], account: dict, now: pd.Timestamp) -> dic
     return {"yours": yours, "rule_trades": rule, "curves": pd.DataFrame({"you": you, "rule": theirs}).sort_index().ffill(), "you": float(you.iloc[-1]),
             "rule": float(theirs.iloc[-1]), "costs": sum(t["costs"] for t in yours), "rule_costs": sum(t["costs"] for t in rule), "changed": fills.new,
             "missing": sorted(set(MARKETS) - set(markets))}
+
+
+def by_kind(r: dict) -> list[dict]:
+    """What each kind of market has made so far, for you and for the rule. Adds up to exactly the two accounts."""
+    total = lambda trades, kind: float(sum(t["profit"] for t in trades if KIND[t["market"]] == kind))
+    return [{"kind": kind, "you": total(r["yours"], kind), "rule": total(r["rule_trades"], kind)} for kind in KINDS]
 
 
 def undecided(readings: dict[str, dict], account: dict) -> list[str]:

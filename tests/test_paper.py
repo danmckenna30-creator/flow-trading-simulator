@@ -98,3 +98,22 @@ def test_order_prices_are_kept_and_never_change():
     assert paper.results(gone, a, now)["yours"][0]["in"] == first["yours"][0]["in"]
     late = paper.results(gone, account(orders=[order()]), now)["yours"][0]["in"]                         # nobody looked in time, so the next close
     assert late[0] == pd.Timestamp("2026-12-28T23:00Z")
+
+
+def test_equities_and_bonds_join_an_account_that_was_already_open():
+    m, now = world()
+    everything = {name: m["Gold"] for name in paper.MARKETS}
+    a = account(orders=[order(), order(market="S&P 500", made="2026-12-27T15:00Z"), order(market="UK gilts", made="2026-12-29T10:00Z")])
+    r = paper.results(everything, a, now)
+    first = {t["market"]: t["in"] for t in r["rule_trades"]}
+    assert len(first) == 22 and set(first.values()) == {first["Gold"]} and not r["missing"]             # nobody gets a head start
+    assert all(utc >= paper.ADDED for utc in (pd.Timestamp(k.split("|")[1]) for k in a["fills"] if not k.startswith(tuple(paper.KINDS["Commodities"]))))
+    kinds = paper.by_kind(r)
+    assert sum(k["you"] for k in kinds) == pytest.approx(r["you"] - 10_000) and sum(k["rule"] for k in kinds) == pytest.approx(r["rule"] - 10_000)
+    assert all(k["you"] for k in kinds)
+
+
+def test_a_new_account_never_joins_before_it_opened():
+    m, now = world()
+    late = paper.open_account(10_000, 2.0, .5, 0.0, 0, pd.Timestamp("2027-01-05T10:00Z"))
+    assert {t["in"][0] for t in paper.results({"DAX": m["Gold"], "Gold": m["Gold"]}, late, now)["rule_trades"]} == {pd.Timestamp("2027-01-05T10:00Z")}
