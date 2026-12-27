@@ -674,6 +674,21 @@ Shares, own ideas and company bonds, Dan's idea, 27 December 2026. Written befor
 - Sizing uses the last 60 days, so it can't see a trial result coming. Moderna rose 177% on 19 August 2026. The page shows the biggest day of the last year.
 - There are now 36 markets, and half of them are shares or share indexes, which often fall together.
 
+Big movers and search, Dan's idea, 27 December 2026 (`movers.py`, `scripts/update_movers.py`):
+
+- Equities and shares are one section now. It opens on big movers, then search, then his own list.
+- Every weekday night the rule runs on everything in the S&P 500, S&P 400, FTSE 100 and FTSE 250, using today's members from Wikipedia. The result is saved for
+  every signal line, so the page can show whichever one he locked in. This is a list to choose from, not a test. Nothing about it says the rule works on shares.
+- **Left out:** under 600 days of prices, a day more than five times up or down in the last year or so (nearly always a bad price), or a normal month under 1%
+  (usually being bought out, so the price is stuck and the trade would be huge).
+- **Wrong closes:** on 21 December 2026 Yahoo had over twenty London investment trusts 20% to 55% too high for one day, which gave fake signals. A close that jumps
+  more than 10% and six times a normal day, and comes back the next day, is dropped. The account's own share prices get the same treatment. The newest close
+  can't be checked until the next one.
+- **Fair to the rule:** if he takes the rule's trade in a company he found, the rule's account joins at the same moment. If it's his own idea, the rule stays
+  out. So "your judgement" shows how well he gets out of those, not how well he chose them. His choices show up in what his picks made.
+- The biggest movers are the ones that have already gone furthest, and out of 1,200 some will be there by luck.
+- Up to 30 companies a simulation, because their prices load every minute.
+
 ## Later
 
 - Dan's idea: estimate fair value before the official number is known, and trade on the gap. The Bank's yield is a record of

@@ -171,17 +171,23 @@ def _paper_now(tickers: list[str]):
 ENOUGH_DAYS = 600                               # a year for the rule to look back over, and more so it has a past
 
 
+@st.cache_data(ttl=600, show_spinner=False)
+def movers() -> dict:
+    return feeds.movers()
+
+
 def paper_markets(markets: dict, now: pd.Timestamp) -> dict:
     """Each market's closing prices, and its prices through the day, up to now. markets has a Yahoo ticker for each name."""
-    from algo_lab import paper
+    from algo_lab import movers, paper
     usual = [t for t in markets.values() if t in paper.MARKETS.values()]
-    groups = [g for g in (usual, *([t] for t in markets.values() if t not in usual)) if g]           # so adding a share doesn't fetch the rest again
+    added = [t for t in markets.values() if t not in usual]
     daily, hourly, minutes = {}, {}, {}
-    for group in groups:
-        past, today = _paper_history(group), _paper_now(group)
-        daily |= {t: past[0][t] for t in past[0]}
+    for group in filter(None, (usual, *([t] for t in added))):               # so adding a share doesn't fetch the others' past again
+        past = _paper_history(group)
+        daily |= {t: past[0][t] if t.endswith("=F") else movers.tidy(past[0][t]) for t in past[0]}
         hourly |= past[1]
-        minutes |= today
+    for group in filter(None, (usual, added)):
+        minutes |= _paper_now(group)
     nothing, out = pd.DataFrame({"Open": [], "Close": []}, pd.DatetimeIndex([], tz="UTC"), dtype=float), {}
     for name, t in markets.items():
         if t not in daily or daily[t].count() < ENOUGH_DAYS:

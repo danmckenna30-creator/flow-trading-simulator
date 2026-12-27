@@ -21,29 +21,43 @@ HOLDING = 0.03         # of the position's size a year, for keeping it open. A g
 
 # Yahoo's ticker for each market. FTSE 100, DAX, UK gilts and company bonds are funds that reinvest what they pay out.
 KINDS = {"Commodities": {name: ticker for name, (_, ticker) in momentum.MARKETS.items()},
-         "Equities": {"S&P 500": "ES=F", "Nasdaq 100": "NQ=F", "Russell 2000": "RTY=F", "FTSE 100": "VUKG.L", "DAX": "EXS1.DE", "Nikkei 225": "NKD=F"},
-         "Shares": {"Moderna": "MRNA", "Merck": "MRK", "Eli Lilly": "LLY", "AstraZeneca": "AZN.L", "GSK": "GSK.L", "Nvidia": "NVDA", "Tesla": "TSLA", "Apple": "AAPL",
-                    "JPMorgan": "JPM", "Shell": "SHEL.L", "Pharma fund": "PPH", "Biotech fund": "XBI"},
+         "Equities": {"S&P 500": "ES=F", "Nasdaq 100": "NQ=F", "Russell 2000": "RTY=F", "FTSE 100": "VUKG.L", "DAX": "EXS1.DE", "Nikkei 225": "NKD=F",
+                      "Moderna": "MRNA", "Merck": "MRK", "Eli Lilly": "LLY", "AstraZeneca": "AZN.L", "GSK": "GSK.L", "Nvidia": "NVDA", "Tesla": "TSLA",
+                      "Apple": "AAPL", "JPMorgan": "JPM", "Shell": "SHEL.L", "Pharma fund": "PPH", "Biotech fund": "XBI"},
          "Bonds": {"US 10-year": "ZN=F", "US 30-year": "ZB=F", "UK gilts": "VGVA.L", "Safer company bonds": "LQDA.L", "Riskier company bonds": "IHYA.L"}}
 MARKETS = {name: ticker for group in KINDS.values() for name, ticker in group.items()}
 KIND = {name: kind for kind, group in KINDS.items() for name in group}
-ADDED = pd.Timestamp("2026-12-27T15:00Z")          # when equities, shares and bonds joined. Every market was shut
-MOST_ADDED = 10        # shares of your own choosing
+ADDED = pd.Timestamp("2026-12-27T15:00Z")          # when equities and bonds joined. Every market was shut
+MOST_ADDED = 30        # shares of your own choosing. Prices for each are loaded every minute
 SETTLED = pd.Timedelta(hours=23)       # UTC. By then every one of these markets has its closing price
 
 
 def kind_of(name: str) -> str:
-    return KIND.get(name, "Shares")                          # anything you add is a share
+    return KIND.get(name, "Equities")                        # anything you add is a share
 
 
 def markets_in(account: dict | None) -> dict[str, dict[str, str]]:
     """Every market in this account by kind, with the shares you've added."""
     extra = {name: x["ticker"] for name, x in ((account or {}).get("extra") or {}).items()}
-    return {kind: group | (extra if kind == "Shares" else {}) for kind, group in KINDS.items()}
+    return {kind: group | (extra if kind == "Equities" else {}) for kind, group in KINDS.items()}
 
 
 def tickers(account: dict | None) -> dict[str, str]:
     return {name: ticker for group in markets_in(account).values() for name, ticker in group.items()}
+
+
+def followed(name: str, account: dict) -> bool:
+    """Whether the rule trades this one too. It leaves out shares you only added for an idea of your own."""
+    return ((account.get("extra") or {}).get(name) or {}).get("rule", True)
+
+
+def add(account: dict, name: str, ticker: str, now: pd.Timestamp, rule: bool = True):
+    """Put a share in the account. If you go on to take the rule's trade in one that was only yours, the rule joins then."""
+    if name in MARKETS:
+        return
+    extra = account.setdefault("extra", {})
+    if name not in extra or (rule and not followed(name, account)):
+        extra[name] = {"ticker": ticker, "added": now.isoformat(), "rule": rule}
 
 
 def utc(when) -> pd.Timestamp:
@@ -106,7 +120,7 @@ class Fills:
         got = market.fill(when)
         if got:
             earlier = market.daily[market.daily.index.tz_localize("UTC") + SETTLED <= got[0]].iloc[:-self.BACK]
-            shares = kind_of(name) == "Shares" and len(earlier)
+            shares = not MARKETS.get(name, "").endswith("=F") and len(earlier)
             self.kept[key], self.new = [got[0].isoformat(), got[1], *([str(earlier.index[-1].date()), float(earlier.iloc[-1])] if shares else [])], True
         return got
 
@@ -179,6 +193,8 @@ def stints(sides: np.ndarray) -> list[tuple[int, int | None, float]]:
 def rules_trades(name: str, market: Market, fills: Fills, account: dict) -> list[dict]:
     """The rule joins everything it's already in when the account opens, and then takes every new signal."""
     opened, out = utc(account["opened"]), []
+    if not followed(name, account):
+        return out
     if kind_of(name) != "Commodities":                       # accounts opened before these were added get them from then on
         opened = max(opened, ADDED)
     if name in (account.get("extra") or {}):
@@ -242,7 +258,7 @@ def standing(name: str, reading: dict, account: dict, r: dict) -> tuple[str, dic
     """Where you are with the trade the rule is in now, and your latest trade in it."""
     said = answers(name, reading, account)
     if not said:
-        return "Your call", None
+        return "No signal" if not reading["side"] else "Your call" if followed(name, account) else "Own only", None
     if not said[-1]["took"]:
         return "Skipped", None
     t = next(t for t in r["yours"] if t["market"] == name and t["made"] == said[-1]["made"] and not t.get("own"))
@@ -260,7 +276,7 @@ def own_idea(name: str, r: dict) -> dict | None:
 
 def undecided(readings: dict[str, dict], account: dict) -> list[str]:
     """Trades the rule is in that you haven't taken or skipped yet. The newest signal is first."""
-    return sorted((m for m, r in readings.items() if not answers(m, r, account)), key=lambda m: readings[m]["age"])
+    return sorted((m for m, r in readings.items() if r["side"] and followed(m, account) and not answers(m, r, account)), key=lambda m: readings[m]["age"])
 
 
 def open_account(pot: float, fee: float, line: float, cut: float, target: float, now: pd.Timestamp, attempt: int = 1, risk: float = RISK, extra: dict | None = None) -> dict:

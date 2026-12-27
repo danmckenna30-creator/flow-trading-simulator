@@ -379,6 +379,11 @@ def crowd_live() -> dict:
     return json.loads((DATA / "crowd_live.json").read_text())
 
 
+def movers() -> dict:
+    """The simple momentum rule on about 1,200 companies. scripts/update_movers.py replaces it every weekday night."""
+    return json.loads((DATA / "movers.json").read_text())
+
+
 def crowd_days(path: Path | None = None) -> list[dict]:
     """Every trading day since December 2026: how each share moved, and which had a crowd under each setting."""
     path, out, header = path or DATA / "crowd_days.jsonl", [], None

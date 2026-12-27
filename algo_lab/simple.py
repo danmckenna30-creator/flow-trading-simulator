@@ -290,7 +290,8 @@ def now(price: pd.Series, market: str, line: float = LINE, cut: float = CUT) -> 
     """Today's reading, and the last time the rule changed its mind."""
     price = price[price > 0].dropna()
     sides = side(price, line=line)
-    seen, way = int(np.flatnonzero(np.diff(sides.to_numpy(), prepend=0.0))[-1]), float(sides.iloc[-1])
+    changes, way = np.flatnonzero(np.diff(sides.to_numpy(), prepend=0.0)), float(sides.iloc[-1])
+    seen = int(changes[-1]) if len(changes) else 0           # a new share might never have had a signal, and then side is 0
     quick, usual = paces(price.to_numpy(), momentum(price).to_numpy())
     return {"market": market, "date": price.index[-1], "momentum": float(momentum(price).iloc[-1]), "strength": float(strength(price).iloc[-1]),
             "side": way, "since": price.index[seen], "age": len(price) - 1 - seen,

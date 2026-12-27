@@ -110,7 +110,7 @@ def test_equities_and_bonds_join_an_account_that_was_already_open():
     assert all(utc >= paper.ADDED for utc in (pd.Timestamp(k.split("|")[1]) for k in a["fills"] if not k.startswith(tuple(paper.KINDS["Commodities"]))))
     kinds = paper.by_kind(r)
     assert sum(k["picks"] + k["own"] for k in kinds) == pytest.approx(r["you"] - 10_000) and sum(k["rule"] for k in kinds) == pytest.approx(r["rule"] - 10_000)
-    assert [bool(k["picks"]) for k in kinds] == [True, True, False, True]
+    assert all(k["picks"] for k in kinds)
 
 
 def test_a_new_account_never_joins_before_it_opened():
@@ -170,10 +170,10 @@ def test_a_split_or_a_dividend_doesnt_look_like_a_loss():
 def test_a_share_you_add_joins_both_from_then():
     m, now = world()
     a = account(extra={"Pfizer": {"ticker": "PFE", "added": "2027-01-05T10:00:00+00:00"}})
-    assert paper.tickers(a)["Pfizer"] == "PFE" and "Pfizer" in paper.markets_in(a)["Shares"] and "Pfizer" not in paper.markets_in(None)["Shares"]
+    assert paper.tickers(a)["Pfizer"] == "PFE" and "Pfizer" in paper.markets_in(a)["Equities"] and "Pfizer" not in paper.markets_in(None)["Equities"]
     r = paper.results({"Pfizer": m["Gold"]}, a, now)
     assert r["rule_trades"][0]["in"][0] == pd.Timestamp("2027-01-05T10:00Z") and "Moderna" in r["missing"] and "Pfizer" not in r["missing"]
-    assert paper.by_kind(r)[2]["rule"] == pytest.approx(r["rule"] - 10_000)
+    assert paper.by_kind(r)[1]["rule"] == pytest.approx(r["rule"] - 10_000)
 
 
 def test_a_share_you_add_is_fetched_on_its_own(monkeypatch):
@@ -188,3 +188,27 @@ def test_a_share_you_add_is_fetched_on_its_own(monkeypatch):
     second = live.paper_markets(paper.MARKETS | {"Pfizer": "PFE"}, now)
     assert len(first) == 36 and set(second) - set(first) == {"Pfizer"} and asked == [list(paper.MARKETS.values()), ["PFE"]]
     st.cache_data.clear(), st.cache_resource.clear()
+
+
+def test_the_rule_stays_out_of_shares_you_only_had_an_idea_about():
+    m, now = world()
+    a = account()
+    paper.add(a, "Pfizer", "PFE", pd.Timestamp("2026-12-28T10:00Z"), rule=False)
+    a["orders"].append(order(market="Pfizer", own=True, why="Just a view"))
+    r = paper.results({"Pfizer": m["Gold"]}, a, now)
+    reading = simple.now(m["Gold"].daily, "Pfizer")
+    assert not r["rule_trades"] and r["own"] and paper.standing("Pfizer", reading, a, r)[0] == "Own only" and not paper.undecided({"Pfizer": reading}, a)
+    paper.add(a, "Pfizer", "PFE", pd.Timestamp("2027-01-05T10:00Z"))                                     # now you take the rule's trade too
+    a["orders"].append(order(market="Pfizer", made="2027-01-05T10:00:00+00:00"))
+    r = paper.results({"Pfizer": m["Gold"]}, a, now)
+    assert r["rule_trades"][0]["in"] == next(t for t in r["yours"] if not t.get("own"))["in"]            # at the same price
+    paper.add(a, "Pfizer", "PFE", pd.Timestamp("2027-01-06T10:00Z"), rule=False)
+    assert a["extra"]["Pfizer"] == {"ticker": "PFE", "added": "2027-01-05T10:00:00+00:00", "rule": True}
+
+
+def test_a_share_with_no_signal_yet():
+    m, now = world()
+    flat = paper.Market(pd.Series(100 + np.tile([0, 1.0], 350), pd.bdate_range(end="2027-01-06", periods=700)), m["Gold"].bars)
+    reading = simple.now(flat.daily, "Moderna")
+    r = paper.results({"Moderna": flat}, account(), now)
+    assert reading["side"] == 0 and not r["rule_trades"] and paper.standing("Moderna", reading, account(), r) == ("No signal", None) and not paper.undecided({"Moderna": reading}, account())

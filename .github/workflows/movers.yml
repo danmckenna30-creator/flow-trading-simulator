@@ -1,0 +1,32 @@
+name: Daily movers
+# Runs the momentum rule on about 1,200 companies after each trading day, and saves it to data/movers.json.
+# To stop it: Actions tab, Daily movers, then "Disable workflow".
+on:
+  schedule:
+    - cron: "23 23 * * 1-5"       # after the US has closed
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [scripts/update_movers.py, .github/workflows/movers.yml]
+permissions:
+  contents: write
+concurrency: daily-movers
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python scripts/update_movers.py
+      - name: Save what it found
+        run: |
+          git add data/movers.json
+          git diff --cached --quiet && exit 0
+          git -c user.name="Daily movers" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Movers: daily update"
+          git pull --rebase origin main
+          git push
