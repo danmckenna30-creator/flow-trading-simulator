@@ -660,6 +660,20 @@ Its own page, Dan's idea, 27 December 2026 (`views/trading.py`):
   any other order, so it can't use a price that's gone.
 - Every ended simulation where he traded is kept with its settings. The more there are, the more likely one looks good by luck.
 
+Shares, own ideas and company bonds, Dan's idea, 27 December 2026. Written before seeing what the rule says on any of them:
+
+- **Shares:** Moderna was his pick. Merck is its partner on the cancer vaccine. Eli Lilly, AstraZeneca, GSK, Nvidia, Tesla, Apple, JPMorgan and Shell are
+  there because they're well known and have different stories, and PPH and XBI cover pharma and biotech as a whole. He can add up to ten more. Both
+  accounts get those from the moment they're added, so adding one that has already gone up gives nobody that gain.
+- **Own ideas:** he can buy or sell any market whatever the rule says, once he's written why. One at a time in each market. Same sizing and costs. The rule
+  can't close them. "Your judgement" is still only his picks from the rule's trades less the rule, and his own ideas have their own total.
+- **Company bonds:** LQDA.L and IHYA.L, which hold US investment grade and high yield bonds and reinvest what they pay.
+- **Splits and dividends:** Yahoo rewrites a share's earlier prices after either, so a kept order price for a share is saved with a close from five days
+  earlier and moves by as much as that close does. So a buyer gets the dividend and a seller pays it. On the chart it shows up a little early, because
+  prices through the day aren't rewritten.
+- Sizing uses the last 60 days, so it can't see a trial result coming. Moderna rose 177% on 19 August 2026. The page shows the biggest day of the last year.
+- There are now 36 markets, and half of them are shares or share indexes, which often fall together.
+
 ## Later
 
 - Dan's idea: estimate fair value before the official number is known, and trade on the gap. The Bank's yield is a record of

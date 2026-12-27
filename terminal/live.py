@@ -160,22 +160,31 @@ def _or_last_good(name: str, get):
 
 @st.cache_data(ttl=3600, show_spinner="Loading prices")
 def _paper_history(tickers: list[str]):
-    return (_or_last_good("daily", lambda: feeds.yahoo(tickers, "max")), _or_last_good("hourly", lambda: feeds.intraday(tickers, "60d", "1h")))
+    return (_or_last_good(f"daily {tickers}", lambda: feeds.yahoo(tickers, "max")), _or_last_good(f"hourly {tickers}", lambda: feeds.intraday(tickers, "60d", "1h")))
 
 
 @st.cache_data(ttl=55, show_spinner=False)
 def _paper_now(tickers: list[str]):
-    return _or_last_good("minutes", lambda: feeds.intraday(tickers, "5d", "5m"))
+    return _or_last_good(f"minutes {tickers}", lambda: feeds.intraday(tickers, "5d", "5m"))
+
+
+ENOUGH_DAYS = 600                               # a year for the rule to look back over, and more so it has a past
 
 
 def paper_markets(markets: dict, now: pd.Timestamp) -> dict:
     """Each market's closing prices, and its prices through the day, up to now. markets has a Yahoo ticker for each name."""
     from algo_lab import paper
-    tickers = list(markets.values())
-    (daily, hourly), minutes = _paper_history(tickers), _paper_now(tickers)
+    usual = [t for t in markets.values() if t in paper.MARKETS.values()]
+    groups = [g for g in (usual, *([t] for t in markets.values() if t not in usual)) if g]           # so adding a share doesn't fetch the rest again
+    daily, hourly, minutes = {}, {}, {}
+    for group in groups:
+        past, today = _paper_history(group), _paper_now(group)
+        daily |= {t: past[0][t] for t in past[0]}
+        hourly |= past[1]
+        minutes |= today
     nothing, out = pd.DataFrame({"Open": [], "Close": []}, pd.DatetimeIndex([], tz="UTC"), dtype=float), {}
     for name, t in markets.items():
-        if t not in daily or daily[t].count() < 600:
+        if t not in daily or daily[t].count() < ENOUGH_DAYS:
             continue
         long, short = (x[t] if t in x else nothing for x in (hourly, minutes))
         bars = pd.concat([long[long.index < short.index[0]], short]) if len(short) else long

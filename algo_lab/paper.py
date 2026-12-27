@@ -1,4 +1,5 @@
 """A fake money account that runs with the real markets: the rule takes every trade, you take the ones you want.
+You can also make trades of your own, which are scored separately.
 
 An order goes through at the first price published after it was made. That price is kept, because the feed only goes back
 so far. Everything else is worked out from published prices each time. Rules are in NOTES.md, section 9.
@@ -18,14 +19,31 @@ RISKS = [0.001, 0.0015, 0.0025, 0.0035, 0.005]
 WORST = 194.853         # normal months: the rule's worst fall on 13 commodities before 2015, from the test in NOTES.md
 HOLDING = 0.03         # of the position's size a year, for keeping it open. A guess at a typical figure
 
-# Yahoo's ticker for each market. FTSE 100, DAX and UK gilts are funds that reinvest what they pay out, so nobody misses a dividend.
+# Yahoo's ticker for each market. FTSE 100, DAX, UK gilts and company bonds are funds that reinvest what they pay out.
 KINDS = {"Commodities": {name: ticker for name, (_, ticker) in momentum.MARKETS.items()},
          "Equities": {"S&P 500": "ES=F", "Nasdaq 100": "NQ=F", "Russell 2000": "RTY=F", "FTSE 100": "VUKG.L", "DAX": "EXS1.DE", "Nikkei 225": "NKD=F"},
-         "Bonds": {"US 10-year": "ZN=F", "US 30-year": "ZB=F", "UK gilts": "VGVA.L"}}
+         "Shares": {"Moderna": "MRNA", "Merck": "MRK", "Eli Lilly": "LLY", "AstraZeneca": "AZN.L", "GSK": "GSK.L", "Nvidia": "NVDA", "Tesla": "TSLA", "Apple": "AAPL",
+                    "JPMorgan": "JPM", "Shell": "SHEL.L", "Pharma fund": "PPH", "Biotech fund": "XBI"},
+         "Bonds": {"US 10-year": "ZN=F", "US 30-year": "ZB=F", "UK gilts": "VGVA.L", "Safer company bonds": "LQDA.L", "Riskier company bonds": "IHYA.L"}}
 MARKETS = {name: ticker for group in KINDS.values() for name, ticker in group.items()}
 KIND = {name: kind for kind, group in KINDS.items() for name in group}
-ADDED = pd.Timestamp("2026-12-27T14:00Z")          # when equities and bonds joined. Every market was shut
+ADDED = pd.Timestamp("2026-12-27T15:00Z")          # when equities, shares and bonds joined. Every market was shut
+MOST_ADDED = 10        # shares of your own choosing
 SETTLED = pd.Timedelta(hours=23)       # UTC. By then every one of these markets has its closing price
+
+
+def kind_of(name: str) -> str:
+    return KIND.get(name, "Shares")                          # anything you add is a share
+
+
+def markets_in(account: dict | None) -> dict[str, dict[str, str]]:
+    """Every market in this account by kind, with the shares you've added."""
+    extra = {name: x["ticker"] for name, x in ((account or {}).get("extra") or {}).items()}
+    return {kind: group | (extra if kind == "Shares" else {}) for kind, group in KINDS.items()}
+
+
+def tickers(account: dict | None) -> dict[str, str]:
+    return {name: ticker for group in markets_in(account).values() for name, ticker in group.items()}
 
 
 def utc(when) -> pd.Timestamp:
@@ -67,7 +85,12 @@ class Market:
 
 
 class Fills:
-    """Order prices, kept once known so they never change."""
+    """Order prices, kept once known so they never change.
+
+    Shares are the exception. After a split or a dividend, Yahoo rewrites every earlier price, so a kept one has to move with
+    them. Each is saved with an earlier close, and moves by as much as that close has.
+    """
+    BACK = 5               # closes before the order, because the newest ones can get small corrections
 
     def __init__(self, kept: dict):
         self.kept, self.new = kept, False
@@ -75,11 +98,16 @@ class Fills:
     def get(self, name: str, market: Market, when: pd.Timestamp) -> tuple[pd.Timestamp, float] | None:
         key = f"{name}|{when.isoformat()}"
         if key in self.kept:
-            at, price = self.kept[key]
+            at, price, *earlier = self.kept[key]
+            if earlier and pd.Timestamp(earlier[0]) in market.daily.index:
+                moved = float(market.daily[pd.Timestamp(earlier[0])]) / earlier[1]
+                price *= moved if abs(moved - 1) > 1e-4 else 1
             return utc(at), price
         got = market.fill(when)
         if got:
-            self.kept[key], self.new = [got[0].isoformat(), got[1]], True
+            earlier = market.daily[market.daily.index.tz_localize("UTC") + SETTLED <= got[0]].iloc[:-self.BACK]
+            shares = kind_of(name) == "Shares" and len(earlier)
+            self.kept[key], self.new = [got[0].isoformat(), got[1], *([str(earlier.index[-1].date()), float(earlier.iloc[-1])] if shares else [])], True
         return got
 
 
@@ -151,8 +179,10 @@ def stints(sides: np.ndarray) -> list[tuple[int, int | None, float]]:
 def rules_trades(name: str, market: Market, fills: Fills, account: dict) -> list[dict]:
     """The rule joins everything it's already in when the account opens, and then takes every new signal."""
     opened, out = utc(account["opened"]), []
-    if KIND[name] != "Commodities":                          # accounts opened before these were added get them from then on
+    if kind_of(name) != "Commodities":                       # accounts opened before these were added get them from then on
         opened = max(opened, ADDED)
+    if name in (account.get("extra") or {}):
+        opened = max(opened, utc(account["extra"][name]["added"]))
     for seen, change, way in stints(simple.side(market.daily, line=account["line"]).to_numpy()):
         leave = None if change is None else market.settled_at(change)
         if leave is None or leave > opened:
@@ -161,11 +191,13 @@ def rules_trades(name: str, market: Market, fills: Fills, account: dict) -> list
 
 
 def your_trade(market: Market, fills: Fills, account: dict, order: dict) -> dict:
-    """One trade you took. It ends when you say so, when your take profit is hit, or when the rule changes its mind."""
+    """One trade you took. It ends when you say so, when your take profit is hit, or when the rule changes its mind.
+
+    The rule can't end one that was your own idea."""
     made, times = utc(order["made"]), market.daily.index.tz_localize("UTC") + SETTLED
     sides = simple.side(market.daily, line=account["line"]).to_numpy()
     changed = np.flatnonzero((sides != order["side"]) & (times > made))
-    leave = [times[changed[0]]] if len(changed) else []
+    leave = [times[changed[0]]] if len(changed) and not order.get("own") else []
     leave += [utc(order["out"])] if order.get("out") else []
     half = utc(order["half"]) if order.get("half") else None
     return trade(order["market"], market, fills, account, order["side"], made, min(leave, default=None), half, account["target"] / simple.WORTH * normal_month_worth(account))
@@ -190,18 +222,20 @@ def results(markets: dict[str, Market], account: dict, now: pd.Timestamp) -> dic
     you, theirs = (curve(t, opened, now, account["pot"]) for t in (yours, rule))
     return {"yours": yours, "rule_trades": rule, "curves": pd.DataFrame({"you": you, "rule": theirs}).sort_index().ffill(), "you": float(you.iloc[-1]),
             "rule": float(theirs.iloc[-1]), "costs": sum(t["costs"] for t in yours), "rule_costs": sum(t["costs"] for t in rule), "changed": fills.new,
-            "missing": sorted(set(MARKETS) - set(markets))}
+            "picks": float(sum(t["profit"] for t in yours if not t.get("own"))), "own": float(sum(t["profit"] for t in yours if t.get("own"))),
+            "missing": sorted(set(tickers(account)) - set(markets))}
 
 
 def by_kind(r: dict) -> list[dict]:
-    """What each kind of market has made so far, for you and for the rule. Adds up to exactly the two accounts."""
-    total = lambda trades, kind: float(sum(t["profit"] for t in trades if KIND[t["market"]] == kind))
-    return [{"kind": kind, "you": total(r["yours"], kind), "rule": total(r["rule_trades"], kind)} for kind in KINDS]
+    """What each kind of market has made: your picks from the rule's trades, your own ideas, and the rule. Adds up to exactly the two accounts."""
+    total = lambda trades, kind: float(sum(t["profit"] for t in trades if kind_of(t["market"]) == kind))
+    picks, own = ([t for t in r["yours"] if bool(t.get("own")) == mine] for mine in (False, True))
+    return [{"kind": kind, "picks": total(picks, kind), "own": total(own, kind), "rule": total(r["rule_trades"], kind)} for kind in KINDS]
 
 
 def answers(name: str, reading: dict, account: dict) -> list[dict]:
     """What you've said about the trade the rule is in now, oldest first."""
-    return [o for o in account["orders"] if o["market"] == name and o["side"] == reading["side"] and utc(o["made"]) >= utc(reading["since"]) + SETTLED]
+    return [o for o in account["orders"] if o["market"] == name and not o.get("own") and o["side"] == reading["side"] and utc(o["made"]) >= utc(reading["since"]) + SETTLED]
 
 
 def standing(name: str, reading: dict, account: dict, r: dict) -> tuple[str, dict | None]:
@@ -211,8 +245,17 @@ def standing(name: str, reading: dict, account: dict, r: dict) -> tuple[str, dic
         return "Your call", None
     if not said[-1]["took"]:
         return "Skipped", None
-    t = next(t for t in r["yours"] if t["market"] == name and t["made"] == said[-1]["made"])
-    return {"Waiting for a price": "Order in", "Open": t.get("half") or "In", "Getting out": "Getting out"}.get(t["status"], "Out"), t
+    t = next(t for t in r["yours"] if t["market"] == name and t["made"] == said[-1]["made"] and not t.get("own"))
+    return state(t), t
+
+
+def state(t: dict) -> str:
+    return {"Waiting for a price": "Order in", "Open": t.get("half") or "In", "Getting out": "Getting out"}.get(t["status"], "Out")
+
+
+def own_idea(name: str, r: dict) -> dict | None:
+    """Your own trade in this market, if there's one on. Only one at a time."""
+    return next((t for t in r["yours"] if t["market"] == name and t.get("own") and state(t) != "Out"), None)
 
 
 def undecided(readings: dict[str, dict], account: dict) -> list[str]:
@@ -220,10 +263,10 @@ def undecided(readings: dict[str, dict], account: dict) -> list[str]:
     return sorted((m for m, r in readings.items() if not answers(m, r, account)), key=lambda m: readings[m]["age"])
 
 
-def open_account(pot: float, fee: float, line: float, cut: float, target: float, now: pd.Timestamp, attempt: int = 1, risk: float = RISK) -> dict:
+def open_account(pot: float, fee: float, line: float, cut: float, target: float, now: pd.Timestamp, attempt: int = 1, risk: float = RISK, extra: dict | None = None) -> dict:
     """Settings are locked from here until the simulation ends."""
     return {"pot": pot, "fee": fee, "line": line, "cut": cut, "target": target, "risk": risk, "opened": now.isoformat(), "attempt": attempt, "locked": True,
-            "orders": [], "fills": {}}
+            "extra": dict(extra or {}), "orders": [], "fills": {}}
 
 
 def locked(account: dict | None) -> bool:
@@ -237,4 +280,4 @@ def record(account: dict, r: dict, now: pd.Timestamp) -> dict | None:
     if not traded:
         return None
     return {k: account.get(k, RISK) for k in ("pot", "fee", "line", "cut", "target", "risk", "opened")} | {
-        "ended": now.isoformat(), "you": round(r["you"], 2), "rule": round(r["rule"], 2), "trades": len(traded)}
+        "ended": now.isoformat(), "you": round(r["you"], 2), "rule": round(r["rule"], 2), "own": round(r["own"], 2), "trades": len(traded)}

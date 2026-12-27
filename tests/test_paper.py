@@ -106,11 +106,11 @@ def test_equities_and_bonds_join_an_account_that_was_already_open():
     a = account(orders=[order(), order(market="S&P 500", made="2026-12-27T15:00Z"), order(market="UK gilts", made="2026-12-29T10:00Z")])
     r = paper.results(everything, a, now)
     first = {t["market"]: t["in"] for t in r["rule_trades"]}
-    assert len(first) == 22 and set(first.values()) == {first["Gold"]} and not r["missing"]             # nobody gets a head start
+    assert len(first) == 36 and set(first.values()) == {first["Gold"]} and not r["missing"]             # nobody gets a head start
     assert all(utc >= paper.ADDED for utc in (pd.Timestamp(k.split("|")[1]) for k in a["fills"] if not k.startswith(tuple(paper.KINDS["Commodities"]))))
     kinds = paper.by_kind(r)
-    assert sum(k["you"] for k in kinds) == pytest.approx(r["you"] - 10_000) and sum(k["rule"] for k in kinds) == pytest.approx(r["rule"] - 10_000)
-    assert all(k["you"] for k in kinds)
+    assert sum(k["picks"] + k["own"] for k in kinds) == pytest.approx(r["you"] - 10_000) and sum(k["rule"] for k in kinds) == pytest.approx(r["rule"] - 10_000)
+    assert [bool(k["picks"]) for k in kinds] == [True, True, False, True]
 
 
 def test_a_new_account_never_joins_before_it_opened():
@@ -138,3 +138,53 @@ def test_the_worst_fall_shown_matches_the_test():
     import json
     from terminal import feeds
     assert paper.WORST == pytest.approx(-json.loads((feeds.DATA / "simple_test.json").read_text())["build"]["fall"] / simple.WORTH, abs=.001)
+
+
+def test_your_own_idea_is_scored_apart_and_the_rule_cant_close_it():
+    m, now = world(jump="2026-12-30")                                                                    # the rule goes from bought to sold
+    a = account(orders=[order(), order(own=True, why="I think it bounces"), order(side=-1.0, own=True, why="I think it falls", out="2026-12-29T10:00Z")])
+    r = paper.results(m, a, now)
+    picked, mine, against = r["yours"]
+    assert picked["status"] == "Closed" and mine["status"] == "Open" and against["status"] == "Closed"
+    assert r["picks"] == pytest.approx(picked["profit"]) and r["own"] == pytest.approx(mine["profit"] + against["profit"])
+    assert r["you"] == pytest.approx(10_000 + r["picks"] + r["own"])
+    only = account(orders=[order(own=True, why="Just a view")])
+    reading = {"Gold": simple.now(world()[0]["Gold"].daily, "Gold")}
+    assert paper.undecided(reading, only) == ["Gold"]                                                    # your own trade doesn't answer the rule's
+    assert paper.own_idea("Gold", paper.results(m, only, now))["why"] == "Just a view" and paper.own_idea("Gold", r)["side"] == 1
+
+
+def test_a_split_or_a_dividend_doesnt_look_like_a_loss():
+    m, now = world()
+    a = account(orders=[order(market="Tesla", out="2027-01-05T10:00Z"), order(market="Tesla", own=True, why="Long term")])
+    before = paper.results({"Tesla": m["Gold"]}, a, now)
+    split = {"Tesla": paper.Market(m["Gold"].daily / 10, m["Gold"].bars / 10)}                           # ten for one, so every price is rewritten
+    after = paper.results(split, a, now)
+    assert not after["changed"] and after["you"] == pytest.approx(before["you"], abs=.01) and after["rule"] == pytest.approx(before["rule"], abs=.01)
+    assert all(len(kept) == 4 for kept in a["fills"].values())
+    futures = account(orders=[order()])
+    paper.results(m, futures, now)
+    assert all(len(kept) == 2 for kept in futures["fills"].values())                                     # futures don't split
+
+
+def test_a_share_you_add_joins_both_from_then():
+    m, now = world()
+    a = account(extra={"Pfizer": {"ticker": "PFE", "added": "2027-01-05T10:00:00+00:00"}})
+    assert paper.tickers(a)["Pfizer"] == "PFE" and "Pfizer" in paper.markets_in(a)["Shares"] and "Pfizer" not in paper.markets_in(None)["Shares"]
+    r = paper.results({"Pfizer": m["Gold"]}, a, now)
+    assert r["rule_trades"][0]["in"][0] == pd.Timestamp("2027-01-05T10:00Z") and "Moderna" in r["missing"] and "Pfizer" not in r["missing"]
+    assert paper.by_kind(r)[2]["rule"] == pytest.approx(r["rule"] - 10_000)
+
+
+def test_a_share_you_add_is_fetched_on_its_own(monkeypatch):
+    import streamlit as st
+    from terminal import feeds, live
+    st.cache_data.clear(), st.cache_resource.clear()
+    asked, days = [], pd.bdate_range(end="2026-12-24", periods=700)
+    monkeypatch.setattr(feeds, "yahoo", lambda t, *a: asked.append(list(t)) or pd.DataFrame({x: np.linspace(90, 110, 700) for x in t}, days))
+    monkeypatch.setattr(feeds, "intraday", lambda t, *a: {})
+    now = pd.Timestamp("2026-12-27T15:00Z")
+    first = live.paper_markets(paper.MARKETS, now)
+    second = live.paper_markets(paper.MARKETS | {"Pfizer": "PFE"}, now)
+    assert len(first) == 36 and set(second) - set(first) == {"Pfizer"} and asked == [list(paper.MARKETS.values()), ["PFE"]]
+    st.cache_data.clear(), st.cache_resource.clear()
