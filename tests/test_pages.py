@@ -297,49 +297,85 @@ def test_old_calls_still_count_and_the_steam_comparison_shows():
     assert not app.exception and "With the steam reading (1 so far)" in text and "at least 10 of each" in text
 
 
-def test_the_fake_money_account(monkeypatch):
+def trading(monkeypatch, names, at):
+    """The trading account page with made-up prices, a clock we control, and a record of what was saved."""
     from terminal import live, paper_box, store
     from test_paper import world
-    saved, at = {}, [pd.Timestamp("2026-12-29T14:01Z")]
+    saved = {}
     monkeypatch.setattr(store, "save_user", lambda user, key, value: bool(saved.update({key: json.loads(json.dumps(value))})) or True)
     monkeypatch.setattr(paper_box, "clock", lambda: at[0])
-    monkeypatch.setattr(live, "paper_markets", lambda markets, now: world(now=now)[0])
-    app = run("simple.py", username="dan", rule_view="Live", rule_settings=[0.65, 0.4, 0])
-    text = lambda: " ".join(m.value for m in app.markdown)
-    assert not app.exception and "a signal at 0.65, out of steam at 40%" in text() and not app.warning
-    app = button(app, "Open the account").click().run()
-    assert not app.exception and saved["paper"]["line"] == 0.65 and "1 waiting" in text() and "joining late" in text()
-    app = button(app, "Take it").click().run()
-    assert not app.exception and "Waiting for a price" in text() and "Nothing to decide" in text() and len(saved["paper"]["orders"]) == 1
-    at[0] = pd.Timestamp("2026-12-30T15:01Z")                                          # come back the next day, on another device
-    app = run("simple.py", username="dan", rule_view="Live", paper=saved["paper"])
-    assert not app.exception and "Open</td>" in text() and saved["paper"]["fills"]
-    app.selectbox(key="paper_manage").set_value(0)
-    app = app.run()
-    app = button(app, "Sell half").click().run()
-    assert not app.exception and saved["paper"]["orders"][0]["half"] and "Selling half" in text()
-    app = button(app, "Get out").click().run()
-    assert not app.exception and saved["paper"]["orders"][0]["out"] and "Getting out" in text()
-    at[0] = pd.Timestamp("2026-12-31T15:00Z")
-    app = run("simple.py", username="dan", rule_view="Live", paper=saved["paper"])
-    assert not app.exception and "Closed</td>" in text()
-    guest = run("simple.py", rule_view="Live")
-    assert not guest.exception and guest.warning
+    monkeypatch.setattr(live, "paper_markets", lambda markets, now: {name: world(now=now)[0]["Gold"] for name in names})
+    return saved
 
 
-def test_the_fake_money_account_with_every_market(monkeypatch):
+def said(app):
+    return " ".join(m.value for m in app.markdown)
+
+
+def test_the_trading_account_from_setup_to_the_end(monkeypatch):
     from algo_lab import paper
-    from terminal import live, paper_box
-    from test_paper import account, world
-    now = pd.Timestamp("2026-12-29T14:01Z")
-    monkeypatch.setattr(paper_box, "clock", lambda: now)
-    monkeypatch.setattr(live, "paper_markets", lambda markets, now: {name: world(now=now)[0]["Gold"] for name in markets})
-    app = run("simple.py", rule_view="Live", paper=account())
-    text = lambda: " ".join(m.value for m in app.markdown)
-    assert not app.exception and "22 waiting" in text() and "Equities" in text() and "S&amp;P 500" in text()
-    app.session_state["paper_kind"] = "Bonds"
+    at = [pd.Timestamp("2026-12-29T14:01Z")]
+    saved = trading(monkeypatch, paper.MARKETS, at)
+    labels = lambda app: [b.label for b in app.button]
+    app = run("trading.py", username="dan", rule_settings=[0.65, 0.4, 0])
+    assert not app.exception and app.select_slider(key="paper_set_line").value == 0.65 and labels(app) == ["Lock in and start"]          # no trading yet
+    app = app.select_slider(key="paper_set_line").set_value(0.8).run()
+    app = app.select_slider(key="paper_set_risk").set_value(0.005).run()
+    assert not app.exception and "£50.00" in said(app) and "of your pot" in said(app) and not saved
+    app = button(app, "Lock in and start").click().run()
+    assert not app.exception and saved["paper"]["line"] == 0.8 and saved["paper"]["risk"] == 0.005 and not app.select_slider and "22 trades waiting" in said(app)
+
+    app.session_state["paper_view"] = "Equities"
     app = app.run()
-    assert not app.exception and len(app.selectbox(key="paper_pick").options) == len(paper.KINDS["Bonds"]) and "yields will fall" in text()
+    assert not app.exception and "S&amp;P 500" in said(app) and "UK gilts" not in said(app) and "joining late" in said(app)
+    app = button(app, "Take it").click().run()
+    assert not app.exception and "Order in" in said(app) and saved["paper"]["orders"][0]["market"] == "S&P 500" and "Cancel" in labels(app)
+    at[0] = pd.Timestamp("2026-12-30T15:01Z")                                          # come back the next day, on another device
+    app = run("trading.py", username="dan", paper=saved["paper"], paper_view="Equities")
+    app.pills[0].set_value("S&P 500")
+    app = app.run()
+    assert not app.exception and "Your trade" in said(app) and saved["paper"]["fills"]
+    app = button(app, "Sell half").click().run()
+    assert not app.exception and "Selling half" in said(app) and "Sell half" not in labels(app)
+    app = button(app, "Get out").click().run()
+    assert not app.exception and "Getting out" in said(app)
+    at[0] = pd.Timestamp("2026-12-31T15:01Z")
+    app = run("trading.py", username="dan", paper=saved["paper"], paper_view="Equities", paper_pick_Equities="S&P 500")
+    app = button(app, "Get back in").click().run()
+    assert not app.exception and len(saved["paper"]["orders"]) == 2 and "Order in" in said(app)
+
+    app = run("trading.py", username="dan", paper=saved["paper"])
+    assert not app.exception and "Closed</td>" in said(app)
+    app = app.checkbox(key="paper_sure").check().run()
+    app = app.button(key="paper_end").click().run()
+    assert not app.exception and saved["paper"] is None and saved["paper_past"][0]["line"] == 0.8 and "Past simulations" in said(app)
+    assert app.select_slider(key="paper_set_line").value == 0.8                       # the sliders are back, where you left them
+
+
+def test_skipping_then_changing_your_mind(monkeypatch):
+    from algo_lab import paper
+    from test_paper import account
+    saved = trading(monkeypatch, paper.MARKETS, [pd.Timestamp("2026-12-29T14:01Z")])
+    app = run("trading.py", username="dan", paper=account(), paper_view="Bonds")
+    app = button(app, "Skip it").click().run()
+    assert not app.exception and "Skipped" in said(app) and "yields will fall" in said(app)
+    app.pills[0].set_value("US 10-year")
+    app = button(app.run(), "Take it after all").click().run()
+    assert not app.exception and [o["took"] for o in saved["paper"]["orders"]] == [False, True]
+
+
+def test_an_account_from_before_the_lock(monkeypatch):
+    from test_paper import account, order
+    trading(monkeypatch, ["Gold"], [pd.Timestamp("2026-12-29T14:01Z")])
+    old = {k: v for k, v in account().items() if k not in ("locked", "risk")} | {"line": 0.65}
+    app = run("trading.py", username="dan", paper=old)
+    assert not app.exception and app.select_slider(key="paper_set_line").value == 0.65               # no trades yet, so still open to change
+    app = run("trading.py", username="dan", paper=old | {"orders": [order()]})
+    assert not app.exception and not app.select_slider and "Locked until you end" in said(app) and "didn't load" in app.warning[0].value
+    app = run("trading.py", username="dan", paper=old | {"orders": [order()]}, paper_view="Bonds")
+    assert not app.exception and "Prices for these" in said(app)
+    guest = run("trading.py")
+    assert not guest.exception and guest.warning
 
 
 def test_entry_point_loads(world):

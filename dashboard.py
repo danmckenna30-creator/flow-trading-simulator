@@ -19,6 +19,7 @@ ui.style()
 signed_in = bool(st.session_state.get("username"))
 pages = [
     st.Page("views/overview.py", title="Overview", default=True),
+    st.Page("views/trading.py", title="Trading account", url_path="trading-account"),
     st.Page("views/rates.py", title="Rates"),
     st.Page("views/risk.py", title="Risk"),
     st.Page("views/commodities.py", title="Commodities"),

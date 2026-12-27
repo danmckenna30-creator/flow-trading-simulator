@@ -14,6 +14,8 @@ from . import momentum, simple
 
 POTS, FEES = [1_000, 5_000, 10_000, 50_000, 100_000], [0.0, 1.0, 2.0, 5.0, 10.0]
 RISK = 0.0025          # a normal month's move on one trade, as a share of the pot
+RISKS = [0.001, 0.0015, 0.0025, 0.0035, 0.005]
+WORST = 194.853         # normal months: the rule's worst fall on 13 commodities before 2015, from the test in NOTES.md
 HOLDING = 0.03         # of the position's size a year, for keeping it open. A guess at a typical figure
 
 # Yahoo's ticker for each market. FTSE 100, DAX and UK gilts are funds that reinvest what they pay out, so nobody misses a dividend.
@@ -81,6 +83,11 @@ class Fills:
         return got
 
 
+def normal_month_worth(account: dict) -> float:
+    """Pounds a normal month's move makes or loses on one trade."""
+    return account.get("risk", RISK) * account["pot"]
+
+
 # ── One trade ──────────────────────────────────────────────────────────────
 
 def value(times: pd.DatetimeIndex, price: np.ndarray, way: float, size: float, fee: float, into: tuple, parts: list[tuple[float, tuple | None]]) -> tuple[np.ndarray, np.ndarray]:
@@ -106,7 +113,7 @@ def trade(name: str, market: Market, fills: Fills, account: dict, way: float, ma
     if into is None:
         return blank | {"status": "Waiting for a price"}
     before = market.daily[market.daily.index.tz_localize("UTC") + SETTLED <= made]
-    size = RISK * account["pot"] / simple.normal_month(before)[-1]
+    size = normal_month_worth(account) / simple.normal_month(before)[-1]
     fee = account["fee"]
     first = fills.get(name, market, half) if half is not None and (leave is None or half < leave) else None
 
@@ -161,7 +168,7 @@ def your_trade(market: Market, fills: Fills, account: dict, order: dict) -> dict
     leave = [times[changed[0]]] if len(changed) else []
     leave += [utc(order["out"])] if order.get("out") else []
     half = utc(order["half"]) if order.get("half") else None
-    return trade(order["market"], market, fills, account, order["side"], made, min(leave, default=None), half, account["target"] * RISK * account["pot"] / simple.WORTH)
+    return trade(order["market"], market, fills, account, order["side"], made, min(leave, default=None), half, account["target"] / simple.WORTH * normal_month_worth(account))
 
 
 def curve(trades: list[dict], opened: pd.Timestamp, now: pd.Timestamp, pot: float) -> pd.Series:
@@ -192,12 +199,42 @@ def by_kind(r: dict) -> list[dict]:
     return [{"kind": kind, "you": total(r["yours"], kind), "rule": total(r["rule_trades"], kind)} for kind in KINDS]
 
 
+def answers(name: str, reading: dict, account: dict) -> list[dict]:
+    """What you've said about the trade the rule is in now, oldest first."""
+    return [o for o in account["orders"] if o["market"] == name and o["side"] == reading["side"] and utc(o["made"]) >= utc(reading["since"]) + SETTLED]
+
+
+def standing(name: str, reading: dict, account: dict, r: dict) -> tuple[str, dict | None]:
+    """Where you are with the trade the rule is in now, and your latest trade in it."""
+    said = answers(name, reading, account)
+    if not said:
+        return "Your call", None
+    if not said[-1]["took"]:
+        return "Skipped", None
+    t = next(t for t in r["yours"] if t["market"] == name and t["made"] == said[-1]["made"])
+    return {"Waiting for a price": "Order in", "Open": t.get("half") or "In", "Getting out": "Getting out"}.get(t["status"], "Out"), t
+
+
 def undecided(readings: dict[str, dict], account: dict) -> list[str]:
     """Trades the rule is in that you haven't taken or skipped yet. The newest signal is first."""
-    def answered(m, r):
-        return any(o["market"] == m and o["side"] == r["side"] and utc(o["made"]) >= utc(r["since"]) + SETTLED for o in account["orders"])
-    return sorted((m for m, r in readings.items() if not answered(m, r)), key=lambda m: readings[m]["age"])
+    return sorted((m for m, r in readings.items() if not answers(m, r, account)), key=lambda m: readings[m]["age"])
 
 
-def open_account(pot: float, fee: float, line: float, cut: float, target: float, now: pd.Timestamp, attempt: int = 1) -> dict:
-    return {"pot": pot, "fee": fee, "line": line, "cut": cut, "target": target, "opened": now.isoformat(), "attempt": attempt, "orders": [], "fills": {}}
+def open_account(pot: float, fee: float, line: float, cut: float, target: float, now: pd.Timestamp, attempt: int = 1, risk: float = RISK) -> dict:
+    """Settings are locked from here until the simulation ends."""
+    return {"pot": pot, "fee": fee, "line": line, "cut": cut, "target": target, "risk": risk, "opened": now.isoformat(), "attempt": attempt, "locked": True,
+            "orders": [], "fills": {}}
+
+
+def locked(account: dict | None) -> bool:
+    """Accounts opened before there was a lock count as locked once a trade was taken."""
+    return bool(account) and account.get("locked", any(o["took"] for o in account["orders"]))
+
+
+def record(account: dict, r: dict, now: pd.Timestamp) -> dict | None:
+    """What to keep when a simulation ends. None if nothing of yours ever went through, because then there's nothing to learn from it."""
+    traded = [t for t in r["yours"] if t["path"] is not None]
+    if not traded:
+        return None
+    return {k: account.get(k, RISK) for k in ("pot", "fee", "line", "cut", "target", "risk", "opened")} | {
+        "ended": now.isoformat(), "you": round(r["you"], 2), "rule": round(r["rule"], 2), "trades": len(traded)}

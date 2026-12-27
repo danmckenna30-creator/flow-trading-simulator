@@ -650,6 +650,16 @@ Equities and bonds, Dan's idea, 27 December 2026. Written before seeing any resu
 - More trades at the same size means more at risk in total, and the six equity markets often fall together.
 - Moves in the exchange rate are ignored, as they already were for commodities.
 
+Its own page, Dan's idea, 27 December 2026 (`views/trading.py`):
+
+- Settings can change freely until he locks them in. Trading only opens after that, and they stay fixed until he ends the simulation. The clock
+  for both accounts starts at the lock. An account from before this counts as locked if he'd taken a trade in it.
+- Trade size is now a setting, from 0.1% to 0.5% of the pot for a normal month's move. The page shows what the rule's worst fall before 2015
+  (194,853 pounds at 1,000 a normal month) would be at that size. At 0.5% that's nearly the whole pot, so it doesn't go higher.
+- He can join a trade after skipping it, or get back in after getting out, while the rule is still in it. It goes through at the next price like
+  any other order, so it can't use a price that's gone.
+- Every ended simulation where he traded is kept with its settings. The more there are, the more likely one looks good by luck.
+
 ## Later
 
 - Dan's idea: estimate fair value before the official number is known, and trade on the gap. The Bank's yield is a record of

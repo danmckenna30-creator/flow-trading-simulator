@@ -4,7 +4,7 @@ import pandas as pd
 import streamlit as st
 
 from algo_lab import simple
-from terminal import feeds, live, paper_box, replay, store, ui
+from terminal import feeds, live, replay, store, ui
 
 S = st.session_state
 S.setdefault("rule_calls", [])        # practice: [case, took, out, helper, line, cut, half, target]. Older ones are shorter
@@ -65,7 +65,9 @@ ui.page("You vs the rule", f"{len(mine)} of {len(cases)} practice signals")
 ui.read("The rule watches momentum and says buy or sell. You decide whether to take it, and when to get out. Then we see who did better.")
 if not user:
     ui.source("You're a guest, so your calls disappear when you close this page. Sign in to keep them.")
-view = st.segmented_control("View", ["Practice", "Live", "Scores", "The test"], default="Practice", label_visibility="collapsed", key="rule_view") or "Practice"
+if S.get("rule_view") == "Live":                       # it moved to its own page
+    S["rule_view"] = "Practice"
+view = st.segmented_control("View", ["Practice", "Scores", "The test"], default="Practice", label_visibility="collapsed", key="rule_view") or "Practice"
 
 # ── Practice ───────────────────────────────────────────────────────────────
 
@@ -165,11 +167,6 @@ if view == "Practice":
     ui.source("All before 2015. The more settings you try, the more likely one looks great by luck, so the bar goes up each time. "
               "Nothing here checks the steam or take profit results against luck.")
 
-# ── Live ───────────────────────────────────────────────────────────────────
-
-elif view == "Live":
-    paper_box.show(line, cut, target)
-
 # ── Scores ─────────────────────────────────────────────────────────────────
 
 elif view == "Scores":
@@ -187,7 +184,7 @@ elif view == "Scores":
             ui.source("If the half you kept does better, you're taking profit too soon. Give it about 20 trades, because one huge winner can swing it.")
     else:
         ui.read("Play a few practice signals first.")
-    ui.source("Your fake money account keeps its own score on the Live tab.")
+    ui.source("The Trading account page runs this rule with the real markets, and keeps its own score.")
 
 # ── The test ───────────────────────────────────────────────────────────────
 

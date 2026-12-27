@@ -117,3 +117,24 @@ def test_a_new_account_never_joins_before_it_opened():
     m, now = world()
     late = paper.open_account(10_000, 2.0, .5, 0.0, 0, pd.Timestamp("2027-01-05T10:00Z"))
     assert {t["in"][0] for t in paper.results({"DAX": m["Gold"], "Gold": m["Gold"]}, late, now)["rule_trades"]} == {pd.Timestamp("2027-01-05T10:00Z")}
+
+
+def test_trade_size_is_a_setting():
+    m, now = world()
+    a, b = (paper.results(m, account(orders=[order()], fee=0.0, risk=x), now)["yours"][0] for x in (.0025, .005))
+    assert b["size"] == pytest.approx(2 * a["size"]) and b["profit"] == pytest.approx(2 * a["profit"])
+
+
+def test_what_is_kept_when_it_ends():
+    m, now = world()
+    a = account(orders=[order()])
+    kept = paper.record(a, paper.results(m, a, now), now)
+    assert kept["trades"] == 1 and kept["line"] == .5 and kept["you"] == round(paper.results(m, a, now)["you"], 2)
+    a = account(orders=[order(took=False)])
+    assert paper.record(a, paper.results(m, a, now), now) is None                                        # only the rule traded
+
+
+def test_the_worst_fall_shown_matches_the_test():
+    import json
+    from terminal import feeds
+    assert paper.WORST == pytest.approx(-json.loads((feeds.DATA / "simple_test.json").read_text())["build"]["fall"] / simple.WORTH, abs=.001)
