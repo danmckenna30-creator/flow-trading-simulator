@@ -541,6 +541,13 @@ def test_what_the_search_box_does_with_what_you_type(monkeypatch):
     assert went == ["GC=F", None, "DELL", None, "BARC.L", None, "BARC.L", None, "bar", "Palantir", None]
 
 
+def test_the_script_that_moves_you_around():
+    from terminal.paper_box import moved
+    assert "scrollTo(0, 0)" in moved("DELL", "") and "popstate" in moved("DELL", "") and "DELL" not in moved("DELL", "")       # the address never gets into the script
+    assert ".st-key-go_movers_DELL" in moved("", "go_movers_DELL") and "popstate" not in moved("", "go_movers_DELL")
+    assert moved("", "x');alert(1)//") == "" and moved("", "") == ""
+
+
 def test_shares_you_added_last_time(monkeypatch):
     listed(monkeypatch)
     before = {"pot": 10_000, "fee": 2.0, "risk": .0025, "line": .5, "cut": 0.0, "target": 0, "extra": {"Pfizer": {"ticker": "PFE", "added": "2026-12-28T10:00:00+00:00", "rule": False}}}

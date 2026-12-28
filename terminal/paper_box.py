@@ -179,16 +179,33 @@ def rows(where: str, heads: list[str], items: list[tuple[str, str, list]]):
             st.button(label, key=spot, type="tertiary", width="stretch", on_click=go, args=(ticker, spot))
 
 
+PHONE_BACK = """if (window.parent !== window) {
+  if (!window.marketBack) {
+    window.marketBack = true;
+    window.addEventListener('popstate', () => setTimeout(() => document.querySelector('.st-key-paper_back button')?.click(), 700));
+  }
+  history.pushState({market: 1}, '');
+}"""
+
+
+def moved(here: str, spot: str) -> str:
+    """The script for when a page opens or closes: go to the top, or back to the same row.
+
+    On the live site the app sits inside another page, so the phone's back button changes the address without telling the app.
+    There, going back presses the Back button for you. The wait is so Streamlit has dealt with the address first.
+    """
+    if here:
+        return "document.querySelector('[data-testid=\"stMain\"]')?.scrollTo(0, 0); " + PHONE_BACK
+    return f"document.querySelector('.st-key-{spot}')?.scrollIntoView({{block: 'center'}})" if re.fullmatch(r"[\w-]+", spot) else ""
+
+
 def scroll():
     """Go to the top when a page opens, and back to the same row after it."""
     here = st.query_params.get("market", "")
     if S.get("paper_here", "") == here:
         return
-    S["paper_here"], spot = here, S.get("paper_spot") or ""
-    move = "document.querySelector('[data-testid=\"stMain\"]')?.scrollTo(0, 0)" if here or not re.fullmatch(r"[\w-]+", spot) else \
-        f"document.querySelector('.st-key-{spot}')?.scrollIntoView({{block: 'center'}})"
-    S["paper_moves"] = S.get("paper_moves", 0) + 1                    # so the browser sees a new script each time
-    st.html(f"<script>/* {S['paper_moves']} */ setTimeout(() => {move}, 60)</script>", unsafe_allow_javascript=True)
+    S["paper_here"], S["paper_moves"] = here, S.get("paper_moves", 0) + 1              # counted so the browser sees a new script each time
+    st.html(f"<script>/* {S['paper_moves']} */ setTimeout(() => {{ {moved(here, S.get('paper_spot') or '')} }}, 60)</script>", unsafe_allow_javascript=True)
 
 
 # ── The search box ─────────────────────────────────────────────────────────
