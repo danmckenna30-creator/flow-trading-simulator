@@ -11,6 +11,7 @@ before editing.
 - `terminal/live.py` caches the feeds for pages. `ui.py` is the shared look. `ai.py` is the only place that calls OpenAI.
 - `terminal/account.py` is the welcome screen, sign-in and "Remember me". `dashboard.py` shows it before anything else.
 - `views/` has one short file per page. Pages show results. They don't do the maths.
+- An algo that's done goes in `algo_lab/finished.py`, which lists it on Finished experiments and takes its page out of the menu.
 - `data/` holds stored yield history and written content.
 - `algo_lab/` holds the algos, in plain Python. One file and one page each, so they stay separate (`trend.py` and
   `views/trend.py`). `NOTES.md` there says what is being built, what was decided before seeing results, and what is next.

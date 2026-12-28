@@ -1,0 +1,54 @@
+"""The experiments that are done: what each one asked, how it went and what it taught us. Newest first.
+
+The numbers come from the stored results. Each one's own page has the full story and works everything out again."""
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+from . import auction_trade, crowd, momentum
+
+DATA = Path(__file__).resolve().parents[1] / "data"
+
+
+@dataclass(frozen=True)
+class Experiment:
+    name: str
+    page: str            # its file in views/
+    path: str            # its address
+    asked: str
+    passed: bool
+    found: str
+    learned: str
+    tracking: str = ""   # what's still going on, if anything is
+
+
+def _stored(name: str) -> dict:
+    return json.loads((DATA / f"{name}.json").read_text(encoding="utf-8"))
+
+
+def experiments() -> list[Experiment]:
+    rides, score = _stored("crowd_test")["early"], _stored("momentum_test")["build"]
+    fresh = _stored("levels_test")["fresh"]
+    best = rides["ways"][rides["picked"]]
+    look = auction_trade.LOOK_BACK
+    return [
+        Experiment("Crowd", "crowd.py", "crowd", "When small investors pile into a share for no clear reason, can you ride it up and get off before it falls?",
+                   crowd.passed(best), f"Across {rides['rides']:,} rides, even the best way of getting off lost {abs(best['average']):.1f}% a time.",
+                   "Most of the loss was trading costs. Once you can see the crowd, there isn't enough left to pay for getting in and out."),
+        Experiment("Momentum", "momentum.py", "momentum", "Can you tell a price move with a good reason behind it from people just chasing?",
+                   momentum.passed(score), f"Betting against the chasing lost {abs(score['percent']):.1f}% on an average bet, over {score['bets']} bets.",
+                   "It mistook a US drought for people chasing. Stories that build slowly look like chasing if you only know the dates of scheduled news."),
+        Experiment("Auctions", "auctions.py", "auctions", "Do bonds get cheaper before a government auction, so you could sell first and buy back on the day?",
+                   False, "US yields did rise into auctions, but not by enough to be sure of a profit after costs. In gilts there was nothing.",
+                   "A pattern can be there and still not pay. Trying it on a second country is what showed it could be luck.",
+                   f"Still being tracked with practice money. First look back is after the {look:%B %Y} auction."),
+        Experiment("Levels", "levels.py", "levels", "Can you work out where trend funds have to trade, and get there just before them?",
+                   fresh["ways"]["Big switches only"]["beats"] >= .95 and fresh["chance_of_nothing"] < .05,
+                   "The map of where they trade works. But on markets we hadn't looked at, prices did nothing when they got there.",
+                   "Knowing what big players will do isn't the same as making money from it. It looked good until the fair test."),
+        Experiment("Trend algo", "trend.py", "trend", "Can filtering out the noise make money in 10-year gilts?",
+                   False, "It beat buying and holding in its final exam, but the profit was small enough to be luck.",
+                   "One burst around the 2022 mini-budget did the work. One good patch isn't an edge."),
+    ]
