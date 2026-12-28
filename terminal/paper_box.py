@@ -54,11 +54,11 @@ def hours(ticker: str) -> str:
     return " This one trades from 8am to 4:30pm." if ticker.endswith(".L") else " This one only trades in the daytime." if "." in ticker else " This one trades from 2:30pm to 9pm, UK time."
 
 
-def order(market: str, side: float, took: bool, ticker: str = "", **own):
+def order(market: str, side: float, took: bool, ticker: str = "", size: float = 1.0, **own):
     """ticker is for a share that isn't in the account yet. The rule only joins you in it if you're taking the rule's trade."""
     if ticker:
         paper.add(S["paper"], market, ticker, clock(), rule=not own)
-    S["paper"]["orders"].append({"market": market, "side": side, "made": clock().isoformat(), "took": took, "half": None, "out": None, **own})
+    S["paper"]["orders"].append({"market": market, "side": side, "made": clock().isoformat(), "took": took, "half": None, "out": None, "size": size, **own})
     save()
     st.rerun()
 
@@ -100,14 +100,14 @@ def slider(name: str, label: str, options: list, show, tip: str):
 def setup(markets: dict):
     d = draft()
     if st.query_params.get("market"):
-        market_page(st.query_params["market"], d, None, markets, {m: simple.now(x.daily, m, d["line"], d["cut"]) for m, x in markets.items()})
+        market_page(st.query_params["market"], d, None, markets, {m: paper.reading(m, x, d) for m, x in markets.items()})
         return
     ui.section("Set it up", "Change these as much as you like. Nothing starts until you lock them in")
     if not S.get("username"):
         st.warning("Sign in before you start. As a guest, the account is gone as soon as you close this page.")
     slider("pot", "Your pot", paper.POTS, lambda x: f"£{x:,}", "How much fake money you start with.")
-    slider("risk", "How big each trade is, as a share of your pot", paper.RISKS, lambda x: f"{x:.2%}",
-           "What a normal month's move makes or loses you on one trade. Every trade is sized to match, so a calm bond and a wild commodity count the same.")
+    slider("risk", "How big a normal trade is, as a share of your pot", paper.RISKS, lambda x: f"{x:.2%}",
+           "What a normal month's move makes or loses you on one trade. Every trade is sized to match, so a calm bond and a wild commodity count the same. You can still go smaller or bigger on any one trade.")
     slider("fee", "Fee every time you trade", paper.FEES, lambda x: f"£{x:.0f}", "Paid when you get in, when you sell half and when you get out.")
     slider("line", "How big a move causes a signal", simple.LINES, lambda x: f"{x:.2f}", "1.00 is a normal year's move. Lower gives more signals, sooner. Higher gives fewer, later.")
     slider("cut", "How slow counts as out of steam, as a share of the usual pace", simple.CUTS, lambda x: f"{x:.0%}",
@@ -122,7 +122,7 @@ def setup(markets: dict):
     ui.section("What the rule says today", "This changes as you move the sliders. Tap one to open it")
     kind = choice("Kind", list(paper.KINDS), "paper_preview")
     group = {m: t for m, t in paper.markets_in(d)[kind].items() if m in markets}
-    readings = {m: simple.now(markets[m].daily, m, d["line"], d["cut"]) for m in group}
+    readings = {m: paper.reading(m, markets[m], d) for m in group}
     rows("setup", ["Market", "Rule says", "Steam", "Since"], [(t, m, [rule_word(readings[m]), (readings[m]["steam"], "quiet"), (f"{readings[m]['since']:%d %b %y}" if readings[m]["side"] else "–", "quiet")]) for m, t in group.items()])
     if kind == "Equities" and d["extra"]:
         keep = st.multiselect("Shares you added last time", list(d["extra"]), default=list(d["extra"]), key="paper_keep")
@@ -252,7 +252,7 @@ def search(account: dict):
 # ── Once it's locked ───────────────────────────────────────────────────────
 
 def running(account: dict, markets: dict, now: pd.Timestamp):
-    readings = {m: simple.now(x.daily, m, account["line"], account["cut"]) for m, x in markets.items()}
+    readings = {m: paper.reading(m, x, account) for m, x in markets.items()}
     r = paper.results(markets, account, now)
     if r["changed"]:
         save()
@@ -274,7 +274,7 @@ def running(account: dict, markets: dict, now: pd.Timestamp):
 def overview(account: dict, r: dict, markets: dict, readings: dict):
     pot, opened, code = account["pot"], pd.Timestamp(account["opened"]), paper.tickers(account)
     ui.section("How you're doing", f"Started {opened:%d %B %Y} with £{pot:,}" + (f". Simulation {account['attempt']}" if account["attempt"] > 1 else ""))
-    percent, judged = lambda x: f"{(x / pot - 1) * 100:+.2f}%", r["picks"] + pot - r["rule"]
+    percent = lambda x: f"{(x / pot - 1) * 100:+.2f}%"
     ui.strip([("You", money(r["you"]), percent(r["you"]), ui.tone(round(r["you"] - pot, 2))), ("The rule", money(r["rule"]), percent(r["rule"]), ui.tone(round(r["rule"] - pot, 2)))])
     if any(t["path"] is not None for t in r["rule_trades"]):            # nothing to draw until the first price comes in
         frame = r["curves"].rename(columns={"you": "You", "rule": "The rule"})
@@ -303,7 +303,8 @@ def overview(account: dict, r: dict, markets: dict, readings: dict):
 
     ui.section("Where it came from", "Everything made so far, after costs")
     ui.table([{"Type": k["kind"], "Your picks": gain(k["picks"]), "Own ideas": gain(k["own"]), "The rule": gain(k["rule"])} for k in paper.by_kind(r)], tones=("Your picks", "Own ideas", "The rule"))
-    ui.strip([("Your judgement", gain(judged)[0], "your picks, less the rule", ui.tone(round(judged, 2))), ("Costs so far", money(r["costs"]), f"the rule {money(r['rule_costs'])}")])
+    ui.strip([("Your judgement", gain(r["judgement"])[0], "your picks at normal size, less the rule", ui.tone(round(r["judgement"], 2))),
+              ("Your sizing", gain(r["sizing"])[0], "from going smaller or bigger", ui.tone(round(r["sizing"], 2))), ("Costs so far", money(r["costs"]), f"the rule {money(r['rule_costs'])}")])
     newest = max(x.marks().index[-1] for x in markets.values())
     ui.source(f"Newest price: {newest.tz_convert('Europe/London'):%A %d %B, %H:%M}. " + ("Updates every minute while this page is open, about ten minutes behind the market."
               if clock() - newest < pd.Timedelta(hours=1) else "The markets look shut right now. Most open late on Sunday evening and close on Friday evening, UK time."))
@@ -313,7 +314,7 @@ def overview(account: dict, r: dict, markets: dict, readings: dict):
     with st.expander("Your settings"):
         ui.table([{"Setting": "How big a move causes a signal", "Locked at": f"{account['line']:.2f}"}, {"Setting": "Out of steam", "Locked at": f"{account['cut']:.0%} of the usual pace"},
                   {"Setting": "Take profit", "Locked at": money(target / simple.WORTH * paper.normal_month_worth(account)) if target else "Off"},
-                  {"Setting": "A normal month on each trade", "Locked at": money(paper.normal_month_worth(account))}, {"Setting": "Fee every time you trade", "Locked at": money(account["fee"])}])
+                  {"Setting": "A normal month on a normal size trade", "Locked at": money(paper.normal_month_worth(account))}, {"Setting": "Fee every time you trade", "Locked at": money(account["fee"])}])
         ui.source("Locked until you end the simulation.")
     with st.expander("How this works"):
         ui.source("You and the rule started together with the same pot. It takes every trade in its markets, and you take the ones you want. You can also trade your own ideas, which are scored apart.")
@@ -329,6 +330,8 @@ def side_word(t: dict) -> tuple[str, str]:
 
 
 def rule_word(r: dict) -> tuple[str, str]:
+    if r.get("new"):
+        return "Too new", "quiet"
     return says(r)[0] if r["side"] else "–", "up" if r["side"] > 0 else "down" if r["side"] else "quiet"
 
 
@@ -436,9 +439,9 @@ def market_page(ticker: str, account: dict, r: dict | None, markets: dict, readi
         with st.spinner("Loading its prices"):
             market = live.paper_markets({name: ticker}, clock()).get(name)
         if market is None:
-            ui.read(f"{name} can't be used. Either its prices didn't load, or there's under two and a half years of them, which is what the rule needs.")
+            ui.read(f"{name} can't be shown right now. Either its prices didn't load, or it only just started trading. Try again later.")
             return
-        reading = simple.now(market.daily, name, account["line"], account["cut"])
+        reading = paper.reading(name, market, account)
 
     listed = live.movers()["shares"].get(ticker)
     in_index = listed["index"] if listed else ""
@@ -449,19 +452,23 @@ def market_page(ticker: str, account: dict, r: dict | None, markets: dict, readi
     company = not (ticker in paper.MARKETS.values() and not listed)                 # indexes, funds and futures don't have profit forecasts
     forecast = (listed.get("forecast") if listed else live.forecast(ticker)) if company else None
     backed = analysts.label(forecast, reading["side"]) if company else None
-    words, sure = summary(reading, backed)
-    ui.verdict(says(reading)[0], words, "up" if reading["side"] > 0 else "down" if reading["side"] else "", sure)
+    if market.new:
+        ui.verdict("TOO NEW", f"Its prices only start on {market.daily.index[0]:%d %B %Y}. The rule needs about two and a half years of them, so it won't have a view until around {market.ready(paper.ENOUGH_DAYS):%B %Y}.", "", False)
+    else:
+        words, sure = summary(reading, backed)
+        ui.verdict(says(reading)[0], words, "up" if reading["side"] > 0 else "down" if reading["side"] else "", sure)
 
-    signals = simple.past(market.daily, account["line"])
+    signals = [] if market.new else simple.past(market.daily, account["line"])
     secret = paper.kind_of(name) == "Commodities"                      # NOTES.md, section 9: how these did since 2015 is locked
-    year_ago = market.daily.index[-simple.LOOKBACK]
+    year_ago = market.daily.index[-min(simple.LOOKBACK, len(market.daily))]
     mine = [t for t in r["yours"] if t["market"] == name and t["took"]] if r else []
     price_chart(market, [x for x in signals if x["since"] >= year_ago] if secret else signals, mine)
     move = lambda n: (float(price.iloc[-1]) / float(market.daily.iloc[-1 - n]) - 1) * 100 if len(market.daily) > n else None
-    ui.strip([(label, f"{x:+.1f}%", "", ui.tone(round(x, 1))) for label, x in (("1 month", move(21)), ("3 months", move(63)), ("1 year", move(252)), ("5 years", move(1260))) if x is not None], tight=True)
+    ui.strip([(label, f"{x:+.1f}%", "", ui.tone(round(x, 1))) for label, x in (("1 month", move(21)), ("3 months", move(63)), ("1 year", move(252)), ("5 years", move(1260)), ("Since start", move(len(market.daily) - 1) if market.new else None)) if x is not None], tight=True)
 
-    ui.section("The checks")
-    checks(reading, backed, forecast)
+    if not market.new:
+        ui.section("The checks")
+        checks(reading, backed, forecast)
     ui.section("Your move")
     if r is None:
         ui.read("Lock in your settings first, then you can trade this.")
@@ -469,7 +476,7 @@ def market_page(ticker: str, account: dict, r: dict | None, markets: dict, readi
         your_move(name, ticker, account, r, market, reading, outside)
     if mine:
         ui.section("Your trades in this", "Newest first")
-        ui.table([{"Trade": "Bought" if t["side"] > 0 else "Sold", "When": f"{pd.Timestamp(t['made']).tz_convert('Europe/London'):%d %b %y}", "Status": t["status"], "Made": gain(t["profit"]) if t["path"] is not None else "–",
+        ui.table([{"Trade": ("Bought" if t["side"] > 0 else "Sold") + sized(t), "When": f"{pd.Timestamp(t['made']).tz_convert('Europe/London'):%d %b %y}", "Status": t["status"], "Made": gain(t["profit"]) if t["path"] is not None else "–",
                    "Why": t.get("why") or "The rule's signal"} for t in reversed(mine)], left=("When", "Status", "Why"), tones=("Made",), hide=("Status",))
     past_signals(signals, year_ago, secret)
 
@@ -553,7 +560,6 @@ def your_move(name: str, ticker: str, account: dict, r: dict, market: paper.Mark
         ui.read(f"You've traded {paper.MOST_ADDED} companies outside the usual list, which is the most one simulation takes. You can look, but not trade.")
         return
     state, t = ("New" if reading["side"] else "No signal", None) if outside else paper.standing(name, reading, account, r)
-    size, worth = paper.normal_month_worth(account) / simple.normal_month(market.daily)[-1], paper.normal_month_worth(account)
     way = "Buy" if reading["side"] > 0 else "Sell"
     if t is not None and t["path"] is not None:
         ui.read({"Out": "You were in this one with the rule, and got out."}.get(state, "You're in this with the rule. It closes by itself if the rule changes its mind."))
@@ -561,27 +567,47 @@ def your_move(name: str, ticker: str, account: dict, r: dict, market: paper.Mark
     elif state in ("Skipped", "Order in"):
         ui.read("You skipped this one." if state == "Skipped" else f"Your order to {way.lower()} is in, and goes through at the next price.")
     if state in ("New", "Own only", "Your call", "Skipped", "Out"):
-        ui.source(f"It'd be about {money(size)}, so a normal month would make or lose you {money(worth)}, and the two fees are {2 * account['fee'] / size:.1%} of it."
+        normal = normal_size(account, market)
+        times = pick_size(normal, f"paper_size_{ticker}")
+        pounds, worth = times * normal, times * paper.normal_month_worth(account)
+        ui.source(f"It'd be about {money(pounds)}, so a normal month would make or lose you {money(worth)}, and the two fees are {2 * account['fee'] / pounds:.1%} of it."
+                  + (" That's more than your whole pot, which in real life means trading with borrowed money." if pounds > account["pot"] else "")
                   + (" Selling means you make money if it falls. You don't need to own it first." if reading["side"] < 0 else ""))
     a = b = st.container(horizontal=True)
     if state in ("New", "Own only", "Your call", "Skipped", "Out"):
         label = {"Out": "Get back in", "Skipped": f"{way} it after all"}.get(state, f"{way} with the rule")
         if a.button(label, type="primary", key="paper_take"):
-            order(name, reading["side"], True, ticker if state in ("New", "Own only") else "")
+            order(name, reading["side"], True, ticker if state in ("New", "Own only") else "", times)
         if state == "Your call" and b.button("Skip it", key="paper_skip"):
             order(name, reading["side"], False)
     elif state == "Getting out":
         ui.read("Your order to get out goes through at the next price.")
     elif state != "No signal":
         leave(t, state, a, b, "paper")
-    ui.source("Orders go through at the first price after you press. If the market's shut, that's when it next opens." + hours(ticker)
-              + (" The rule's account takes this with you, at the same price." if state in ("New", "Own only") else ""))
+    if len(market.daily) >= paper.SIZE_DAYS:
+        ui.source("Orders go through at the first price after you press. If the market's shut, that's when it next opens." + hours(ticker)
+                  + (" The rule's account takes this with you at the same price, always at normal size." if state in ("New", "Own only") else ""))
     own_view(name, account, market, paper.own_idea(name, r), "" if name in paper.tickers(account) else ticker)
+
+
+def normal_size(account: dict, market: paper.Market) -> float:
+    """Pounds in a normal size trade."""
+    return paper.normal_month_worth(account) / float(simple.normal_month(market.daily)[-1])
+
+
+def pick_size(normal: float, key: str) -> float:
+    """How big to go on this one trade. It starts on normal every time."""
+    names = list(paper.SIZES)
+    return paper.SIZES[st.segmented_control("How big?", names, default="Normal", key=key, format_func=lambda n: f"{'½' if n == 'Half' else f'{paper.SIZES[n]:g}'}× £{paper.SIZES[n] * normal:,.0f}") or "Normal"]
+
+
+def sized(t: dict) -> str:
+    return "" if t.get("size", 1) == 1 else next(f", {n.lower()} size" for n, x in paper.SIZES.items() if x == t["size"])
 
 
 def figures(t: dict):
     ui.strip([("Made", gain(t["profit"])[0], "after costs", ui.tone(round(t["profit"], 2))), ("Costs", money(t["costs"]), "so far"),
-              ("Size", money(t["size"]), "bought" if t["side"] > 0 else "sold"), ("Got in", f"{t['in'][0].tz_convert('Europe/London'):%d %b, %H:%M}", f"at {t['in'][1]:,.2f}")])
+              ("Size", money(t["pounds"]), ("bought" if t["side"] > 0 else "sold") + sized(t)), ("Got in", f"{t['in'][0].tz_convert('Europe/London'):%d %b, %H:%M}", f"at {t['in'][1]:,.2f}")])
 
 
 def leave(t: dict, state: str, a, b, key: str):
@@ -614,19 +640,24 @@ def own_view(name: str, account: dict, market: paper.Market, t: dict | None, tic
             leave(t, state, a, b, "own")
         ui.source("The rule won't close this one, so getting out is up to you" + (", unless it hits your take profit." if account["target"] else "."))
         return
-    size = paper.normal_month_worth(account) / simple.normal_month(market.daily)[-1]
+    if len(market.daily) < paper.SIZE_DAYS:
+        ui.read(f"You can look, but not trade it yet. Sizing a trade takes about three months of prices, so it opens up around {market.ready(paper.SIZE_DAYS):%d %B %Y}.")
+        return
+    size = normal_size(account, market)
     worst = float(market.daily.pct_change().tail(simple.LOOKBACK).abs().max())
     with st.expander("Trade your own view instead"):
         ui.source("Buy or sell whatever the rule says. It's scored on its own, and the rule won't close it.")
         with st.form(f"own_{name}", border=False):
             side = st.radio("Which way?", ["Buy", "Sell"], horizontal=True, key=f"own_side_{name}")
+            times = pick_size(size, f"own_size_{name}")
             why = st.text_input("Why?", max_chars=280, placeholder="What do you know, and why isn't it in the price yet?", key=f"own_why_{name}")
             if st.form_submit_button("Trade my view"):
                 if len(why.split()) < 3:
                     st.warning("Write why first. A few words is enough.")
                 else:
-                    order(name, 1.0 if side == "Buy" else -1.0, True, ticker, own=True, why=" ".join(why.split()))
-        ui.source(f"It'd be about {money(size)}. Its biggest move in a day over the last year was {worst:.0%}, and a move like that would be worth {money(size * worst)} at that size.")
+                    order(name, 1.0 if side == "Buy" else -1.0, True, ticker, times, own=True, why=" ".join(why.split()))
+        ui.source(f"Its biggest move in a day over the last year was {worst:.0%}, and a move like that would be worth {money(size * worst)} at normal size."
+                  + (" It's new, so expect bigger surprises than its short past suggests." if market.new else ""))
 
 
 # ── Ending it ──────────────────────────────────────────────────────────────

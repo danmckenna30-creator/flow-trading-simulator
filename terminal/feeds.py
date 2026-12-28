@@ -51,7 +51,13 @@ def share(ticker: str) -> tuple[str, str]:
         info = yf.Ticker(ticker).info
     except Exception:
         info = {}
-    if not info.get("shortName"):
+    if not info.get("shortName"):                # Yahoo often refuses this request, and its search usually still works
+        try:
+            name = next((n for t, n, _ in find(ticker) if t == ticker.upper()), "")
+        except Exception:
+            name = ""
+        if name:
+            return name[:30], ""
         return "", "Couldn't find that one. Check the code on Yahoo Finance. London shares end in .L, like BP.L."
     if info.get("quoteType") not in ("EQUITY", "ETF"):
         return "", "That isn't a share or a fund."

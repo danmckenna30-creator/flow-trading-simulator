@@ -711,6 +711,16 @@ A page for every market, Dan's idea, 28 December 2026:
 - Equities and bonds do show them, up to ten years back. So a future test of the rule on those can't treat these years as unseen. It would need new data.
 - A few signals on one company is mostly luck, and he'll tend to notice the ones where it went well. The page says so.
 
+New companies and trade size, Dan's ideas, 28 December 2026:
+
+- **Too new:** a company with under 600 closes now has a page with its price, chart and moves so far. The rule says nothing about it, even between 253 and 600 closes
+  when a number could be worked out. He can trade his own view once there are 61 closes, because the size comes from the last 60 daily moves.
+- **Size:** each trade of his can be half, normal, double or triple. Normal is what was locked in, and it's the default every time. The rule is always on normal.
+- Take profit scales with the size, so it needs about the same price move whatever he picks.
+- **Scored apart:** "your judgement" is his picks as if every one was normal size, less the rule. "Your sizing" is what going smaller or bigger added or lost, on picks and
+  own ideas. Without that, one lucky triple would look like good picking.
+- Trades from before this count as normal size.
+
 **RECHECK LATER: blending the two.** On hold since 27 December 2026.
 
 - **When:** once 100 backed and 100 not backed signals have done three months. The Score page says so when it happens. At about 70 new signals a month, that's

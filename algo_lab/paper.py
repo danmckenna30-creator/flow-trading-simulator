@@ -28,6 +28,9 @@ KINDS = {"Commodities": {name: ticker for name, (_, ticker) in momentum.MARKETS.
 MARKETS = {name: ticker for group in KINDS.values() for name, ticker in group.items()}
 KIND = {name: kind for kind, group in KINDS.items() for name in group}
 ADDED = pd.Timestamp("2026-12-27T15:00Z")          # when equities and bonds joined. Every market was shut
+SIZES = {"Half": .5, "Normal": 1.0, "Double": 2.0, "Triple": 3.0}         # what you can trade. The rule is always on normal
+ENOUGH_DAYS = 600      # closes the rule needs: a year to look back over, and more so it has a past
+SIZE_DAYS = simple.NOISE_DAYS + 1             # closes needed to size a trade
 MOST_ADDED = 30        # shares of your own choosing. Prices for each are loaded every minute
 SETTLED = pd.Timedelta(hours=23)       # UTC. By then every one of these markets has its closing price
 
@@ -78,6 +81,15 @@ class Market:
         daily = daily[(daily.index.day_of_week < 5) & (daily.index.tz_localize("UTC") + SETTLED <= now)]
         return cls(daily, bars[bars.index <= now].dropna())
 
+    @property
+    def new(self) -> bool:
+        """Too new for the rule to say anything."""
+        return len(self.daily) < ENOUGH_DAYS
+
+    def ready(self, closes: int) -> pd.Timestamp:
+        """Roughly when it'll have this many closes."""
+        return self.daily.index[-1] + pd.Timedelta(days=round((closes - len(self.daily)) * 365 / 252))
+
     def settled_at(self, k: int) -> pd.Timestamp:
         return self.daily.index[k].tz_localize("UTC") + SETTLED
 
@@ -125,6 +137,12 @@ class Fills:
         return got
 
 
+def reading(name: str, market: Market, account: dict) -> dict:
+    """What the rule says now. Nothing at all if the market is too new, even if there's just enough to work out a number."""
+    r = simple.now(market.daily, name, account["line"], account["cut"])
+    return r | {"side": 0.0, "steam": "–", "new": True} if market.new else r
+
+
 def normal_month_worth(account: dict) -> float:
     """Pounds a normal month's move makes or loses on one trade."""
     return account.get("risk", RISK) * account["pot"]
@@ -146,8 +164,8 @@ def value(times: pd.DatetimeIndex, price: np.ndarray, way: float, size: float, f
 
 
 def trade(name: str, market: Market, fills: Fills, account: dict, way: float, made: pd.Timestamp, leave: pd.Timestamp | None, half: pd.Timestamp | None = None,
-          target: float = 0) -> dict:
-    """A trade from the order to now. leave is when the order to get out was made, and half when half was sold."""
+          target: float = 0, times: float = 1.0) -> dict:
+    """A trade from the order to now. times is how many normal sizes it is. leave is when the order to get out was made, and half when half was sold."""
     blank = {"path": None, "costs": 0.0, "half": None, "profit": 0.0}
     into = fills.get(name, market, made)
     if leave is not None and (into is None or leave <= into[0]):
@@ -155,7 +173,7 @@ def trade(name: str, market: Market, fills: Fills, account: dict, way: float, ma
     if into is None:
         return blank | {"status": "Waiting for a price"}
     before = market.daily[market.daily.index.tz_localize("UTC") + SETTLED <= made]
-    size = normal_month_worth(account) / simple.normal_month(before)[-1]
+    size = times * normal_month_worth(account) / simple.normal_month(before)[-1]
     fee = account["fee"]
     first = fills.get(name, market, half) if half is not None and (leave is None or half < leave) else None
 
@@ -172,13 +190,13 @@ def trade(name: str, market: Market, fills: Fills, account: dict, way: float, ma
     out = fills.get(name, market, leave) if leave is not None else None
     marks = market.marks()
     marks = marks[marks.index > into[0]]
-    times = pd.DatetimeIndex([into[0], *marks.index, *([out[0]] if out else []), *([first[0]] if first else [])]).unique().sort_values()
+    at = pd.DatetimeIndex([into[0], *marks.index, *([out[0]] if out else []), *([first[0]] if first else [])]).unique().sort_values()
     price = pd.Series([into[1]], [into[0]])
-    price = pd.concat([price, marks]).groupby(level=0).last().reindex(times, method="ffill").to_numpy()
-    path, costs = value(times, price, way, size, fee, into, [(1.0, out)] if first is None else [(.5, first), (.5, out)])
+    price = pd.concat([price, marks]).groupby(level=0).last().reindex(at, method="ffill").to_numpy()
+    path, costs = value(at, price, way, size, fee, into, [(1.0, out)] if first is None else [(.5, first), (.5, out)])
     status = "Open" if leave is None else "Closed" if out else "Getting out"
     waiting = half is not None and first is None and (leave is None or half < leave)
-    return {"status": status, "path": pd.Series(path, times), "costs": float(costs[-1]), "profit": float(path[-1]), "size": float(size), "in": into, "out": out,
+    return {"status": status, "path": pd.Series(path, at), "costs": float(costs[-1]), "profit": float(path[-1]), "size": float(size), "in": into, "out": out,
             "half": "Sold half" if first else "Selling half" if waiting else None}
 
 
@@ -209,14 +227,17 @@ def rules_trades(name: str, market: Market, fills: Fills, account: dict) -> list
 def your_trade(market: Market, fills: Fills, account: dict, order: dict) -> dict:
     """One trade you took. It ends when you say so, when your take profit is hit, or when the rule changes its mind.
 
-    The rule can't end one that was your own idea."""
+    The rule can't end one that was your own idea. normal is what it would have made at normal size."""
     made, times = utc(order["made"]), market.daily.index.tz_localize("UTC") + SETTLED
     sides = simple.side(market.daily, line=account["line"]).to_numpy()
     changed = np.flatnonzero((sides != order["side"]) & (times > made))
     leave = [times[changed[0]]] if len(changed) and not order.get("own") else []
     leave += [utc(order["out"])] if order.get("out") else []
     half = utc(order["half"]) if order.get("half") else None
-    return trade(order["market"], market, fills, account, order["side"], made, min(leave, default=None), half, account["target"] / simple.WORTH * normal_month_worth(account))
+    target, size = account["target"] / simple.WORTH * normal_month_worth(account), order.get("size", 1.0)
+    at = lambda n: trade(order["market"], market, fills, account, order["side"], made, min(leave, default=None), half, n * target, n)
+    t = at(size)
+    return t | {"pounds": t.get("size"), "size": size, "normal": t["profit"] if size == 1 else at(1.0)["profit"]}
 
 
 def curve(trades: list[dict], opened: pd.Timestamp, now: pd.Timestamp, pot: float) -> pd.Series:
@@ -233,11 +254,13 @@ def results(markets: dict[str, Market], account: dict, now: pd.Timestamp) -> dic
     """Both accounts right now. New order prices are added to account["fills"], and changed says if there were any."""
     fills, opened = Fills(account["fills"]), utc(account["opened"])
     rule = [t for name, m in markets.items() for t in rules_trades(name, m, fills, account)]
-    yours = [{**o, **(your_trade(markets[o["market"]], fills, account, o) if o["took"] else {"status": "Skipped", "path": None, "costs": 0.0, "profit": 0.0})}
+    yours = [{**o, **(your_trade(markets[o["market"]], fills, account, o) if o["took"] else {"status": "Skipped", "path": None, "costs": 0.0, "profit": 0.0, "normal": 0.0})}
              for o in account["orders"] if o["market"] in markets]
     you, theirs = (curve(t, opened, now, account["pot"]) for t in (yours, rule))
     return {"yours": yours, "rule_trades": rule, "curves": pd.DataFrame({"you": you, "rule": theirs}).sort_index().ffill(), "you": float(you.iloc[-1]),
             "rule": float(theirs.iloc[-1]), "costs": sum(t["costs"] for t in yours), "rule_costs": sum(t["costs"] for t in rule), "changed": fills.new,
+            "judgement": float(sum(t["normal"] for t in yours if not t.get("own"))) + account["pot"] - float(theirs.iloc[-1]),
+            "sizing": float(sum(t["profit"] - t["normal"] for t in yours)),
             "picks": float(sum(t["profit"] for t in yours if not t.get("own"))), "own": float(sum(t["profit"] for t in yours if t.get("own"))),
             "missing": sorted(set(tickers(account)) - set(markets))}
 

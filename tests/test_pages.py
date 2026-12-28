@@ -490,7 +490,7 @@ def test_an_address_someone_typed(monkeypatch):
     from test_paper import account
     trading(monkeypatch, ["Gold"], [pd.Timestamp("2026-12-29T14:01Z")])
     monkeypatch.setattr(live, "share", lambda t: ("", "Couldn't find that one.") if t == "ZZZZ" else ("New Co", ""))
-    for typed, answer in (("<script>", "a market. Go back"), ("ZZZZ", "find that one"), ("NEW", "two and a half years")):
+    for typed, answer in (("<script>", "a market. Go back"), ("ZZZZ", "find that one"), ("NEW", "only just started trading")):
         app = opened(run("trading.py", username="dan", paper=account()), typed)
         assert not app.exception and answer in said(app) and "<script>" not in said(app)
         assert not app.button(key="paper_back").click().run().exception
@@ -527,6 +527,58 @@ def test_searching_for_a_company(monkeypatch):
     assert not app.exception and "Nothing found for &lt;b&gt;nothing" in said(app)
     app = opened(fresh(extra={f"Share {k}": {"ticker": f"S{k}", "added": "2026-12-28T10:00:00+00:00", "rule": False} for k in range(30)}), "PFE")
     assert not app.exception and "You can look, but not trade" in said(app) and not {"Buy with the rule", "Trade my view"} & {b.label for b in app.button}
+
+
+def test_a_company_too_new_for_the_rule(monkeypatch):
+    from algo_lab import paper
+    from terminal import live
+    from test_paper import account, world
+    saved = trading(monkeypatch, None, [pd.Timestamp("2026-12-29T14:01Z")])
+    monkeypatch.setattr(live, "share", lambda ticker: ("New Co", ""))
+    monkeypatch.setattr(live, "forecast", lambda ticker: None)
+
+    def prices(closes):
+        def get(markets, now):
+            gold = world(now=now)[0]["Gold"]
+            return {n: gold if n in paper.MARKETS else paper.Market(gold.daily.iloc[-closes:], gold.bars) for n in markets}
+        monkeypatch.setattr(live, "paper_markets", get)
+    for closes in (3, 25, 60):
+        prices(closes)
+        app = opened(run("trading.py", username="dan", paper=account()), "NEWCO")
+        assert not app.exception and "TOO NEW" in said(app) and "Since start" in said(app) and "not trade it yet" in said(app) and "The checks" not in said(app)
+        assert not {"Buy with the rule", "Trade my view"} & {b.label for b in app.button}
+    for closes in (61, 300):                                                        # enough to size a trade, not enough for the rule
+        prices(closes)
+        app = opened(run("trading.py", username="dan", paper=account()), "NEWCO")
+        assert not app.exception and "TOO NEW" in said(app) and "Buy with the rule" not in {b.label for b in app.button}
+        app.session_state["own_size_New Co"] = "Half"
+        app.text_input(key="own_why_New Co").set_value("I think it goes up")
+        app = button(app, "Trade my view").click().run()
+        assert not app.exception and saved["paper"]["orders"][0]["size"] == .5 and saved["paper"]["extra"]["New Co"]["rule"] is False
+    mine = run("trading.py", username="dan", paper=saved["paper"], paper_view="Equities", paper_equities="Your list")
+    assert not mine.exception and sum("Too new" in b.label for b in mine.button) == 1
+
+
+def test_choosing_how_big(monkeypatch):
+    from test_paper import account
+    saved = trading(monkeypatch, None, [pd.Timestamp("2026-12-29T14:01Z")])
+    app = opened(run("trading.py", username="dan", paper=account()), "GC=F")
+    assert "make or lose you £25.00" in said(app)
+    app.session_state["paper_size_GC=F"] = "Triple"
+    app = app.run()
+    assert not app.exception and "make or lose you £75.00" in said(app)
+    app = button(app, "Buy with the rule").click().run()
+    assert not app.exception and saved["paper"]["orders"][0]["size"] == 3
+    app = run("trading.py", username="dan", paper=saved["paper"])
+    assert not app.exception and "Your sizing" in said(app)
+
+
+def test_a_name_when_yahoo_refuses_the_details(monkeypatch):
+    import yfinance
+    from terminal import feeds
+    monkeypatch.setattr(yfinance, "Ticker", lambda t: type("T", (), {"info": {}})())
+    monkeypatch.setattr(feeds, "find", lambda text: [("ANTD", "Another", ""), ("ANT", "Anthropic, PBC", "NASDAQ")])
+    assert feeds.share("ANT") == ("Anthropic, PBC", "") and feeds.share("ZZZ")[0] == ""
 
 
 def test_what_the_search_box_does_with_what_you_type(monkeypatch):

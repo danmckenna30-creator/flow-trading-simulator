@@ -122,7 +122,7 @@ def test_a_new_account_never_joins_before_it_opened():
 def test_trade_size_is_a_setting():
     m, now = world()
     a, b = (paper.results(m, account(orders=[order()], fee=0.0, risk=x), now)["yours"][0] for x in (.0025, .005))
-    assert b["size"] == pytest.approx(2 * a["size"]) and b["profit"] == pytest.approx(2 * a["profit"])
+    assert b["pounds"] == pytest.approx(2 * a["pounds"]) and b["profit"] == pytest.approx(2 * a["profit"])
 
 
 def test_what_is_kept_when_it_ends():
@@ -221,3 +221,32 @@ def test_past_signals_match_the_rules_own_trades():
     for x, t in zip(past, real):
         assert x["side"] == t["side"] and x["made"] == pytest.approx(t["side"] * (price.iloc[t["leave"]] / price.iloc[t["enter"]] - 1) * 100)
     assert past[0]["vague"] or price.index.get_loc(past[0]["since"]) > simple.LOOKBACK
+
+
+def test_a_bigger_trade_and_what_the_size_did():
+    m, now = world()
+    one, two = (paper.results(m, account(orders=[order(**k)]), now) for k in ({}, {"size": 2.0}))
+    a, b = one["yours"][0], two["yours"][0]
+    assert b["pounds"] == pytest.approx(2 * a["pounds"]) and b["profit"] + 2 == pytest.approx(2 * (a["profit"] + 2))               # the fee doesn't double
+    assert two["rule"] == one["rule"] and b["normal"] == pytest.approx(a["profit"]) and one["sizing"] == 0
+    assert two["judgement"] == pytest.approx(one["judgement"]) == pytest.approx(0) and two["sizing"] == pytest.approx(b["profit"] - a["profit"])
+    assert two["you"] - two["rule"] == pytest.approx(two["judgement"] + two["sizing"])
+    own = paper.results(m, account(orders=[order(size=.5, own=True, why="x")]), now)
+    assert own["you"] - own["rule"] == pytest.approx(own["judgement"] + own["sizing"] + own["yours"][0]["normal"])
+
+
+def test_take_profit_needs_the_same_move_at_any_size():
+    m, now = world(up="2026-12-30")
+    a, b = (paper.results(m, account(orders=[order(size=n)], target=500), now)["yours"][0] for n in (1.0, 3.0))
+    assert a["status"] == b["status"] == "Closed" and a["out"] == b["out"]
+
+
+def test_the_rule_says_nothing_about_something_new():
+    m, now = world()
+    old = m["Gold"]
+    for closes in (25, 400, paper.ENOUGH_DAYS - 1):
+        x = paper.Market(old.daily.iloc[-closes:], old.bars)
+        r = paper.reading("Gold", x, account())
+        assert x.new and r["side"] == 0 and paper.undecided({"Gold": r}, account()) == []
+    x = paper.Market(old.daily.iloc[-paper.ENOUGH_DAYS:], old.bars)
+    assert not x.new and paper.reading("Gold", x, account()) == simple.now(x.daily, "Gold", .5, 0.0)

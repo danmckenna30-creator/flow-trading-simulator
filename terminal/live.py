@@ -168,9 +168,6 @@ def _paper_now(tickers: list[str]):
     return _or_last_good(f"minutes {tickers}", lambda: feeds.intraday(tickers, "5d", "5m"))
 
 
-ENOUGH_DAYS = 600                               # a year for the rule to look back over, and more so it has a past
-
-
 @st.cache_data(ttl=600, show_spinner=False)
 def movers() -> dict:
     return feeds.movers()
@@ -222,7 +219,7 @@ def paper_markets(markets: dict, now: pd.Timestamp) -> dict:
         minutes |= _paper_now(group)
     nothing, out = pd.DataFrame({"Open": [], "Close": []}, pd.DatetimeIndex([], tz="UTC"), dtype=float), {}
     for name, t in markets.items():
-        if t not in daily or daily[t].count() < ENOUGH_DAYS:
+        if t not in daily or daily[t].count() < 3:             # enough to show. paper.Market says if it's too new for the rule
             continue
         long, short = (x[t] if t in x else nothing for x in (hourly, minutes))
         bars = pd.concat([long[long.index < short.index[0]], short]) if len(short) else long
