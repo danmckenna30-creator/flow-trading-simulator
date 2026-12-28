@@ -13,6 +13,7 @@ A macro dashboard for UK and US markets, with a gilt and swap market-making simu
 | Overview | 15 markets with how unusual each move is, SONIA pricing, 2s10s, headlines and a short AI brief |
 | Rates | Gilt and Treasury curves, 20 years of history, and what swaps price for SONIA |
 | Trading account | Fake money that runs with the real markets, in commodities, equities and bonds. Every night the rule checks about 1,200 companies for big movers, shows whether analysts back them up, and you can search for any of them. Tap any market to open its own page. Set it up, lock it in, and pick trades next to a rule that takes them all, or back your own ideas and see them scored separately |
+| Phone alerts | One message in the morning if a trade's momentum has gone, a trade has closed or there's a new signal. Turned on from the Account page |
 | Risk | A risk score that shows its working, VIX, and cross-asset correlations |
 | Commodities, Equities | Performance, volatility, sector rotation and market breadth |
 | Flow simulator | Price gilt and swap trades against rival dealers, hedge the risk, and see where the P&L came from |

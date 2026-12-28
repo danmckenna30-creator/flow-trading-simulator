@@ -166,7 +166,7 @@ def value(times: pd.DatetimeIndex, price: np.ndarray, way: float, size: float, f
 def trade(name: str, market: Market, fills: Fills, account: dict, way: float, made: pd.Timestamp, leave: pd.Timestamp | None, half: pd.Timestamp | None = None,
           target: float = 0, times: float = 1.0) -> dict:
     """A trade from the order to now. times is how many normal sizes it is. leave is when the order to get out was made, and half when half was sold."""
-    blank = {"path": None, "costs": 0.0, "half": None, "profit": 0.0}
+    blank = {"path": None, "costs": 0.0, "half": None, "profit": 0.0, "left": None}
     into = fills.get(name, market, made)
     if leave is not None and (into is None or leave <= into[0]):
         return blank | {"status": "Cancelled"}
@@ -196,7 +196,7 @@ def trade(name: str, market: Market, fills: Fills, account: dict, way: float, ma
     path, costs = value(at, price, way, size, fee, into, [(1.0, out)] if first is None else [(.5, first), (.5, out)])
     status = "Open" if leave is None else "Closed" if out else "Getting out"
     waiting = half is not None and first is None and (leave is None or half < leave)
-    return {"status": status, "path": pd.Series(path, at), "costs": float(costs[-1]), "profit": float(path[-1]), "size": float(size), "in": into, "out": out,
+    return {"status": status, "path": pd.Series(path, at), "costs": float(costs[-1]), "profit": float(path[-1]), "size": float(size), "in": into, "out": out, "left": leave,
             "half": "Sold half" if first else "Selling half" if waiting else None}
 
 
@@ -247,7 +247,7 @@ def fading(readings: dict[str, dict], account: dict, r: dict) -> list[tuple[str,
 def your_trade(market: Market, fills: Fills, account: dict, order: dict) -> dict:
     """One trade you took. It ends when you say so, when your take profit is hit, or when the rule changes its mind.
 
-    The rule can't end one that was your own idea. normal is what it would have made at normal size."""
+    The rule can't end one that was your own idea. ended says which of those did it. normal is what it would have made at normal size."""
     made, times = utc(order["made"]), market.daily.index.tz_localize("UTC") + SETTLED
     sides = simple.side(market.daily, line=account["line"]).to_numpy()
     changed = np.flatnonzero((sides != order["side"]) & (times > made))
@@ -257,7 +257,8 @@ def your_trade(market: Market, fills: Fills, account: dict, order: dict) -> dict
     target, size = account["target"] / simple.WORTH * normal_month_worth(account), order.get("size", 1.0)
     at = lambda n: trade(order["market"], market, fills, account, order["side"], made, min(leave, default=None), half, n * target, n)
     t = at(size)
-    return t | {"pounds": t.get("size"), "size": size, "normal": t["profit"] if size == 1 else at(1.0)["profit"]}
+    ended = None if t["left"] is None else "you" if order.get("out") and t["left"] == utc(order["out"]) else "rule" if leave and t["left"] == min(leave) else "target"
+    return t | {"ended": ended, "pounds": t.get("size"), "size": size, "normal": t["profit"] if size == 1 else at(1.0)["profit"]}
 
 
 def curve(trades: list[dict], opened: pd.Timestamp, now: pd.Timestamp, pot: float) -> pd.Series:

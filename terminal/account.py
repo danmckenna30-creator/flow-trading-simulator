@@ -14,10 +14,10 @@ import secrets
 import pandas as pd
 import streamlit as st
 
-from . import store, ui
+from . import notify, store, ui
 
 S = st.session_state
-SAVED = ("trade_ideas", "prep_scores", "crowd_calls", "live_calls", "rule_calls", "paper", "paper_past", "rule_settings", "rule_tries", "lab_log", "adapt_log", "running")
+SAVED = ("trade_ideas", "prep_scores", "crowd_calls", "live_calls", "rule_calls", "paper", "paper_past", "rule_settings", "rule_tries", "lab_log", "adapt_log", "running", "alerts", "alerts_state")
 PASSES, DAYS, MOST_DEVICES, MOST_TRIES = "remembered", 30, 10, 5
 DOWN = "Couldn't load your account just now, so you're not signed in. Nothing you've saved is lost. Try again in a minute."
 
@@ -169,6 +169,42 @@ def sign_out():
     S.clear()
     S.update(remember_read=True, remember_job={"job": "clear"})
     st.rerun()
+
+
+# ── Phone alerts ───────────────────────────────────────────────────────────
+
+def _switch(value: dict | None):
+    if store.save_user(S["username"], "alerts", value):
+        S["alerts"] = value
+        st.rerun()
+    st.error("That didn't save, so nothing has changed. Try again in a minute.")
+
+
+def phone_alerts():
+    """Turn them on or off. scripts/send_alerts.py does the checking."""
+    ui.section("Phone alerts", "One message in the morning if something changed in your trading account. Nothing if it didn't")
+    if not S.get("alerts"):
+        ui.read("You'd hear when the momentum has gone on a trade you're in, when the rule or your take profit closes one, and when there's a new signal in your markets.")
+        if st.button("Turn on phone alerts", type="primary"):
+            _switch({"channel": notify.new_channel()})
+        return
+    channel = S["alerts"]["channel"]
+    st.markdown("1. Install **ntfy** from the [App Store](https://apps.apple.com/app/ntfy/id1625396347) or [Google Play](https://play.google.com/store/apps/details?id=io.heckel.ntfy). "
+                "Allow notifications when it asks.\n2. In ntfy, tap **+** and paste in this channel name:")
+    st.code(channel, language=None)
+    st.markdown("3. Send yourself a test.")
+    a, b = st.columns(2)
+    if a.button("Send a test", type="primary", width="stretch"):
+        if notify.send(channel, "It works", "This is what an alert looks like. Tap it to open your trading account."):
+            st.success("Sent. It should reach your phone in a few seconds.")
+        else:
+            st.error("That didn't send. Try again in a minute.")
+    if b.button("Turn off", width="stretch"):
+        _switch(None)
+    checked = (S.get("alerts_state") or {}).get("checked")
+    ui.source((f"Last morning check: {pd.Timestamp(checked).tz_convert('Europe/London'):%d %B %Y at %H:%M}, UK time, as of when you signed in. " if checked
+               else "The morning check hasn't run on your account yet. ")
+              + "It runs at about 7am UK time from Tuesday to Saturday, on the day before's closing prices. Anyone with the channel name can read your alerts, so keep it to yourself.")
 
 
 def outside() -> bool:

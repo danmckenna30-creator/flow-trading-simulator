@@ -733,6 +733,15 @@ Rechecking every signal, Dan's idea, 28 December 2026. Written before seeing any
   skipped. Once out, it stays out until the next signal. Don't read much into it before 30 trades have been changed.
 - `simple.reading`, the practice game and the steam test are unchanged.
 
+Phone alerts, Dan's idea, 29 December 2026 (`alerts.py`):
+
+- Checked once a day, on closing prices, because that's all the rule uses. One message at most, and none if nothing changed.
+- **What counts:** the momentum has gone or flipped on a trade he took with the rule, the rule or his take profit has closed a trade, or a new signal in the usual markets
+  or a share he's added with the rule. Big movers are left out, because there would be too many to pay attention to.
+- Gone is said once and flipped once for each trade. They only count as news again after the momentum has been back for 21 days.
+- If the momentum had already gone when he took the trade, that isn't news. Trades he closes himself aren't either.
+- The first check always sends a message, to show it works.
+
 **RECHECK LATER: blending the two.** On hold since 27 December 2026.
 
 - **When:** once 100 backed and 100 not backed signals have done three months. The Score page says so when it happens. At about 70 new signals a month, that's

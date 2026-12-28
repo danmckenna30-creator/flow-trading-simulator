@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import tomllib
 from datetime import datetime, timedelta, timezone
 
 import pandas as pd
@@ -21,9 +22,21 @@ SCOPES = ["https://www.googleapis.com/auth/spreadsheets", "https://www.googleapi
 NEWS_COLUMNS = ["id", "date", "source", "headline", "sentiment", "relevance", "topic", "escalate", "url"]
 
 
+def _key(text: str) -> dict | None:
+    """The Google key, as the file Google gives you or as it's written in Streamlit's secrets. None if it's neither."""
+    for read in (json.loads, tomllib.loads):
+        try:
+            found = read(text)
+            found = found.get("gcp_service_account", found)
+            return found if found.get("private_key") else None
+        except Exception:
+            continue
+    return None
+
+
 def _credentials() -> dict | None:
     if os.environ.get("GCP_SERVICE_ACCOUNT_JSON"):
-        return json.loads(os.environ["GCP_SERVICE_ACCOUNT_JSON"])
+        return _key(os.environ["GCP_SERVICE_ACCOUNT_JSON"])
     try:
         return dict(st.secrets["gcp_service_account"])
     except Exception:
@@ -153,6 +166,17 @@ def load_user(username: str) -> dict | None:
         rows = _tab("user_data", ["username", "key", "value"]).get_all_records()
         return {r["key"]: json.loads(r["value"]) for r in rows if str(r["username"]) == username and r["value"]}
     return _safely("load user", action) if available() else {}
+
+
+def every_user() -> dict[str, dict] | None:
+    """Everything saved for everyone, for the morning alerts. None if it failed."""
+    def action():
+        out: dict[str, dict] = {}
+        for r in _tab("user_data", ["username", "key", "value"]).get_all_records():
+            if r["value"]:
+                out.setdefault(str(r["username"]), {})[r["key"]] = json.loads(r["value"])
+        return out
+    return _safely("load users", action)
 
 
 def save_user(username: str, key: str, value) -> bool:

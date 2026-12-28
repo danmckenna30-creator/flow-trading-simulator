@@ -9,6 +9,8 @@ if S.get("username"):
     ui.read(f"Signed in as {S['username']}. Your trade ideas, crowd calls, rule calls, trading account, lab ideas, running versions and practice scores are saved.")
     if S.get("remember_pass"):
         ui.source("This browser remembers you. Signing out stops that.")
+    account.phone_alerts()
+    ui.section("Sign out")
     if st.button("Sign out"):
         account.sign_out()
 else:

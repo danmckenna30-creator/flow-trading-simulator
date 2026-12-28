@@ -10,6 +10,8 @@ before editing.
   import Streamlit, so algos and tests can use them. `flow.py` is the rates desk you play. `flow_lab.py` runs it many times.
 - `terminal/live.py` caches the feeds for pages. `ui.py` is the shared look. `ai.py` is the only place that calls OpenAI.
 - `terminal/account.py` is the welcome screen, sign-in and "Remember me". `dashboard.py` shows it before anything else.
+- `algo_lab/alerts.py` decides what's worth a phone message, and `scripts/send_alerts.py` sends it each morning through `terminal/notify.py`. Its log can be
+  public, so it never prints anything about an account. It never writes to the trading account.
 - `views/` has one short file per page. Pages show results. They don't do the maths.
 - An algo that's done goes in `algo_lab/finished.py`, which lists it on Finished experiments and takes its page out of the menu.
 - `data/` holds stored yield history and written content.

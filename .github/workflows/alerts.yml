@@ -1,0 +1,25 @@
+name: Phone alerts
+# Checks trading accounts that have phone alerts on, and sends a message if something changed since the last check.
+# Needs a repository secret called GCP_SERVICE_ACCOUNT_JSON. Without it, it does nothing.
+# To stop it: turn alerts off on the Account page, or Actions tab, Phone alerts, then "Disable workflow".
+on:
+  schedule:
+    - cron: "41 6 * * 2-6"        # about 7am in the UK, Tuesday to Saturday, for the close the day before
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: phone-alerts
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python scripts/send_alerts.py
+        env:
+          GCP_SERVICE_ACCOUNT_JSON: ${{ secrets.GCP_SERVICE_ACCOUNT_JSON }}
