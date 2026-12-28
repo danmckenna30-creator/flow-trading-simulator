@@ -86,6 +86,7 @@ const show = (on) => {
   document.head.appendChild(style);
   setTimeout(() => style.remove(), 10000);
 };
+let again;
 export default function ({ data, setTriggerValue }) {
   let token = '';
   try {
@@ -94,7 +95,12 @@ export default function ({ data, setTriggerValue }) {
     if (data.job === 'clear') localStorage.removeItem(KEY);
   } catch (e) {}
   show(data.job === 'read' && token);
-  if (data.job !== 'rest') setTriggerValue('reply', JSON.stringify({ job: data.job, token }));
+  clearInterval(again);
+  if (data.job === 'rest') return;
+  const reply = () => setTriggerValue('reply', JSON.stringify({ job: data.job, token }));
+  reply();
+  let tries = 0;                                  // an answer can get lost while the app is starting, so say it again until there's a new job
+  again = setInterval(() => (++tries > 5 ? clearInterval(again) : reply()), 3000);
 }
 """
 _browser = st.components.v2.component("remember_me", js=SCRIPT)

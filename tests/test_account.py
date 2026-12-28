@@ -109,3 +109,10 @@ def test_an_account_that_would_not_load(monkeypatch):
     app.text_input[1].set_value("made-up")
     app = next(b for b in app.button if b.label == "Sign in").click().run()
     assert not app.exception and "username" not in app.session_state and "Nothing you've saved is lost" in app.error[0].value
+
+
+def test_the_page_is_known_before_the_browser_answers():
+    """On the live site an early answer was lost, and sent people to the home page."""
+    text = (ROOT / "dashboard.py").read_text()
+    assert text.index("st.navigation(") < text.index("account.browser()") < text.index("page.run()")
+    assert "setInterval" in account.SCRIPT                                               # and it repeats itself until it's heard
