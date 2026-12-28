@@ -163,3 +163,24 @@ def test_take_profit():
     from terminal import feeds
     off, on = (simple.what_if(feeds.simple_cases(), 0.0, x) for x in (0, 500))
     assert off["profit"] == off["steam"] and on["profit_won"] > off["steam_won"]
+
+
+def test_a_signal_whose_year_has_turned_is_never_called_strong():
+    h = simple.health
+    assert h(.56, -.23) == simple.GONE and h(-.1, -.23) == h(0, 0) == simple.FLIPPED           # the first is live cattle on 28 December 2026
+    assert simple.reading(.56, -.23) == simple.BUILDING                                        # what it used to say. The game still uses this
+    assert (h(2, 1), h(.5, 1), h(-1, 1)) == (simple.BUILDING, simple.SLOWING, simple.OUT)
+
+
+@pytest.mark.parametrize("way", [1, -1])
+def test_the_recheck_says_when_the_momentum_went(way):
+    days = pd.bdate_range("2022-01-03", periods=900)
+    step = np.where(np.arange(900) < 500, .002, -.0006) + np.random.default_rng(3).normal(0, .004, 900)
+    p = pd.Series(100 * np.exp(np.cumsum(way * step)), days)
+    r = simple.now(p.iloc[:760], "x", line=4)
+    assert r["side"] == way and r["health"] == simple.FLIPPED and r["gone"] is not None
+    k = p.index.get_loc(r["gone"])
+    year = lambda j: way * (p.iloc[j] / p.iloc[j - 252] - 1)
+    assert year(k) <= 0 < year(k - 1) and all(year(j) <= 0 for j in range(k, 760))
+    before = simple.now(p.iloc[:k], "x", line=4)
+    assert before["gone"] is None and before["health"] not in (simple.GONE, simple.FLIPPED)

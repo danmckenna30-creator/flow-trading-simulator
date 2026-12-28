@@ -140,7 +140,7 @@ class Fills:
 def reading(name: str, market: Market, account: dict) -> dict:
     """What the rule says now. Nothing at all if the market is too new, even if there's just enough to work out a number."""
     r = simple.now(market.daily, name, account["line"], account["cut"])
-    return r | {"side": 0.0, "steam": "–", "new": True} if market.new else r
+    return r | {"side": 0.0, "steam": "–", "health": "–", "gone": None, "new": True} if market.new else r
 
 
 def normal_month_worth(account: dict) -> float:
@@ -220,8 +220,28 @@ def rules_trades(name: str, market: Market, fills: Fills, account: dict) -> list
     for seen, change, way in stints(simple.side(market.daily, line=account["line"]).to_numpy()):
         leave = None if change is None else market.settled_at(change)
         if leave is None or leave > opened:
-            out.append({"market": name, "side": way, **trade(name, market, fills, account, way, max(market.settled_at(seen), opened), leave)})
+            joined = max(market.settled_at(seen), opened)
+            t = trade(name, market, fills, account, way, joined, leave)
+            out.append({"market": name, "side": way, **t, **rechecked(name, market, fills, account, way, joined, leave, t["profit"])})
     return out
+
+
+def rechecked(name: str, market: Market, fills: Fills, account: dict, way: float, joined: pd.Timestamp, leave: pd.Timestamp | None, made: float) -> dict:
+    """The same trade if the rule got out once its momentum had gone, and never joined one where it already had."""
+    times, bad = market.daily.index.tz_localize("UTC") + SETTLED, simple.against(market.daily, way)
+    before = np.flatnonzero(times <= joined)
+    if len(before) and bad[before[-1]]:
+        return {"checked": 0.0, "stopped": True}
+    went = np.flatnonzero(bad & (times > joined))
+    if not len(went) or (leave is not None and leave <= times[went[0]]):
+        return {"checked": made, "stopped": False}
+    return {"checked": trade(name, market, fills, account, way, joined, times[went[0]])["profit"], "stopped": True}
+
+
+def fading(readings: dict[str, dict], account: dict, r: dict) -> list[tuple[str, dict]]:
+    """Trades you're in with the rule where the momentum has gone, with the newest first."""
+    found = [(m, standing(m, x, account, r)[1]) for m, x in readings.items() if x["side"] and x["health"] in (simple.GONE, simple.FLIPPED)]
+    return sorted(((m, t) for m, t in found if t is not None and state(t) not in ("Out", "Getting out")), key=lambda x: readings[x[0]]["gone"] or pd.Timestamp.min, reverse=True)
 
 
 def your_trade(market: Market, fills: Fills, account: dict, order: dict) -> dict:
@@ -261,6 +281,7 @@ def results(markets: dict[str, Market], account: dict, now: pd.Timestamp) -> dic
             "rule": float(theirs.iloc[-1]), "costs": sum(t["costs"] for t in yours), "rule_costs": sum(t["costs"] for t in rule), "changed": fills.new,
             "judgement": float(sum(t["normal"] for t in yours if not t.get("own"))) + account["pot"] - float(theirs.iloc[-1]),
             "sizing": float(sum(t["profit"] - t["normal"] for t in yours)),
+            "checked": float(sum(t["checked"] for t in rule)), "stopped": sum(t["stopped"] for t in rule),
             "picks": float(sum(t["profit"] for t in yours if not t.get("own"))), "own": float(sum(t["profit"] for t in yours if t.get("own"))),
             "missing": sorted(set(tickers(account)) - set(markets))}
 

@@ -12,6 +12,7 @@ from . import live, store, ui
 
 S = st.session_state
 SHOWN, FIRST, MOST_PAST = 25, 6, 12              # rows for big movers, trades waiting on the overview, and past signals
+ENOUGH_STOPPED = 30                             # trades the recheck has to change before its score means much
 SIGNALS = 21                                    # a year, on average since 2021, at lines of 0.5 and 0.65
 ONE = {"Commodities": "Commodity", "Equities": "Equity", "Bonds": "Bond"}
 ABOUT = {"Commodities": "13 futures markets, from gold to live cattle", "Equities": "Companies, and the indexes they're in. News can move a single company a long way overnight",
@@ -123,7 +124,7 @@ def setup(markets: dict):
     kind = choice("Kind", list(paper.KINDS), "paper_preview")
     group = {m: t for m, t in paper.markets_in(d)[kind].items() if m in markets}
     readings = {m: paper.reading(m, markets[m], d) for m in group}
-    rows("setup", ["Market", "Rule says", "Steam", "Since"], [(t, m, [rule_word(readings[m]), (readings[m]["steam"], "quiet"), (f"{readings[m]['since']:%d %b %y}" if readings[m]["side"] else "–", "quiet")]) for m, t in group.items()])
+    rows("setup", ["Market", "Rule says", "Momentum", "Since"], [(t, m, [rule_word(readings[m]), momentum_word(readings[m]), (f"{readings[m]['since']:%d %b %y}" if readings[m]["side"] else "–", "quiet")]) for m, t in group.items()])
     if kind == "Equities" and d["extra"]:
         keep = st.multiselect("Shares you added last time", list(d["extra"]), default=list(d["extra"]), key="paper_keep")
         if len(keep) < len(d["extra"]):
@@ -281,6 +282,12 @@ def overview(account: dict, r: dict, markets: dict, readings: dict):
         frame.index = frame.index.tz_convert("Europe/London").tz_localize(None)
         ui.chart(ui.lines(frame, [ui.BLUE, ui.MUTED], fmt=",.2f"), 220, key="paper_curve")
 
+    look = paper.fading(readings, account, r)
+    if look:
+        ui.section("Worth another look", "You're in these with the rule, but the momentum behind them has gone. Checked after every daily close")
+        rows("look", ["Market", "Momentum", "Since", "Made"], [(code[m], m, [momentum_word(readings[m]), (gone_on(readings[m], "%d %b %y"), "quiet"), made_cell(t)]) for m, t in look])
+        ui.source("Tap one to see why. Would you still make this trade today? If not, that's a case for getting out. It's a prompt, not proof, because some moves do come back.")
+
     on = [t for t in r["yours"] if t["took"] and paper.state(t) != "Out"]
     if on:
         ui.section("Your open trades", "Tap one to see how it's going or get out")
@@ -289,7 +296,7 @@ def overview(account: dict, r: dict, markets: dict, readings: dict):
     waiting = paper.undecided(readings, account)
     ui.section("Waiting for you", "Trades the rule is in that you haven't taken or skipped. Newest first" if waiting else "")
     if waiting:
-        rows("waiting", ["Market", "Rule says", "Type", "Since"], [(code[m], m, [rule_word(readings[m]), (ONE[paper.kind_of(m)], "quiet"), (f"{readings[m]['since']:%d %b %y}", "quiet")]) for m in waiting[:FIRST]])
+        rows("waiting", ["Market", "Rule says", "Momentum", "Since"], [(code[m], m, [rule_word(readings[m]), momentum_word(readings[m]), (f"{readings[m]['since']:%d %b %y}", "quiet")]) for m in waiting[:FIRST]])
         if len(waiting) > FIRST:
             by = {k: sum(paper.kind_of(m) == k for m in waiting) for k in paper.KINDS}
             ui.source(f"{len(waiting)} altogether: " + ", ".join(f"{n} in {k}" for k, n in by.items() if n) + ". Open a section at the top to see them all.")
@@ -305,6 +312,11 @@ def overview(account: dict, r: dict, markets: dict, readings: dict):
     ui.table([{"Type": k["kind"], "Your picks": gain(k["picks"]), "Own ideas": gain(k["own"]), "The rule": gain(k["rule"])} for k in paper.by_kind(r)], tones=("Your picks", "Own ideas", "The rule"))
     ui.strip([("Your judgement", gain(r["judgement"])[0], "your picks at normal size, less the rule", ui.tone(round(r["judgement"], 2))),
               ("Your sizing", gain(r["sizing"])[0], "from going smaller or bigger", ui.tone(round(r["sizing"], 2))), ("Costs so far", money(r["costs"]), f"the rule {money(r['rule_costs'])}")])
+    ui.section("Is the recheck worth listening to?", "What the rule has made, next to the same rule getting out once the momentum has gone")
+    made = sum(t["profit"] for t in r["rule_trades"])
+    ui.strip([("The rule", gain(made)[0], "as it is", ui.tone(round(made, 2))), ("With the recheck", gain(r["checked"])[0], f"{r['stopped']} trade{'' if r['stopped'] == 1 else 's'} left or skipped", ui.tone(round(r["checked"], 2)))])
+    if r["stopped"] < ENOUGH_STOPPED:
+        ui.source(f"Too early to tell. It needs to have changed at least {ENOUGH_STOPPED} trades before this means much.")
     newest = max(x.marks().index[-1] for x in markets.values())
     ui.source(f"Newest price: {newest.tz_convert('Europe/London'):%A %d %B, %H:%M}. " + ("Updates every minute while this page is open, about ten minutes behind the market."
               if clock() - newest < pd.Timedelta(hours=1) else "The markets look shut right now. Most open late on Sunday evening and close on Friday evening, UK time."))
@@ -333,6 +345,14 @@ def rule_word(r: dict) -> tuple[str, str]:
     if r.get("new"):
         return "Too new", "quiet"
     return says(r)[0] if r["side"] else "–", "up" if r["side"] > 0 else "down" if r["side"] else "quiet"
+
+
+def momentum_word(r: dict) -> tuple[str, str]:
+    return (r["health"], "ask" if r["health"] in (simple.GONE, simple.FLIPPED) else "quiet") if r["side"] else ("–", "quiet")
+
+
+def gone_on(r: dict, how: str = "%d %B %Y") -> str:
+    return f"{r['gone']:{how}}" if r["gone"] is not None else "–"
 
 
 def made_cell(t: dict) -> tuple[str, str]:
@@ -456,7 +476,8 @@ def market_page(ticker: str, account: dict, r: dict | None, markets: dict, readi
         ui.verdict("TOO NEW", f"Its prices only start on {market.daily.index[0]:%d %B %Y}. The rule needs about two and a half years of them, so it won't have a view until around {market.ready(paper.ENOUGH_DAYS):%B %Y}.", "", False)
     else:
         words, sure = summary(reading, backed)
-        ui.verdict(says(reading)[0], words, "up" if reading["side"] > 0 else "down" if reading["side"] else "", sure)
+        faded = {simple.GONE: ", momentum gone", simple.FLIPPED: ", momentum flipped"}.get(reading["health"], "") if reading["side"] else ""
+        ui.verdict(says(reading)[0] + faded, words, "" if faded else "up" if reading["side"] > 0 else "down" if reading["side"] else "", sure)
 
     signals = [] if market.new else simple.past(market.daily, account["line"])
     secret = paper.kind_of(name) == "Commodities"                      # NOTES.md, section 9: how these did since 2015 is locked
@@ -485,7 +506,11 @@ def summary(r: dict, backed: str | None) -> tuple[str, bool]:
     """The checks in one sentence, and whether they all agree. It never changes the signal."""
     if not r["side"]:
         return "It hasn't moved enough for a signal since its prices started, so there's nothing to follow.", True
-    way = "buy" if r["side"] > 0 else "sell"
+    way, state = "buy" if r["side"] > 0 else "sell", r.get("health", r["steam"])
+    if state in (simple.GONE, simple.FLIPPED):
+        moved = "fallen" if r["side"] > 0 else "risen"
+        return (f"The rule still says {way}, but only because the price hasn't {moved} far enough to change its mind. It's {moved} over the last year"
+                + (" and over the last three months, so both are now against this trade." if state == simple.FLIPPED else ", so the move behind this signal has gone.")), False
     doubts = [*(["the move has run out of steam"] if r["steam"] == simple.OUT else ["the move is slowing down"] if r["steam"] == simple.SLOWING else []),
               *(["analysts don't back it"] if backed == analysts.NOT else [])]
     if doubts:
@@ -525,9 +550,11 @@ def checks(r: dict, backed: str | None, forecast: dict | None):
         ui.read("There's no signal to check yet.")
         return
     fresh = r["age"] <= simple.MONTH
-    steam = {simple.BUILDING: "up", simple.SLOWING: "ask", simple.OUT: "down"}[r["steam"]]
+    faded = r["health"] in (simple.GONE, simple.FLIPPED)
+    steam = {simple.BUILDING: "up", simple.SLOWING: "ask"}.get(r["health"], "down")
     items = [("Is the signal recent?", "Yes" if fresh else "No", f"It came {ago(r['age'])}, on {r['since']:%d %B %Y}." + ("" if fresh else " You'd be joining late."), "up" if fresh else "ask"),
-             ("Is it still moving?", r["steam"], f"{r['pace']:+.1f}% a month lately, against {r['usual']:+.1f}% a month over the year.", steam)]
+             ("Is it still moving?", r["health"], f"{r['pace']:+.1f}% a month over the last three months, and {r['usual']:+.1f}% a month over the year."
+              + (f" The year has been against this trade since {gone_on(r)}." if faded and r["gone"] is not None else ""), steam)]
     if backed:
         items.append(("Do analysts agree?", backed, analysts.explain(forecast), {analysts.BACKED: "up", analysts.NOT: "down"}.get(backed, "")))
     ui.checks(items)
@@ -564,6 +591,8 @@ def your_move(name: str, ticker: str, account: dict, r: dict, market: paper.Mark
     if t is not None and t["path"] is not None:
         ui.read({"Out": "You were in this one with the rule, and got out."}.get(state, "You're in this with the rule. It closes by itself if the rule changes its mind."))
         figures(t)
+        if state != "Out" and reading["health"] in (simple.GONE, simple.FLIPPED):
+            ui.read(f"The momentum behind this has gone. Would you still {way.lower()} it today? If not, that's a case for getting out. It's your call, because some moves do come back.")
     elif state in ("Skipped", "Order in"):
         ui.read("You skipped this one." if state == "Skipped" else f"Your order to {way.lower()} is in, and goes through at the next price.")
     if state in ("New", "Own only", "Your call", "Skipped", "Out"):

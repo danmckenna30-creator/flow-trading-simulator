@@ -721,6 +721,18 @@ New companies and trade size, Dan's ideas, 28 December 2026:
   own ideas. Without that, one lucky triple would look like good picking.
 - Trades from before this count as normal size.
 
+Rechecking every signal, Dan's idea, 28 December 2026. Written before seeing any result:
+
+- **Why:** the rule only gets out when the opposite signal comes, so a buy can outlive the move that caused it. Dan's was live cattle: a buy from years ago, with the
+  price down over the last year. The page called it "still going strong", because a slightly better three months beat a slightly worse year.
+- **Gone:** the last year is flat or against the trade. **Flipped:** the last three months are too. Otherwise it's Building, Slowing or Out of steam as before.
+- Worked out after every daily close, for every signal. His own ideas are left out, because they don't have to be about momentum.
+- **It's a prompt and never gets him out.** The rule and its account don't change. Out of steam failed badly as an automatic exit, and this hasn't been tested as one.
+  It isn't tested on the game's trades either, because those have been used too many times.
+- **Running score, from when each account opens:** the rule's own trades, if it got out at the first close where the year was against them. Ones already gone when it joined are
+  skipped. Once out, it stays out until the next signal. Don't read much into it before 30 trades have been changed.
+- `simple.reading`, the practice game and the steam test are unchanged.
+
 **RECHECK LATER: blending the two.** On hold since 27 December 2026.
 
 - **When:** once 100 backed and 100 not backed signals have done three months. The Score page says so when it happens. At about 70 new signals a month, that's

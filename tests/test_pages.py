@@ -481,6 +481,8 @@ def test_what_a_markets_page_says(monkeypatch):
     r = {"side": -1.0, "steam": simple.OUT}
     assert paper_box.summary(r, analysts.NOT) == ("The rule says sell, but the move has run out of steam and analysts don't back it.", False)
     assert paper_box.summary(r | {"steam": simple.BUILDING}, analysts.BACKED) == ("The rule says sell, and the move is still going strong, and analysts back it.", True)
+    assert "fallen over the last year, so the move behind this signal has gone" in paper_box.summary({"side": 1.0, "steam": simple.BUILDING, "health": simple.GONE}, None)[0]
+    assert "both are now against" in paper_box.summary({"side": -1.0, "steam": simple.BUILDING, "health": simple.FLIPPED}, None)[0]
     assert [paper_box.ago(d) for d in (0, 1, 15, 60, 355, 600)] == ["at the last close", "1 day ago", "3 weeks ago", "3 months ago", "17 months ago", "2 years ago"]
     assert paper.MARKETS["Gold"] == "GC=F"
 
@@ -557,6 +559,20 @@ def test_a_company_too_new_for_the_rule(monkeypatch):
         assert not app.exception and saved["paper"]["orders"][0]["size"] == .5 and saved["paper"]["extra"]["New Co"]["rule"] is False
     mine = run("trading.py", username="dan", paper=saved["paper"], paper_view="Equities", paper_equities="Your list")
     assert not mine.exception and sum("Too new" in b.label for b in mine.button) == 1
+
+
+def test_a_trade_whose_momentum_has_gone(monkeypatch):
+    from terminal import live
+    from test_paper import account, order, turned
+    trading(monkeypatch, None, [pd.Timestamp("2027-01-08T15:02Z")])
+    monkeypatch.setattr(live, "paper_markets", lambda markets, now: {n: turned("2026-12-30")[0]["Gold"] for n in markets})
+    app = run("trading.py", username="dan", paper=account(orders=[order()], line=1.4))
+    assert not app.exception and "Worth another look" in said(app) and "36 trades left or skipped" in said(app)
+    assert any(b.key.startswith("go_look_") and "30 Dec 26" in b.label for b in app.button)
+    app = opened(app, "GC=F")
+    assert not app.exception and "BUY, momentum" in said(app) and "still going strong" not in said(app) and "Would you still buy it today?" in said(app)
+    app = run("trading.py", username="dan", paper=account(line=1.4))
+    assert not app.exception and "Worth another look" not in said(app)
 
 
 def test_choosing_how_big(monkeypatch):

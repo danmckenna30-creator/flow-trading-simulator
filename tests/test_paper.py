@@ -250,3 +250,31 @@ def test_the_rule_says_nothing_about_something_new():
         assert x.new and r["side"] == 0 and paper.undecided({"Gold": r}, account()) == []
     x = paper.Market(old.daily.iloc[-paper.ENOUGH_DAYS:], old.bars)
     assert not x.new and paper.reading("Gold", x, account()) == simple.now(x.daily, "Gold", .5, 0.0)
+
+
+def turned(when, now="2027-01-08T15:02Z"):
+    """A long rise that has a big fall on one day, so the year is suddenly against it but not by enough for a sell."""
+    m, now = world(now=now)
+    d = m["Gold"].daily
+    year = d.shift(252)
+    fall = float(d[pd.Timestamp(when)] / year[pd.Timestamp(when)]) * 1.03
+    return {"Gold": paper.Market(d.where(d.index < when, d / fall), m["Gold"].bars)}, now
+
+
+def test_the_recheck_changes_the_score_and_not_the_rule():
+    m, now = turned("2026-12-30")
+    a = account(orders=[order()], line=1.4)
+    r = paper.results(m, a, now)
+    t, readings = r["rule_trades"][0], {"Gold": paper.reading("Gold", m["Gold"], a)}
+    assert readings["Gold"]["health"] in (simple.GONE, simple.FLIPPED) and readings["Gold"]["gone"] == pd.Timestamp("2026-12-30")
+    assert t["status"] == r["yours"][0]["status"] == "Open" and r["you"] == pytest.approx(r["rule"])                  # nobody is taken out
+    out = paper.results(m, account(orders=[order(out="2026-12-30T23:00Z")], line=1.4), now)["yours"][0]
+    assert r["stopped"] == 1 and r["checked"] == pytest.approx(out["profit"])                                         # out at the close it went
+    assert [x for x, _ in paper.fading(readings, a, r)] == ["Gold"]
+    assert paper.fading(readings, account(line=1.4), paper.results(m, account(line=1.4), now)) == []                  # not in it
+    m, now = turned("2026-12-23")                                                                                    # gone before the account opened
+    r = paper.results(m, a, now)
+    assert r["stopped"] == 1 and r["checked"] == 0
+    m, now = world()
+    r = paper.results(m, account(), now)
+    assert r["stopped"] == 0 and r["checked"] == pytest.approx(r["rule"] - 10_000)

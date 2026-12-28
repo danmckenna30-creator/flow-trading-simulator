@@ -153,6 +153,20 @@ def reading(now: float, usual: float, cut: float = CUT) -> str:
     return OUT if now <= cut * max(usual, 0) else BUILDING if now >= usual else SLOWING
 
 
+GONE, FLIPPED = "Gone", "Flipped"              # the year has turned against the trade, and then the last three months as well
+
+
+def health(now: float, usual: float, cut: float = CUT) -> str:
+    """The recheck on a live signal. Like reading, but once the year itself is against the trade, a better last three months can't make it look strong.
+    reading stays as it is, because the practice game and its test use it."""
+    return reading(now, usual, cut) if not round(usual, 6) <= 0 else FLIPPED if round(now, 6) <= 0 else GONE
+
+
+def against(price: pd.Series, way: float) -> np.ndarray:
+    """For every close, whether the last year is flat or against a trade on this side."""
+    return np.round(way * momentum(price).to_numpy(), 6) <= 0
+
+
 def paces(price: np.ndarray, year: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """The average move a month, in %, over the last three months and the last year. year is the move over a year, in %."""
     quick = np.full(len(price), np.nan)
@@ -309,6 +323,8 @@ def now(price: pd.Series, market: str, line: float = LINE, cut: float = CUT) -> 
     changes, way = np.flatnonzero(np.diff(sides.to_numpy(), prepend=0.0)), float(sides.iloc[-1])
     seen = int(changes[-1]) if len(changes) else 0           # a new share might never have had a signal, and then side is 0
     quick, usual = paces(price.to_numpy(), momentum(price).to_numpy())
-    return {"market": market, "date": price.index[-1], "momentum": float(momentum(price).iloc[-1]), "strength": float(strength(price).iloc[-1]),
+    bad = against(price, way) if way else np.zeros(len(price), bool)
+    since = price.index[len(bad) - int(np.argmin(bad[::-1]))] if bad[-1] and not bad.all() else None
+    return {"market": market, "health": health(way * quick[-1], way * usual[-1], cut), "gone": since, "date": price.index[-1], "momentum": float(momentum(price).iloc[-1]), "strength": float(strength(price).iloc[-1]),
             "side": way, "since": price.index[seen], "age": len(price) - 1 - seen,
             "pace": float(quick[-1]), "usual": float(usual[-1]), "steam": reading(way * quick[-1], way * usual[-1], cut)}
