@@ -8,11 +8,12 @@ import streamlit as st
 
 from algo_lab import analysts, movers, paper, simple
 
-from . import feeds, live, store, ui
+from . import live, store, ui
 
 S = st.session_state
-SHOWN = 25                                      # rows in the big movers table
+SHOWN, FIRST, MOST_PAST = 25, 6, 12              # rows for big movers, trades waiting on the overview, and past signals
 SIGNALS = 21                                    # a year, on average since 2021, at lines of 0.5 and 0.65
+ONE = {"Commodities": "Commodity", "Equities": "Equity", "Bonds": "Bond"}
 ABOUT = {"Commodities": "13 futures markets, from gold to live cattle", "Equities": "Companies, and the indexes they're in. News can move a single company a long way overnight",
          "Bonds": "These are prices, so buying means you think yields will fall, and selling means you think they'll rise"}
 
@@ -74,6 +75,7 @@ def show():
         running(account, markets, now)
     else:
         setup(markets)
+    scroll()
 
 
 # ── Before you lock it in ──────────────────────────────────────────────────
@@ -97,6 +99,9 @@ def slider(name: str, label: str, options: list, show, tip: str):
 
 def setup(markets: dict):
     d = draft()
+    if st.query_params.get("market"):
+        market_page(st.query_params["market"], d, None, markets, {m: simple.now(x.daily, m, d["line"], d["cut"]) for m, x in markets.items()})
+        return
     ui.section("Set it up", "Change these as much as you like. Nothing starts until you lock them in")
     if not S.get("username"):
         st.warning("Sign in before you start. As a guest, the account is gone as soon as you close this page.")
@@ -114,11 +119,11 @@ def setup(markets: dict):
     if paper.WORST * worth > .6 * d["pot"]:
         ui.read(f"At this size, that worst fall would have taken {paper.WORST * worth / d['pot']:.0%} of your pot. With equities and bonds as well, you'd have more on at once.")
 
-    ui.section("What the rule says today", "This changes as you move the sliders")
-    kind = st.segmented_control("Kind", list(paper.KINDS), default="Commodities", label_visibility="collapsed", key="paper_preview") or "Commodities"
-    readings = {m: simple.now(markets[m].daily, m, d["line"], d["cut"]) for m in paper.markets_in(d)[kind] if m in markets}
-    ui.table([{"Market": m, "Rule says": says(r), "Momentum": f"{r['strength']:+.2f}", "Steam": r["steam"], "Since": f"{r['since']:%d %b %Y}"} for m, r in readings.items()],
-             left=("Rule says", "Steam", "Since"), tones=("Rule says",), hide=("Since",))
+    ui.section("What the rule says today", "This changes as you move the sliders. Tap one to open it")
+    kind = choice("Kind", list(paper.KINDS), "paper_preview")
+    group = {m: t for m, t in paper.markets_in(d)[kind].items() if m in markets}
+    readings = {m: simple.now(markets[m].daily, m, d["line"], d["cut"]) for m in group}
+    rows("setup", ["Market", "Rule says", "Steam", "Since"], [(t, m, [rule_word(readings[m]), (readings[m]["steam"], "quiet"), (f"{readings[m]['since']:%d %b %y}" if readings[m]["side"] else "–", "quiet")]) for m, t in group.items()])
     if kind == "Equities" and d["extra"]:
         keep = st.multiselect("Shares you added last time", list(d["extra"]), default=list(d["extra"]), key="paper_keep")
         if len(keep) < len(d["extra"]):
@@ -135,6 +140,98 @@ def setup(markets: dict):
     past()
 
 
+# ── Getting around ─────────────────────────────────────────────────────────
+
+def choice(label: str, options: list[str], key: str) -> str:
+    """A row of options that's still where you left it after you've been to a market's page and back."""
+    kept = f"{key}_kept"
+    if S.get(key) not in options:
+        S[key] = S.get(kept) if S.get(kept) in options else options[0]
+    S[kept] = st.segmented_control(label, options, label_visibility="collapsed", key=key) or options[0]
+    return S[kept]
+
+
+def go(ticker: str, spot: str = ""):
+    """Open a market's page. It's in the address, so the browser's back button works. spot is the row to come back to."""
+    st.query_params["market"] = ticker
+    S["paper_spot"] = spot
+
+
+def back():
+    if "market" in st.query_params:
+        del st.query_params["market"]
+
+
+def rows(where: str, heads: list[str], items: list[tuple[str, str, list]]):
+    """A list where every row is a button that opens that market's page. items are (ticker, name, cells).
+
+    A cell is text, or (text, tone), where tone is up, down, quiet or ask.
+    """
+    paint = {"up": "green", "down": "red", "quiet": "gray", "ask": "orange"}
+    with st.container(key=f"rows{len(heads) - 1}_{where}", gap=None):
+        ui.row_heads(heads)
+        for ticker, name, cells in items:
+            label = f"**{ui.plain(name)}**"
+            for c in cells:
+                text, tone = c if isinstance(c, tuple) else (c, "")
+                label += f" :{paint[tone]}[{ui.plain(text)}]" if tone in paint else f" *{ui.plain(text)}*"
+            spot = f"go_{where}_{re.sub(r'[^A-Za-z0-9]', '-', ticker)}"
+            st.button(label, key=spot, type="tertiary", width="stretch", on_click=go, args=(ticker, spot))
+
+
+def scroll():
+    """Go to the top when a page opens, and back to the same row after it."""
+    here = st.query_params.get("market", "")
+    if S.get("paper_here", "") == here:
+        return
+    S["paper_here"], spot = here, S.get("paper_spot") or ""
+    move = "document.querySelector('[data-testid=\"stMain\"]')?.scrollTo(0, 0)" if here or not re.fullmatch(r"[\w-]+", spot) else \
+        f"document.querySelector('.st-key-{spot}')?.scrollIntoView({{block: 'center'}})"
+    S["paper_moves"] = S.get("paper_moves", 0) + 1                    # so the browser sees a new script each time
+    st.html(f"<script>/* {S['paper_moves']} */ setTimeout(() => {move}, 60)</script>", unsafe_allow_javascript=True)
+
+
+# ── The search box ─────────────────────────────────────────────────────────
+
+def everything(account: dict) -> dict[str, str]:
+    """What the search box lists: every market in the account and every company on the nightly list, with its ticker."""
+    mine = {ticker: name for name, ticker in paper.tickers(account).items()}
+    names = {t: x["name"] for t, x in live.movers()["shares"].items()} | mine
+    code = lambda t: "" if t.endswith("=F") else f" ({t})"
+    return {n if n.endswith(f"({t})") else n + code(t): t for t, n in names.items()}
+
+
+def searched(names: dict[str, str]):
+    """Runs when something is picked or typed in the search box, which then empties itself."""
+    text = (S.get("paper_search") or "").strip()
+    S["paper_search"], S["paper_asked"] = None, None
+    codes = {t.lower(): t for t in names.values()}
+    like = [n for n in names if text.lower() in n.lower()]
+    if text in names or text.lower() in codes:
+        go(names.get(text) or codes[text.lower()])
+    elif len(like) == 1:
+        go(names[like[0]])
+    elif text:
+        S["paper_asked"] = text[:40]
+
+
+def search(account: dict):
+    names = everything(account)
+    st.selectbox("Search", sorted(names, key=str.lower), index=None, placeholder="Search any market or company", label_visibility="collapsed", key="paper_search",
+                 accept_new_options=True, on_change=searched, args=(names,))
+    asked = S.get("paper_asked")
+    if not asked or st.query_params.get("market"):
+        return
+    found = [(t, n) for n, t in names.items() if asked.lower() in n.lower()][:8]
+    with st.spinner("Looking on Yahoo Finance"):
+        more = [x for x in live.find(asked) if x[0] not in names.values()]
+    if found or more:
+        ui.section(f"Results for {asked}")
+        rows("found", ["Company", "Listed in"], [(t, n, [("On the nightly list", "quiet")]) for t, n in found] + [(t, n, [(where, "quiet")]) for t, n, where in more])
+    else:
+        ui.read(f"Nothing found for {asked}. Try the company's full name, or its code on Yahoo Finance.")
+
+
 # ── Once it's locked ───────────────────────────────────────────────────────
 
 def running(account: dict, markets: dict, now: pd.Timestamp):
@@ -142,9 +239,13 @@ def running(account: dict, markets: dict, now: pd.Timestamp):
     r = paper.results(markets, account, now)
     if r["changed"]:
         save()
-    view = st.segmented_control("Section", ["Overview", *paper.KINDS], default="Overview", label_visibility="collapsed", key="paper_view") or "Overview"
     if r["missing"]:
         st.warning(f"Prices for {', '.join(r['missing'])} didn't load, so those trades are missing from the totals right now.")
+    if st.query_params.get("market"):
+        market_page(st.query_params["market"], account, r, markets, readings)
+        return
+    search(account)
+    view = choice("Section", ["Overview", *paper.KINDS], "paper_view")
     if view == "Overview":
         overview(account, r, markets, readings)
     elif view == "Equities":
@@ -154,114 +255,107 @@ def running(account: dict, markets: dict, now: pd.Timestamp):
 
 
 def overview(account: dict, r: dict, markets: dict, readings: dict):
-    pot, opened = account["pot"], pd.Timestamp(account["opened"])
+    pot, opened, code = account["pot"], pd.Timestamp(account["opened"]), paper.tickers(account)
     ui.section("How you're doing", f"Started {opened:%d %B %Y} with £{pot:,}" + (f". Simulation {account['attempt']}" if account["attempt"] > 1 else ""))
     percent, judged = lambda x: f"{(x / pot - 1) * 100:+.2f}%", r["picks"] + pot - r["rule"]
-    ui.strip([("You", money(r["you"]), percent(r["you"]), ui.tone(round(r["you"] - pot, 2))), ("The rule", money(r["rule"]), percent(r["rule"]), ui.tone(round(r["rule"] - pot, 2))),
-              ("Your judgement", gain(judged)[0], "your picks, less the rule", ui.tone(round(judged, 2))), ("Your own ideas", gain(r["own"])[0], "made so far", ui.tone(round(r["own"], 2))),
-              ("Costs so far", money(r["costs"]), f"the rule {money(r['rule_costs'])}")])
+    ui.strip([("You", money(r["you"]), percent(r["you"]), ui.tone(round(r["you"] - pot, 2))), ("The rule", money(r["rule"]), percent(r["rule"]), ui.tone(round(r["rule"] - pot, 2)))])
     if any(t["path"] is not None for t in r["rule_trades"]):            # nothing to draw until the first price comes in
         frame = r["curves"].rename(columns={"you": "You", "rule": "The rule"})
         frame.index = frame.index.tz_convert("Europe/London").tz_localize(None)
-        ui.chart(ui.lines(frame, [ui.BLUE, ui.MUTED], fmt=",.2f"), 240, key="paper_curve")
+        ui.chart(ui.lines(frame, [ui.BLUE, ui.MUTED], fmt=",.2f"), 220, key="paper_curve")
+
+    on = [t for t in r["yours"] if t["took"] and paper.state(t) != "Out"]
+    if on:
+        ui.section("Your open trades", "Tap one to see how it's going or get out")
+        rows("open", ["Market", "Side", "Status", "Made"], [(code[t["market"]], t["market"], [side_word(t), paper.state(t) + (", own" if t.get("own") else ""), made_cell(t)]) for t in reversed(on)])
+
     waiting = paper.undecided(readings, account)
-    ui.table([{"Made so far": k["kind"], "Your picks": gain(k["picks"]), "Own ideas": gain(k["own"]), "The rule": gain(k["rule"]),
-               "To decide": str(sum(paper.kind_of(m) == k["kind"] for m in waiting))} for k in paper.by_kind(r)], tones=("Your picks", "Own ideas", "The rule"), hide=("To decide",))
-    ui.read(f"{len(waiting)} trade{'s' if len(waiting) != 1 else ''} waiting for you. Open a section at the top to take or skip them." if waiting else
-            f"Nothing to decide right now. A new one shows up when the rule changes its mind, about {SIGNALS} times a year across the usual {len(paper.MARKETS)} markets. There are always more in Equities, under Big movers.")
+    ui.section("Waiting for you", "Trades the rule is in that you haven't taken or skipped. Newest first" if waiting else "")
+    if waiting:
+        rows("waiting", ["Market", "Rule says", "Type", "Since"], [(code[m], m, [rule_word(readings[m]), (ONE[paper.kind_of(m)], "quiet"), (f"{readings[m]['since']:%d %b %y}", "quiet")]) for m in waiting[:FIRST]])
+        if len(waiting) > FIRST:
+            by = {k: sum(paper.kind_of(m) == k for m in waiting) for k in paper.KINDS}
+            ui.source(f"{len(waiting)} altogether: " + ", ".join(f"{n} in {k}" for k, n in by.items() if n) + ". Open a section at the top to see them all.")
+    else:
+        ui.read(f"Nothing to decide right now. The usual {len(paper.MARKETS)} markets give about {SIGNALS} new signals a year, and there are always more in Equities, under Big movers.")
+
+    done = [t for t in r["yours"] if t["took"] and paper.state(t) == "Out"]
+    if done:
+        ui.section("Finished trades")
+        rows("done", ["Market", "Side", "Status", "Made"], [(code[t["market"]], t["market"], [side_word(t), t["status"] + (", own" if t.get("own") else ""), made_cell(t)]) for t in reversed(done)])
+
+    ui.section("Where it came from", "Everything made so far, after costs")
+    ui.table([{"Type": k["kind"], "Your picks": gain(k["picks"]), "Own ideas": gain(k["own"]), "The rule": gain(k["rule"])} for k in paper.by_kind(r)], tones=("Your picks", "Own ideas", "The rule"))
+    ui.strip([("Your judgement", gain(judged)[0], "your picks, less the rule", ui.tone(round(judged, 2))), ("Costs so far", money(r["costs"]), f"the rule {money(r['rule_costs'])}")])
     newest = max(x.marks().index[-1] for x in markets.values())
     ui.source(f"Newest price: {newest.tz_convert('Europe/London'):%A %d %B, %H:%M}. " + ("Updates every minute while this page is open, about ten minutes behind the market."
               if clock() - newest < pd.Timedelta(hours=1) else "The markets look shut right now. Most open late on Sunday evening and close on Friday evening, UK time."))
 
-    own = [t for t in r["yours"] if t.get("own")]
-    if own:
-        ui.section("Your own ideas", "After every cost so far. The rule had no say in these")
-        ui.table([trade_row(t) for t in reversed(own)], left=("Side", "Status"), tones=("Made",), hide=("Size", "Costs"))
-        for t in reversed(own):
-            ui.source(f"{t['market']}, {pd.Timestamp(t['made']):%d %b}: {t['why']}")
-    took = [t for t in r["yours"] if t["took"] and not t.get("own")]
-    if took:
-        ui.section("Your picks from the rule's trades", "After every cost so far")
-        ui.table([trade_row(t) for t in reversed(took)], left=("Side", "Status"), tones=("Made",), hide=("Size", "Costs"))
-
-    ui.section("Your settings", "Locked until you end the simulation")
-    target = account["target"]
-    ui.table([{"Setting": "How big a move causes a signal", "Locked at": f"{account['line']:.2f}"}, {"Setting": "Out of steam", "Locked at": f"{account['cut']:.0%} of the usual pace"},
-              {"Setting": "Take profit", "Locked at": money(target / simple.WORTH * paper.normal_month_worth(account)) if target else "Off"},
-              {"Setting": "A normal month on each trade", "Locked at": money(paper.normal_month_worth(account))}, {"Setting": "Fee every time you trade", "Locked at": money(account["fee"])}])
-    end(account, r)
     past()
-    ui.source("This is practice money, and nothing here places a real trade. Prices are from Yahoo Finance and can jump when one futures contract moves to the next. Real "
-              "contracts come in fixed sizes that are often far bigger than these. FTSE 100, DAX, UK gilts and company bonds are funds that follow them. Changes in the exchange rate aren't counted.")
-    ui.source("The rule was only ever tested on commodities, and it failed. We haven't tested it on equities or bonds, so treat those as an experiment.")
+    target = account["target"]
+    with st.expander("Your settings"):
+        ui.table([{"Setting": "How big a move causes a signal", "Locked at": f"{account['line']:.2f}"}, {"Setting": "Out of steam", "Locked at": f"{account['cut']:.0%} of the usual pace"},
+                  {"Setting": "Take profit", "Locked at": money(target / simple.WORTH * paper.normal_month_worth(account)) if target else "Off"},
+                  {"Setting": "A normal month on each trade", "Locked at": money(paper.normal_month_worth(account))}, {"Setting": "Fee every time you trade", "Locked at": money(account["fee"])}])
+        ui.source("Locked until you end the simulation.")
+    with st.expander("How this works"):
+        ui.source("You and the rule started together with the same pot. It takes every trade in its markets, and you take the ones you want. You can also trade your own ideas, which are scored apart.")
+        ui.source("This is practice money, and nothing here places a real trade. Prices are from Yahoo Finance and can jump when one futures contract moves to the next. Real "
+                  "contracts come in fixed sizes that are often far bigger than these. FTSE 100, DAX, UK gilts and company bonds are funds that follow them. Changes in the exchange rate aren't counted.")
+        ui.source("The rule was only ever tested on commodities, and it failed. We haven't tested it on equities or bonds, so treat those as an experiment.")
+    end(account, r)
 
 
-def trade_row(t: dict) -> dict:
-    return {"Market": t["market"], "Side": "Bought" if t["side"] > 0 else "Sold", "Status": t.get("half") if t["status"] == "Open" and t.get("half") else t["status"],
-            "Made": "" if t["path"] is None else gain(t["profit"]), "Size": money(t["size"]) if t["path"] is not None else "", "Costs": money(t["costs"])}
+def side_word(t: dict) -> tuple[str, str]:
+    waiting = paper.state(t) == "Order in"
+    return ("Buy" if waiting else "Bought", "up") if t["side"] > 0 else ("Sell" if waiting else "Sold", "down")
+
+
+def rule_word(r: dict) -> tuple[str, str]:
+    return says(r)[0] if r["side"] else "–", "up" if r["side"] > 0 else "down" if r["side"] else "quiet"
+
+
+def made_cell(t: dict) -> tuple[str, str]:
+    return (gain(t["profit"])[0], ui.tone(round(t["profit"], 2))) if t["path"] is not None else ("–", "quiet")
 
 
 def equities(account: dict, r: dict, markets: dict, readings: dict):
-    part = st.segmented_control("Part", ["Big movers", "Search", "Your list", "Score"], default="Big movers", label_visibility="collapsed", key="paper_equities") or "Big movers"
+    part = choice("Part", ["Big movers", "Your list", "Score"], "paper_equities")
     if part == "Your list":
         one_kind("Equities", account, r, markets, readings)
-        return
-    if part == "Score":
+    elif part == "Score":
         analyst_score()
-        return
-    data = live.movers()
-    if part == "Big movers":
-        big_movers(data, account, r, markets, readings)
     else:
-        search(data, account, r, markets, readings)
+        big_movers(live.movers(), account)
 
 
-def big_movers(data: dict, account: dict, r: dict, markets: dict, readings: dict):
-    rows, day = data["shares"], pd.Timestamp(data["date"])
-    ui.section("Big movers", f"What the rule says about {len(rows):,} companies, after the close on {day:%A %d %B}")
+def big_movers(data: dict, account: dict):
+    shares, day = data["shares"], pd.Timestamp(data["date"])
+    ui.section("Big movers", f"What the rule says about {len(shares):,} companies, after the close on {day:%A %d %B}. Tap one to open it")
     if len(pd.bdate_range(day, clock().tz_localize(None).normalize())) > 5:
-        st.warning(f"This list hasn't updated since {day:%d %B}, so some signals might have changed. Prices are live once you pick one.")
+        st.warning(f"This list hasn't updated since {day:%d %B}, so some signals might have changed. Prices are live once you open one.")
     a, b = st.columns(2)
-    way = a.segmented_control("Side", ["Buy", "Sell"], default="Buy", label_visibility="collapsed", key="paper_way") or "Buy"
-    first = b.segmented_control("Order", ["Biggest moves", "Newest signals"], default="Biggest moves", label_visibility="collapsed", key="paper_order") or "Biggest moves"
-    found = movers.picked(rows, account["line"], account["cut"], 1 if way == "Buy" else -1, first == "Newest signals")
-    if st.toggle("Only ones analysts back", key="paper_backed"):
+    with a:
+        way = choice("Side", ["Buy", "Sell"], "paper_way")
+    with b:
+        first = choice("Order", ["Biggest moves", "Newest signals"], "paper_order")
+    S.setdefault("paper_backed", S.get("paper_backed_kept", False))
+    S["paper_backed_kept"] = st.toggle("Only ones analysts back", key="paper_backed")
+    found = movers.picked(shares, account["line"], account["cut"], 1 if way == "Buy" else -1, first == "Newest signals")
+    if S["paper_backed_kept"]:
         found = [x for x in found if analysts.label(x.get("forecast"), x["side"]) == analysts.BACKED]
     if not found:
         ui.read("Nothing on this side right now.")
         return
-    since = lambda x: f"Before {pd.Timestamp(x[1:]):%b %y}" if x[0] == "<" else f"{pd.Timestamp(x):%d %b %y}"
-    ui.table([{"Company": x["name"], "Over a year": (f"{x['year']:+.0f}%", x["year"]), "This week": (f"{x['week']:+.1f}%", x["week"]), "Since": since(x["since"]),
-               "Analysts": analysts.label(x.get("forecast"), x["side"]), "Steam": x["steam"], "Index": x["index"]} for x in found[:SHOWN]], left=("Since", "Analysts", "Steam", "Index"), tones=("Over a year", "This week"), hide=("This week", "Steam", "Index"))
+    word = {analysts.BACKED: ("Backed", "up"), analysts.NOT: ("Not backed", "quiet"), analysts.NONE: ("No data", "quiet")}
+    rows("movers", ["Company", "Over a year", "Since", "Analysts"], [(x["ticker"], x["name"], [(f"{x['year']:+.0f}%", ui.tone(x["year"])), (since(x["since"]), "quiet"),
+                                                                      word[analysts.label(x.get("forecast"), x["side"])]]) for x in found[:SHOWN]])
     ui.source(f"The top {min(SHOWN, len(found))} of {len(found):,} the rule would {way.lower()}. " + ("These have already moved the most, so you'd be joining late, and with this many companies "
               "some get here by luck." if first == "Biggest moves" else "These crossed your signal line most recently, so you'd be joining early, but more of them will fizzle out."))
-    names = {x["name"]: x["ticker"] for x in found[:SHOWN]}
-    pick = st.selectbox("Pick one to look at or trade", list(names), index=None, placeholder="Pick a company", key=f"paper_mover_{way}_{first}")
-    if pick:
-        look(pick, names[pick], account, r, markets, readings)
 
 
-def search(data: dict, account: dict, r: dict, markets: dict, readings: dict):
-    ui.section("Search", "Type a company's name or its ticker")
-    names = {f"{x['name']} ({t})" if f"({t})" not in x["name"] else x["name"]: (x["name"], t) for t, x in data["shares"].items()}
-    pick = st.selectbox("Company", sorted(names, key=str.lower), index=None, placeholder=f"Search {len(names):,} companies", label_visibility="collapsed", key="paper_search")
-    with st.expander("Not in there?"):
-        with st.form("paper_other", border=False):
-            code = st.text_input("Its code on Yahoo Finance", max_chars=12, placeholder="PLTR, BP.L for London, SAP.DE for Germany", key="paper_code").strip().upper()
-            pressed = st.form_submit_button("Find it")
-        ui.source("Any share or fund works, as long as it has about two and a half years of prices.")
-        if pressed:
-            name, problem = new_share(code, data["shares"])
-            S["paper_found"] = None if problem else (name, code)
-            if problem:
-                st.warning(problem)
-            else:
-                S["paper_searched"] = pick
-    found = S.get("paper_found")
-    if found and S.get("paper_searched") == pick:                     # until you search for something else
-        look(*found, account, r, markets, readings)
-    elif pick:
-        look(*names[pick], account, r, markets, readings)
+def since(day: str) -> str:
+    return f"Pre {pd.Timestamp(day[1:]):%b %y}" if day[0] == "<" else f"{pd.Timestamp(day):%d %b %y}"
 
 
 def analyst_score():
@@ -277,99 +371,195 @@ def analyst_score():
     ui.source(f"Backed means the average forecast for next year's profit has moved more than {analysts.MOVED:.0f}% in 90 days, the same way as the signal, with at least {analysts.FEWEST} analysts.")
 
 
-def look(name: str, ticker: str, account: dict, r: dict, markets: dict, readings: dict):
-    """One company, whether or not it's in the account yet."""
-    name = next((m for m, t in paper.tickers(account).items() if t == ticker), name)
-    if name in markets:
-        one_market(name, account, markets[name], readings[name], *paper.standing(name, readings[name], account, r))
-        own_view(name, account, markets[name], paper.own_idea(name, r))
-        return
-    if name in paper.tickers(account):                                 # another company with the same name
-        name = f"{name} ({ticker})"
-    with st.spinner("Loading its prices"):
-        got = live.paper_markets({name: ticker}, clock())
-    if name not in got:
-        ui.read(f"{name}'s prices didn't load. Try again in a few minutes.")
-        return
-    if len(account.get("extra") or {}) >= paper.MOST_ADDED:
-        ui.read(f"You've traded {paper.MOST_ADDED} companies outside the usual list, which is the most one simulation takes. You can look, but not trade.")
-    reading = simple.now(got[name].daily, name, account["line"], account["cut"])
-    one_market(name, account, got[name], reading, "New" if reading["side"] else "No signal", None, ticker)
-    own_view(name, account, got[name], None, ticker)
-
-
 def one_kind(kind: str, account: dict, r: dict, markets: dict, readings: dict):
-    names = [m for m in paper.markets_in(account)[kind] if m in markets]
-    if not names:
-        ui.section(kind)
+    group = {m: t for m, t in paper.markets_in(account)[kind].items() if m in markets}
+    ui.section("Your list" if kind == "Equities" else kind, ABOUT[kind])
+    if not group:
         ui.read("Prices for these didn't load. Try again in a few minutes.")
         return
-    ui.section("Your list" if kind == "Equities" else kind, ABOUT[kind])
     total = next(k for k in paper.by_kind(r) if k["kind"] == kind)
-    at = {m: paper.standing(m, readings[m], account, r) for m in names}
-    waiting = [m for m in names if at[m][0] == "Your call"]
-    ui.strip([("Your picks", gain(total["picks"])[0], "made so far", ui.tone(round(total["picks"], 2))), ("Own ideas", gain(total["own"])[0], "made so far", ui.tone(round(total["own"], 2))),
-              ("The rule", gain(total["rule"])[0], "made so far", ui.tone(round(total["rule"], 2))), ("To decide", str(len(waiting)), f"of {len(names)}")])
+    at = {m: paper.standing(m, readings[m], account, r)[0] for m in group}
+    waiting = sum(x == "Your call" for x in at.values())
+    ui.strip([("You", gain(total["picks"] + total["own"])[0], "made so far", ui.tone(round(total["picks"] + total["own"], 2))), ("The rule", gain(total["rule"])[0], "made so far", ui.tone(round(total["rule"], 2))),
+              ("To decide", str(waiting), f"of {len(group)}")])
 
-    def made(trades, m):
-        mine = [t["profit"] for t in trades if t["market"] == m and t["path"] is not None]
-        return gain(sum(mine)) if mine else ""
     def you(m):
-        state = at[m][0]
         if not paper.own_idea(m, r):
-            return state
-        return "Own idea" if state == "Own only" else state + (", own" if state in ("Your call", "Skipped", "No signal") else " + own")
-    ui.table([{"Market": m, "Rule says": says(readings[m]), "You": you(m), "You made": made(r["yours"], m), "Rule made": made(r["rule_trades"], m),
-               "Momentum": f"{readings[m]['strength']:+.2f}", "Steam": readings[m]["steam"]} for m in names],
-             left=("Rule says", "You", "Steam"), tones=("Rule says", "You made", "Rule made"), hide=("Rule made", "Momentum", "Steam"))
+            return ("–", "quiet") if at[m] in ("No signal", "Own only") else (at[m], "ask" if at[m] == "Your call" else "quiet" if at[m] in ("Skipped", "Out") else "")
+        return "Own idea" if at[m] in ("Own only", "Your call", "Skipped", "No signal", "Out") else f"{at[m]} + own"
 
-    ui.section("Pick a market")
-    pick = st.pills("Market", names, default=(waiting or names)[0], label_visibility="collapsed", key=f"paper_pick_{kind}")
-    if pick:
-        one_market(pick, account, markets[pick], readings[pick], *at[pick])
-        own_view(pick, account, markets[pick], paper.own_idea(pick, r))
+    def made(m):
+        mine = [t["profit"] for t in r["yours"] if t["market"] == m and t["path"] is not None]
+        return (gain(sum(mine))[0], ui.tone(round(sum(mine), 2))) if mine else ("–", "quiet")
+    rows(kind, ["Market", "Rule says", "You", "You made"], [(t, m, [rule_word(readings[m]), you(m), made(m)]) for m, t in group.items()])
 
 
-def one_market(name: str, account: dict, market: paper.Market, r: dict, state: str, t: dict | None, ticker: str = ""):
-    new = r["since"] >= pd.Timestamp(account["opened"]).tz_localize(None).normalize()
-    full = ticker and len(account.get("extra") or {}) >= paper.MOST_ADDED
-    ui.result(says(r)[0], f"{name}. " + ("It hasn't moved enough for a signal since its prices started." if not r["side"] else f"New signal on {r['since']:%d %B}." if new else f"The rule has been in this since {r['since']:%d %B %Y}"
-                                         + (", so you'd be joining late." if t is None and r["age"] > simple.MONTH else ".")), "up" if r["side"] > 0 else "down" if r["side"] else "")
-    price, now = market.daily.tail(simple.BEFORE), market.marks()                       # a year of closes, ending with the price right now
-    price.loc[now.index[-1].tz_localize(None)] = now.iloc[-1]
-    ui.chart(ui.lines(pd.DataFrame({name: price}), [ui.INK]), 220, legend=False, key="paper_price")
-    ui.strip([("Over a year", f"{r['momentum']:+.1f}%", "price", ui.tone(r["momentum"])), ("Steam", r["steam"], "for the rule's side"),
-              ("Pace now", f"{r['pace']:+.1f}%", "a month"), ("Usual pace", f"{r['usual']:+.1f}%", "a month")])
-    code = ticker or paper.tickers(account)[name]
-    if code not in paper.MARKETS.values() or code in live.movers()["shares"]:                # indexes, funds and futures don't have profit forecasts
-        listed = live.movers()["shares"].get(code)
-        f = listed.get("forecast") if listed else live.forecast(code)
-        word = analysts.label(f, r["side"])
-        ui.result(f"Analysts: {word.lower()}.", analysts.explain(f), {analysts.BACKED: "up", analysts.NOT: "down"}.get(word, ""))
+# ── One market's page ──────────────────────────────────────────────────────
+
+def market_page(ticker: str, account: dict, r: dict | None, markets: dict, readings: dict):
+    """Everything about one market, whether or not it's in the account. r is None before the settings are locked."""
+    st.button("Back", key="paper_back", icon=":material/arrow_back:", type="tertiary", on_click=back)
+    ticker = ticker.upper()
+    name = next((m for m, t in paper.tickers(account).items() if t == ticker), None)
+    outside = name is None
+    if outside:
+        if not re.fullmatch(r"[A-Z0-9][A-Z0-9.\-]{0,14}", ticker):           # the address can be typed by anyone
+            ui.read("That isn't a market. Go back and use the search box.")
+            return
+        listed = live.movers()["shares"].get(ticker)
+        name, problem = (listed["name"], "") if listed else live.share(ticker)
+        if problem:
+            ui.read(problem)
+            return
+        if name in paper.tickers(account):                             # another company with the same name
+            name = f"{name} ({ticker})"
+    if name in markets:
+        market, reading = markets[name], readings[name]
+    else:
+        with st.spinner("Loading its prices"):
+            market = live.paper_markets({name: ticker}, clock()).get(name)
+        if market is None:
+            ui.read(f"{name} can't be used. Either its prices didn't load, or there's under two and a half years of them, which is what the rule needs.")
+            return
+        reading = simple.now(market.daily, name, account["line"], account["cut"])
+
+    listed = live.movers()["shares"].get(ticker)
+    in_index = listed["index"] if listed else ""
+    price = market.marks()
+    last, before = float(price.iloc[-1]), market.daily[market.daily.index < price.index[-1].tz_localize(None).normalize()]
+    day = (last / float(before.iloc[-1]) - 1) * 100
+    ui.title(name, ONE[paper.kind_of(name)] if ticker.endswith("=F") else ticker + (f", in the {in_index}" if in_index else ""), f"{last:,.2f}", f"{day:+.2f}% on the day", ui.tone(round(day, 2)))
+    company = not (ticker in paper.MARKETS.values() and not listed)                 # indexes, funds and futures don't have profit forecasts
+    forecast = (listed.get("forecast") if listed else live.forecast(ticker)) if company else None
+    backed = analysts.label(forecast, reading["side"]) if company else None
+    words, sure = summary(reading, backed)
+    ui.verdict(says(reading)[0], words, "up" if reading["side"] > 0 else "down" if reading["side"] else "", sure)
+
+    signals = simple.past(market.daily, account["line"])
+    secret = paper.kind_of(name) == "Commodities"                      # NOTES.md, section 9: how these did since 2015 is locked
+    year_ago = market.daily.index[-simple.LOOKBACK]
+    mine = [t for t in r["yours"] if t["market"] == name and t["took"]] if r else []
+    price_chart(market, [x for x in signals if x["since"] >= year_ago] if secret else signals, mine)
+    move = lambda n: (float(price.iloc[-1]) / float(market.daily.iloc[-1 - n]) - 1) * 100 if len(market.daily) > n else None
+    ui.strip([(label, f"{x:+.1f}%", "", ui.tone(round(x, 1))) for label, x in (("1 month", move(21)), ("3 months", move(63)), ("1 year", move(252)), ("5 years", move(1260))) if x is not None], tight=True)
+
+    ui.section("The checks")
+    checks(reading, backed, forecast)
+    ui.section("Your move")
+    if r is None:
+        ui.read("Lock in your settings first, then you can trade this.")
+    else:
+        your_move(name, ticker, account, r, market, reading, outside)
+    if mine:
+        ui.section("Your trades in this", "Newest first")
+        ui.table([{"Trade": "Bought" if t["side"] > 0 else "Sold", "When": f"{pd.Timestamp(t['made']).tz_convert('Europe/London'):%d %b %y}", "Status": t["status"], "Made": gain(t["profit"]) if t["path"] is not None else "–",
+                   "Why": t.get("why") or "The rule's signal"} for t in reversed(mine)], left=("When", "Status", "Why"), tones=("Made",), hide=("Status",))
+    past_signals(signals, year_ago, secret)
+
+
+def summary(r: dict, backed: str | None) -> tuple[str, bool]:
+    """The checks in one sentence, and whether they all agree. It never changes the signal."""
+    if not r["side"]:
+        return "It hasn't moved enough for a signal since its prices started, so there's nothing to follow.", True
+    way = "buy" if r["side"] > 0 else "sell"
+    doubts = [*(["the move has run out of steam"] if r["steam"] == simple.OUT else ["the move is slowing down"] if r["steam"] == simple.SLOWING else []),
+              *(["analysts don't back it"] if backed == analysts.NOT else [])]
+    if doubts:
+        return f"The rule says {way}, but {' and '.join(doubts)}.", False
+    return f"The rule says {way}, and the move is still going strong" + (", and analysts back it." if backed == analysts.BACKED else "."), True
+
+
+def price_chart(market: paper.Market, signals: list[dict], mine: list[dict]):
+    spans = {"3 months": 63, "1 year": 252, "5 years": 1260, "All": len(market.daily)}
+    if "paper_span" not in S and "paper_span_kept" not in S:
+        S["paper_span"] = "1 year"
+    span = spans[choice("How far back", list(spans), "paper_span")]
+    price, now = market.daily.tail(span), market.marks()
+    price.loc[now.index[-1].tz_localize(None)] = now.iloc[-1]                       # ends with the price right now
+    line = price if len(price) < 1500 else pd.concat([price.iloc[:-1:5], price.iloc[-1:]])
+    fig = ui.lines(pd.DataFrame({"Price": line}), [ui.INK], fmt=",.2f")
+    for side, label, shape, colour in ((1, "Rule says buy", "triangle-up", ui.UP), (-1, "Rule says sell", "triangle-down", ui.DOWN)):
+        hit = [x for x in signals if x["side"] == side and x["since"] >= price.index[0] and not x["vague"]]
+        if hit:
+            fig.add_scatter(x=[x["since"] for x in hit], y=[x["price"] for x in hit], name=label, mode="markers", marker=dict(symbol=shape, size=12, color=colour), hovertemplate="%{x|%d %b %Y}")
+    local = lambda at: at.tz_convert("Europe/London").tz_localize(None)
+    for label, shape, points in (("You got in", "circle", [t["in"] for t in mine if t["path"] is not None]), ("You got out", "x", [t["out"] for t in mine if t["path"] is not None and t["out"]])):
+        points = [p for p in points if local(p[0]) >= price.index[0]]
+        if points:
+            fig.add_scatter(x=[local(p[0]) for p in points], y=[p[1] for p in points], name=label, mode="markers", marker=dict(symbol=shape, size=10, color=ui.BLUE), hovertemplate="%{x|%d %b %Y}")
+    ui.chart(fig, 270, legend=len(fig.data) > 1, key="paper_price", hover="closest")
+
+
+def ago(days: int) -> str:
+    """Trading days, in words."""
+    n, unit = (days, "day") if days < 10 else (round(days / 5), "week") if days < 45 else (round(days / 21), "month") if days < 480 else (round(days / 252), "year")
+    return "at the last close" if days == 0 else f"{n} {unit}{'' if n == 1 else 's'} ago"
+
+
+def checks(r: dict, backed: str | None, forecast: dict | None):
+    if not r["side"]:
+        ui.read("There's no signal to check yet.")
+        return
+    fresh = r["age"] <= simple.MONTH
+    steam = {simple.BUILDING: "up", simple.SLOWING: "ask", simple.OUT: "down"}[r["steam"]]
+    items = [("Is the signal recent?", "Yes" if fresh else "No", f"It came {ago(r['age'])}, on {r['since']:%d %B %Y}." + ("" if fresh else " You'd be joining late."), "up" if fresh else "ask"),
+             ("Is it still moving?", r["steam"], f"{r['pace']:+.1f}% a month lately, against {r['usual']:+.1f}% a month over the year.", steam)]
+    if backed:
+        items.append(("Do analysts agree?", backed, analysts.explain(forecast), {analysts.BACKED: "up", analysts.NOT: "down"}.get(backed, "")))
+    ui.checks(items)
+
+
+def past_signals(signals: list[dict], year_ago: pd.Timestamp, secret: bool):
+    """What the rule said before, and how each one went."""
+    ten = signals[-1]["since"] - pd.DateOffset(years=10) if signals else None
+    shown = [x for x in signals if (x["since"] >= year_ago or x["until"] is None if secret else x["since"] >= ten)]
+    if not shown:
+        return
+    ui.section("Past signals", "The last year" if secret else "Up to ten years, newest first. The result is the price move in the rule's favour, before costs")
+    nb = lambda x: x.replace(" ", "\u00a0")                              # keeps a date on one line
+    when = lambda x: nb(f"Pre {x['since']:%b %y}" if x["vague"] else f"{x['since']:%d %b %y}")
+    ui.table([{"Rule said": ("BUY" if x["side"] > 0 else "SELL", x["side"]), "From": when(x), "Until": nb(f"{x['until']:%d %b %y}") if x["until"] is not None else "Now"}
+              | ({} if secret else {"Result": (f"{x['made']:+.1f}%", x["made"]) if x["made"] is not None else "–"}) for x in reversed(shown[-MOST_PAST:])], left=("From", "Until"), tones=("Rule said", "Result"))
+    if secret:
+        ui.source("How commodity signals have turned out since 2015 is kept hidden, because those years are being saved for a fair final test of the rule.")
+        return
+    over = [x for x in shown if x["until"] is not None and x["made"] is not None]
+    if over:
+        won = sum(x["made"] > 0 for x in over)
+        ui.source(f"{won} of the {len(over)} finished ones made money, and the middle result was {pd.Series([x['made'] for x in over]).median():+.1f}%. A handful of signals on one market is mostly luck, so don't lean on this much."
+                  if len(over) > 1 else "There's only one finished signal, which isn't enough to tell you anything.")
+
+
+def your_move(name: str, ticker: str, account: dict, r: dict, market: paper.Market, reading: dict, outside: bool):
+    full = outside and len(account.get("extra") or {}) >= paper.MOST_ADDED
+    if full:
+        ui.read(f"You've traded {paper.MOST_ADDED} companies outside the usual list, which is the most one simulation takes. You can look, but not trade.")
+        return
+    state, t = ("New" if reading["side"] else "No signal", None) if outside else paper.standing(name, reading, account, r)
+    size, worth = paper.normal_month_worth(account) / simple.normal_month(market.daily)[-1], paper.normal_month_worth(account)
+    way = "Buy" if reading["side"] > 0 else "Sell"
     if t is not None and t["path"] is not None:
-        ui.section("Your trade", "Closed" if state == "Out" else "Closes by itself if the rule changes its mind")
+        ui.read({"Out": "You were in this one with the rule, and got out."}.get(state, "You're in this with the rule. It closes by itself if the rule changes its mind."))
         figures(t)
-
-    a, b, _ = st.columns([1, 1, 3])
-    if state in ("New", "Own only"):
-        if not full and a.button("Take it", type="primary", key="paper_take"):
-            order(name, r["side"], True, ticker or paper.tickers(account)[name])
-    elif state == "No signal":
-        pass
-    elif state == "Your call":
-        if a.button("Take it", type="primary", key="paper_take"):
-            order(name, r["side"], True)
-        if b.button("Skip it", key="paper_skip"):
-            order(name, r["side"], False)
-    elif state in ("Skipped", "Out"):
-        if a.button("Take it after all" if state == "Skipped" else "Get back in", key="paper_take"):
-            order(name, r["side"], True)
+    elif state in ("Skipped", "Order in"):
+        ui.read("You skipped this one." if state == "Skipped" else f"Your order to {way.lower()} is in, and goes through at the next price.")
+    if state in ("New", "Own only", "Your call", "Skipped", "Out"):
+        ui.source(f"It'd be about {money(size)}, so a normal month would make or lose you {money(worth)}, and the two fees are {2 * account['fee'] / size:.1%} of it."
+                  + (" Selling means you make money if it falls. You don't need to own it first." if reading["side"] < 0 else ""))
+    a = b = st.container(horizontal=True)
+    if state in ("New", "Own only", "Your call", "Skipped", "Out"):
+        label = {"Out": "Get back in", "Skipped": f"{way} it after all"}.get(state, f"{way} with the rule")
+        if a.button(label, type="primary", key="paper_take"):
+            order(name, reading["side"], True, ticker if state in ("New", "Own only") else "")
+        if state == "Your call" and b.button("Skip it", key="paper_skip"):
+            order(name, reading["side"], False)
     elif state == "Getting out":
         ui.read("Your order to get out goes through at the next price.")
-    else:
+    elif state != "No signal":
         leave(t, state, a, b, "paper")
-    ui.source("Orders go through at the first price after you press. If the market's shut, that's when it next opens." + hours(ticker or paper.tickers(account)[name])
-              + (" The rule's account takes this with you, at the same price." if state in ("New", "Own only") and not full else ""))
+    ui.source("Orders go through at the first price after you press. If the market's shut, that's when it next opens." + hours(ticker)
+              + (" The rule's account takes this with you, at the same price." if state in ("New", "Own only") else ""))
+    own_view(name, account, market, paper.own_idea(name, r), "" if name in paper.tickers(account) else ticker)
 
 
 def figures(t: dict):
@@ -393,52 +583,33 @@ def leave(t: dict, state: str, a, b, key: str):
 # ── Your own ideas ─────────────────────────────────────────────────────────
 
 def own_view(name: str, account: dict, market: paper.Market, t: dict | None, ticker: str = ""):
-    if ticker and len(account.get("extra") or {}) >= paper.MOST_ADDED:
-        return
-    ui.section("Your own view", "Trade it your way, whatever the rule says. Scored on its own")
     if t is not None:
+        ui.section("Your own view", "Your idea, not the rule's. Scored on its own")
         state = paper.state(t)
         words = ("BUY", "SELL") if state == "Order in" else ("BOUGHT", "SOLD")
         ui.result(words[0 if t["side"] > 0 else 1], t["why"], "up" if t["side"] > 0 else "down")
         if t["path"] is not None:
             figures(t)
-        a, b, _ = st.columns([1, 1, 3])
+        a = b = st.container(horizontal=True)
         if state == "Getting out":
             ui.read("Your order to get out goes through at the next price.")
         else:
             leave(t, state, a, b, "own")
         ui.source("The rule won't close this one, so getting out is up to you" + (", unless it hits your take profit." if account["target"] else "."))
         return
-    with st.form(f"own_{name}", border=False):
-        side = st.radio("Which way?", ["Buy", "Sell"], horizontal=True, key=f"own_side_{name}")
-        why = st.text_input("Why?", max_chars=280, placeholder="What do you know, and why isn't it in the price yet?", key=f"own_why_{name}")
-        if st.form_submit_button("Trade my view"):
-            if len(why.split()) < 3:
-                st.warning("Write why first. A few words is enough.")
-            else:
-                order(name, 1.0 if side == "Buy" else -1.0, True, ticker, own=True, why=" ".join(why.split()))
     size = paper.normal_month_worth(account) / simple.normal_month(market.daily)[-1]
     worst = float(market.daily.pct_change().tail(simple.LOOKBACK).abs().max())
-    ui.source(f"It'd be about {money(size)}, so the two fees are {2 * account['fee'] / size:.1%} of it. Its biggest move in a day over the last year was {worst:.0%}, "
-              f"and a move like that would be worth {money(size * worst)} at that size.")
-
-
-def new_share(code: str, known: dict) -> tuple[str, str]:
-    """Its name, or what's wrong with it. known is the companies the search already has."""
-    if not re.fullmatch(r"[A-Z0-9][A-Z0-9.\-]*", code):
-        return "", "That doesn't look like a share code. It's letters and numbers, like PFE."
-    if code in known:
-        return known[code]["name"], ""
-    name, problem = feeds.share(code)
-    if problem:
-        return "", problem
-    try:
-        prices = feeds.yahoo([code], "max")
-    except Exception:
-        prices = pd.DataFrame()
-    if code not in prices or prices[code].count() < live.ENOUGH_DAYS:
-        return "", "It needs about two and a half years of prices, and Yahoo doesn't have that many for this one."
-    return name, ""
+    with st.expander("Trade your own view instead"):
+        ui.source("Buy or sell whatever the rule says. It's scored on its own, and the rule won't close it.")
+        with st.form(f"own_{name}", border=False):
+            side = st.radio("Which way?", ["Buy", "Sell"], horizontal=True, key=f"own_side_{name}")
+            why = st.text_input("Why?", max_chars=280, placeholder="What do you know, and why isn't it in the price yet?", key=f"own_why_{name}")
+            if st.form_submit_button("Trade my view"):
+                if len(why.split()) < 3:
+                    st.warning("Write why first. A few words is enough.")
+                else:
+                    order(name, 1.0 if side == "Buy" else -1.0, True, ticker, own=True, why=" ".join(why.split()))
+        ui.source(f"It'd be about {money(size)}. Its biggest move in a day over the last year was {worst:.0%}, and a move like that would be worth {money(size * worst)} at that size.")
 
 
 # ── Ending it ──────────────────────────────────────────────────────────────

@@ -312,41 +312,63 @@ def said(app):
     return " ".join(m.value for m in app.markdown)
 
 
+def tap(app, name):
+    """Press a row in a list."""
+    return next(b for b in app.button if b.key.startswith("go_") and b.label.replace("\\", "").startswith(f"**{name}**")).click().run()
+
+
+def opened(app, market):
+    app.query_params["market"] = market
+    return app.run()
+
+
+def names_in(app):
+    return [b.label.replace("\\", "").split("**")[1] for b in app.button if b.key.startswith("go_")]
+
+
 def test_the_trading_account_from_setup_to_the_end(monkeypatch):
     from algo_lab import paper
     at = [pd.Timestamp("2026-12-29T14:01Z")]
     saved = trading(monkeypatch, paper.MARKETS, at)
-    labels = lambda app: [b.label for b in app.button]
+    labels = lambda app: [b.label for b in app.button if not b.key.startswith("go_")]
     app = run("trading.py", username="dan", rule_settings=[0.65, 0.4, 0])
     assert not app.exception and app.select_slider(key="paper_set_line").value == 0.65 and labels(app) == ["Lock in and start"]          # no trading yet
     app = app.select_slider(key="paper_set_line").set_value(0.8).run()
     app = app.select_slider(key="paper_set_risk").set_value(0.005).run()
     assert not app.exception and "£50.00" in said(app) and "of your pot" in said(app) and not saved
+    app = tap(app, "Gold")                                                             # you can look before you lock it in, but not trade
+    assert not app.exception and "Lock in your settings first" in said(app) and labels(app) == ["Back"]
+    app = app.button(key="paper_back").click().run()
+    assert app.select_slider(key="paper_set_line").value == 0.8
     app = button(app, "Lock in and start").click().run()
-    assert not app.exception and saved["paper"]["line"] == 0.8 and saved["paper"]["risk"] == 0.005 and not app.select_slider and "36 trades waiting" in said(app)
+    assert not app.exception and saved["paper"]["line"] == 0.8 and saved["paper"]["risk"] == 0.005 and not app.select_slider and "36 altogether" in said(app)
 
     app.session_state["paper_view"] = "Equities"
     app.session_state["paper_equities"] = "Your list"
     app = app.run()
-    assert not app.exception and "S&amp;P 500" in said(app) and "UK gilts" not in said(app) and "joining late" in said(app)
-    app = button(app, "Take it").click().run()
-    assert not app.exception and "Order in" in said(app) and saved["paper"]["orders"][0]["market"] == "S&P 500" and "Cancel" in labels(app)
+    assert not app.exception and "S&P 500" in names_in(app) and "UK gilts" not in names_in(app)
+    app = tap(app, "S&P 500")
+    assert not app.exception and app.query_params["market"] == "ES=F" and "S&amp;P 500</h2>" in said(app) and "joining late" in said(app)
+    app = button(app, "Buy with the rule").click().run()
+    assert not app.exception and "Your order to buy is in" in said(app) and saved["paper"]["orders"][0]["market"] == "S&P 500" and "Cancel" in labels(app)
+    app = app.button(key="paper_back").click().run()
+    assert app.session_state["paper_view"] == "Equities" and app.session_state["paper_equities"] == "Your list" and "S&P 500" in names_in(app)   # back where you were
     at[0] = pd.Timestamp("2026-12-30T15:01Z")                                          # come back the next day, on another device
-    app = run("trading.py", username="dan", paper=saved["paper"], paper_view="Equities", paper_equities="Your list")
-    app.pills[0].set_value("S&P 500")
-    app = app.run()
-    assert not app.exception and "Your trade" in said(app) and saved["paper"]["fills"]
+    app = run("trading.py", username="dan", paper=saved["paper"])
+    assert not app.exception and "Your open trades" in said(app)
+    app = tap(app, "S&P 500")
+    assert not app.exception and "with the rule. It closes by itself" in said(app) and saved["paper"]["fills"]
     app = button(app, "Sell half").click().run()
-    assert not app.exception and "Selling half" in said(app) and "Sell half" not in labels(app)
+    assert not app.exception and "Sell half" not in labels(app) and "Get out" in labels(app)
     app = button(app, "Get out").click().run()
-    assert not app.exception and "Getting out" in said(app)
+    assert not app.exception and "Your order to get out" in said(app)
     at[0] = pd.Timestamp("2026-12-31T15:01Z")
-    app = run("trading.py", username="dan", paper=saved["paper"], paper_view="Equities", paper_equities="Your list", paper_pick_Equities="S&P 500")
+    app = opened(run("trading.py", username="dan", paper=saved["paper"]), "ES=F")
     app = button(app, "Get back in").click().run()
-    assert not app.exception and len(saved["paper"]["orders"]) == 2 and "Order in" in said(app)
+    assert not app.exception and len(saved["paper"]["orders"]) == 2 and "Your order to buy is in" in said(app)
 
     app = run("trading.py", username="dan", paper=saved["paper"])
-    assert not app.exception and "Closed</td>" in said(app)
+    assert not app.exception and "Finished trades" in said(app)
     app = app.checkbox(key="paper_sure").check().run()
     app = app.button(key="paper_end").click().run()
     assert not app.exception and saved["paper"] is None and saved["paper_past"][0]["line"] == 0.8 and "Past simulations" in said(app)
@@ -358,10 +380,10 @@ def test_skipping_then_changing_your_mind(monkeypatch):
     from test_paper import account
     saved = trading(monkeypatch, paper.MARKETS, [pd.Timestamp("2026-12-29T14:01Z")])
     app = run("trading.py", username="dan", paper=account(), paper_view="Bonds")
-    app = button(app, "Skip it").click().run()
-    assert not app.exception and "Skipped" in said(app) and "yields will fall" in said(app)
-    app.pills[0].set_value("US 10-year")
-    app = button(app.run(), "Take it after all").click().run()
+    assert "yields will fall" in said(app)
+    app = button(tap(app, "US 10-year"), "Skip it").click().run()
+    assert not app.exception and "You skipped this one" in said(app) and "Analysts" not in said(app)                 # bonds have no profits to forecast
+    app = button(app, "Buy it after all").click().run()
     assert not app.exception and [o["took"] for o in saved["paper"]["orders"]] == [False, True]
 
 
@@ -369,22 +391,23 @@ def test_your_own_view(monkeypatch):
     from test_paper import account
     at = [pd.Timestamp("2026-12-29T14:01Z")]
     saved = trading(monkeypatch, None, at)
-    app = run("trading.py", username="dan", paper=account(), paper_view="Equities", paper_equities="Your list", paper_pick_Equities="Moderna")
-    assert not app.exception and "Moderna" in said(app) and "Your call, own" not in said(app) and "the two fees are" in said(app) and "2:30pm" in said(app)
+    app = opened(run("trading.py", username="dan", paper=account()), "MRNA")
+    assert not app.exception and "Moderna</h2>" in said(app) and "biggest move in a day" in said(app) and "2:30pm" in said(app)
     app = button(app, "Trade my view").click().run()
-    assert app.warning and not saved["paper"]["orders"]                                     # it wants a reason first
+    assert app.warning and not saved["paper"]["orders"]                                 # it wants a reason first
     app.radio[0].set_value("Sell")
     app.text_input(key="own_why_Moderna").set_value("Everyone already <b>knows</b> about it")
     app = button(app, "Trade my view").click().run()
     made = saved["paper"]["orders"][0]
-    assert not app.exception and made["own"] and made["side"] == -1 and "&lt;b&gt;knows" in said(app) and "Your call, own" in said(app)
+    assert not app.exception and made["own"] and made["side"] == -1 and "&lt;b&gt;knows" in said(app)
     at[0] = pd.Timestamp("2026-12-30T15:01Z")
-    app = run("trading.py", username="dan", paper=saved["paper"], paper_view="Equities", paper_equities="Your list", paper_pick_Equities="Moderna")
+    app = tap(run("trading.py", username="dan", paper=saved["paper"]), "Moderna")
     app = app.button(key="own_half").click().run()
     app = app.button(key="own_out").click().run()
     assert not app.exception and saved["paper"]["orders"][0]["half"] and saved["paper"]["orders"][0]["out"] and "Your order to get out" in said(app)
+    assert "Your trades in this" in said(app) and said(app).count("&lt;b&gt;knows") == 2               # your reason is kept with the trade
     app = run("trading.py", username="dan", paper=saved["paper"])
-    assert not app.exception and "The rule had no say" in said(app) and "Moderna, 29 Dec" in said(app)
+    assert not app.exception and any("Getting out, own" in b.label.replace("\\", "") for b in app.button)
 
 
 def listed(monkeypatch):
@@ -395,12 +418,10 @@ def listed(monkeypatch):
                                            "calls": [[len(simple.LINES), side, since]]}
     says = {"PFE": 10.0, "DELL": 0.0, "RH": -10.0}
     monkeypatch.setattr(live, "forecast", lambda ticker: None)
-    monkeypatch.setattr(live, "movers", lambda: {"date": "2026-12-28", "checked": 4, "shares": {
-        "PFE": row("Pfizer", 40, "2026-12-01", 1), "DELL": row("Dell <Tech>", 190, "2025-08-07", 1), "RH": row("RH", -69, "<2025-04-01", -1), "MRNA": row("Moderna, Inc.", 670, "2026-01-21", 1)}})
-    listed = live.movers()
+    shares = {"PFE": row("Pfizer", 40, "2026-12-01", 1), "DELL": row("Dell <Tech> $1$", 190, "2025-08-07", 1), "RH": row("RH", -69, "<2025-04-01", -1), "MRNA": row("Moderna, Inc.", 670, "2026-01-21", 1)}
     for t, x in says.items():
-        listed["shares"][t]["forecast"] = {"change": x, "people": 9, "loss": False, "day": "2026-12-28"}
-    monkeypatch.setattr(live, "movers", lambda: listed)
+        shares[t]["forecast"] = {"change": x, "people": 9, "loss": False, "day": "2026-12-28"}
+    monkeypatch.setattr(live, "movers", lambda: {"date": "2026-12-28", "checked": 4, "shares": shares})
     return trading(monkeypatch, None, [pd.Timestamp("2026-12-29T14:01Z")])
 
 
@@ -408,39 +429,35 @@ def test_big_movers(monkeypatch):
     from test_paper import account
     saved = listed(monkeypatch)
     app = run("trading.py", username="dan", paper=account(), paper_view="Equities")
-    box = lambda app: app.selectbox[0]
-    assert not app.exception and "4 companies" in said(app) and box(app).options == ["Moderna, Inc.", "Dell <Tech>", "Pfizer"] and "Dell &lt;Tech&gt;" in said(app)
+    assert not app.exception and "4 companies" in said(app) and names_in(app) == ["Moderna, Inc.", "Dell <Tech> $1$", "Pfizer"]
+    assert all(any(x in b.label for b in app.button) for x in ("green[Backed]", "gray[Not backed]", "gray[No data]"))
+    app = app.toggle(key="paper_backed").set_value(True).run()
+    assert names_in(app) == ["Pfizer"]
+    app = app.toggle(key="paper_backed").set_value(False).run()
     app.session_state["paper_order"] = "Newest signals"
     app = app.run()
-    assert box(app).options == ["Pfizer", "Moderna, Inc.", "Dell <Tech>"]
-    app = box(app).set_value("Pfizer").run()
+    assert names_in(app) == ["Pfizer", "Moderna, Inc.", "Dell <Tech> $1$"]
+    app = tap(app, "Pfizer")
     labels = [b.label for b in app.button]
-    assert not app.exception and "at the same price" in said(app) and "Take it" in labels and "Skip it" not in labels and not saved["paper"]["extra"]
-    app = button(app, "Take it").click().run()
+    assert not app.exception and "at the same price" in said(app) and "Buy with the rule" in labels and "Skip it" not in labels and not saved["paper"]["extra"]
+    assert "PFE, in the S&amp;P 500" in said(app) and "up 10% in 90 days" in said(app) and "Backed</b>" in said(app)
+    app = button(app, "Buy with the rule").click().run()
     made = saved["paper"]
     assert not app.exception and made["extra"]["Pfizer"]["ticker"] == "PFE" and made["extra"]["Pfizer"]["rule"] and made["extra"]["Pfizer"]["added"] == made["orders"][0]["made"]
-    assert "Cancel" in [b.label for b in app.button]
+    app = app.button(key="paper_back").click().run()
+    assert names_in(app) == ["Pfizer", "Moderna, Inc.", "Dell <Tech> $1$"]                                    # still on newest signals
     app.session_state["paper_way"] = "Sell"
     app = app.run()
-    assert not app.exception and box(app).options == ["RH"] and "Before Apr 25" in said(app)
-    app = run("trading.py", username="dan", paper=account(), paper_view="Equities")
-    app = box(app).set_value("Moderna, Inc.").run()                                      # already in the account under its own name
+    assert not app.exception and names_in(app) == ["RH"] and any("Pre Apr 25" in b.label for b in app.button)
+    app = opened(run("trading.py", username="dan", paper=account()), "MRNA")                                    # already in the account under its own name
     assert not app.exception and "Skip it" in [b.label for b in app.button]
 
 
-def test_the_analyst_label_on_the_page(monkeypatch):
+def test_the_score_page(monkeypatch):
     from algo_lab import analysts
     from terminal import live
     from test_paper import account
     listed(monkeypatch)
-    app = run("trading.py", username="dan", paper=account(), paper_view="Equities")
-    assert all(f">{x}</td>" in said(app) for x in ("Backed", "Not backed", "No data"))
-    app = app.toggle(key="paper_backed").set_value(True).run()
-    assert not app.exception and app.selectbox[0].options == ["Pfizer"]
-    app = app.selectbox[0].set_value("Pfizer").run()
-    assert "Analysts: backed." in said(app) and "up 10% in 90 days" in said(app)
-    app = run("trading.py", username="dan", paper=account(), paper_view="Commodities")
-    assert not app.exception and "Analysts:" not in said(app)                             # gold has no profits to forecast
     app = run("trading.py", username="dan", paper=account(), paper_view="Equities", paper_equities="Score")
     assert not app.exception and "too early to tell" in said(app)
     monkeypatch.setattr(live, "signal_log", lambda: [{"label": g, "m1": 1.5, "m3": 2.5} for g in (analysts.BACKED, analysts.NOT)] * 100)
@@ -448,46 +465,90 @@ def test_the_analyst_label_on_the_page(monkeypatch):
     assert not app.exception and "enough here now" in said(app) and "+2.5%" in said(app)
 
 
+def test_what_a_markets_page_says(monkeypatch):
+    from algo_lab import analysts, paper, simple
+    from terminal import paper_box
+    from test_paper import account
+    trading(monkeypatch, None, [pd.Timestamp("2026-12-29T14:01Z")])
+    app = opened(run("trading.py", username="dan", paper=account()), "GC=F")
+    assert not app.exception and "being saved for a fair final test" in said(app) and "Result</th>" not in said(app)       # commodity results since 2015 stay hidden
+    app = opened(run("trading.py", username="dan", paper=account()), "ZN=F")
+    assert not app.exception and "Past signals" in said(app) and "Result</th>" in said(app) and "Is it still moving?" in said(app)
+    for span in ("3 months", "5 years", "All"):
+        app.session_state["paper_span"] = span
+        app = app.run()
+        assert not app.exception
+    r = {"side": -1.0, "steam": simple.OUT}
+    assert paper_box.summary(r, analysts.NOT) == ("The rule says sell, but the move has run out of steam and analysts don't back it.", False)
+    assert paper_box.summary(r | {"steam": simple.BUILDING}, analysts.BACKED) == ("The rule says sell, and the move is still going strong, and analysts back it.", True)
+    assert [paper_box.ago(d) for d in (0, 1, 15, 60, 355, 600)] == ["at the last close", "1 day ago", "3 weeks ago", "3 months ago", "17 months ago", "2 years ago"]
+    assert paper.MARKETS["Gold"] == "GC=F"
+
+
+def test_an_address_someone_typed(monkeypatch):
+    from terminal import live
+    from test_paper import account
+    trading(monkeypatch, ["Gold"], [pd.Timestamp("2026-12-29T14:01Z")])
+    monkeypatch.setattr(live, "share", lambda t: ("", "Couldn't find that one.") if t == "ZZZZ" else ("New Co", ""))
+    for typed, answer in (("<script>", "a market. Go back"), ("ZZZZ", "find that one"), ("NEW", "two and a half years")):
+        app = opened(run("trading.py", username="dan", paper=account()), typed)
+        assert not app.exception and answer in said(app) and "<script>" not in said(app)
+        assert not app.button(key="paper_back").click().run().exception
+
+
 def test_searching_for_a_company(monkeypatch):
-    from terminal import feeds
+    from terminal import live
     from test_paper import account
     saved = listed(monkeypatch)
-    monkeypatch.setattr(feeds, "share", lambda code: ("Palantir", "") if code in ("PLTR", "NEW") else ("", "Couldn't find that one."))
-    monkeypatch.setattr(feeds, "yahoo", lambda t, *a: pd.DataFrame({t[0]: np.ones(50 if t[0] == "NEW" else 900)}))
-    app = run("trading.py", username="dan", paper=account(), paper_view="Equities", paper_equities="Search")
-    assert not app.exception and "RH (RH)" in app.selectbox[0].options
+    monkeypatch.setattr(live, "find", lambda text: [("PLTR", "Palantir", "NASDAQ"), ("PFE", "Pfizer", "NYSE")] if "pal" in text.lower() else [])
+    monkeypatch.setattr(live, "share", lambda ticker: ("Palantir", ""))
+    fresh = lambda **k: run("trading.py", username="dan", paper=account(**k))
+    app = fresh()
+    assert not app.exception and {"RH (RH)", "Gold", "Pfizer (PFE)"} <= set(app.selectbox[0].options)
     app = app.selectbox[0].set_value("RH (RH)").run()
+    assert not app.exception and app.query_params["market"] == "RH"
     app.text_input(key="own_why_RH").set_value("It has fallen too far")
     app = button(app, "Trade my view").click().run()
-    assert not app.exception and saved["paper"]["extra"]["RH"]["rule"] is False and saved["paper"]["orders"][0]["own"]
-    app = app.run()
-    assert not app.exception and "It has fallen too far" in said(app)
+    assert not app.exception and saved["paper"]["extra"]["RH"]["rule"] is False and saved["paper"]["orders"][0]["own"] and "It has fallen too far" in said(app)
     mine = run("trading.py", username="dan", paper=saved["paper"], paper_view="Equities", paper_equities="Your list")
-    assert not mine.exception and said(mine).count("Own idea</td>") == 1 and "Your call, own" not in said(mine)
-    for code, says in (("<b>", "doesn't look like"), ("ZZZZ", "Couldn't find"), ("NEW", "two and a half years")):
-        app.text_input(key="paper_code").set_value(code)
-        app = button(app, "Find it").click().run()
-        assert not app.exception and says in app.warning[0].value
-    app.text_input(key="paper_code").set_value("pltr")
-    app = button(app, "Find it").click().run()
-    assert not app.exception and "Palantir" in said(app) and "Palantir" not in saved["paper"]["extra"]              # looking doesn't add it
-    app = button(app, "Take it").click().run()
+    assert not mine.exception and sum("Own idea" in b.label for b in mine.button) == 1
+
+    def typed(text):
+        app = fresh()
+        app.session_state["paper_asked"] = text                                     # what the box does with something that isn't on its list
+        return app.run()
+    app = typed("palantir")
+    assert not app.exception and names_in(app)[0] == "Palantir" and "Pfizer" not in names_in(app)[:2]               # Pfizer is on the list already
+    app = tap(app, "Palantir")
+    assert not app.exception and "Palantir</h2>" in said(app) and not saved["paper"]["extra"]                       # looking doesn't add it
+    app = button(app, "Buy with the rule").click().run()
     assert not app.exception and saved["paper"]["extra"]["Palantir"]["ticker"] == "PLTR"
-    app = app.selectbox[0].set_value("Pfizer (PFE)").run()
-    assert not app.exception and "Pfizer" in said(app) and "Palantir" not in said(app)                             # a new search replaces it
-    full = account(extra={f"Share {k}": {"ticker": f"S{k}", "added": "2026-12-28T10:00:00+00:00", "rule": False} for k in range(30)})
-    app = run("trading.py", username="dan", paper=full, paper_view="Equities", paper_equities="Search", paper_search="Pfizer (PFE)")
-    assert not app.exception and "You can look, but not trade" in said(app) and not {"Take it", "Trade my view"} & {b.label for b in app.button}
+    app = typed("<b>nothing")
+    assert not app.exception and "Nothing found for &lt;b&gt;nothing" in said(app)
+    app = opened(fresh(extra={f"Share {k}": {"ticker": f"S{k}", "added": "2026-12-28T10:00:00+00:00", "rule": False} for k in range(30)}), "PFE")
+    assert not app.exception and "You can look, but not trade" in said(app) and not {"Buy with the rule", "Trade my view"} & {b.label for b in app.button}
+
+
+def test_what_the_search_box_does_with_what_you_type(monkeypatch):
+    from terminal import paper_box
+    names, went = {"Gold": "GC=F", "Dell Technologies (DELL)": "DELL", "Barclays (BARC.L)": "BARC.L", "Barratt (BTRW.L)": "BTRW.L"}, []
+    monkeypatch.setattr(paper_box, "S", {})
+    monkeypatch.setattr(paper_box, "go", lambda ticker, spot="": went.append(ticker))
+    for text in ("Gold", "dell", "barc.l", "barcl", "bar", "Palantir", "  "):
+        paper_box.S["paper_search"] = text
+        paper_box.searched(names)
+        went.append(paper_box.S["paper_asked"])
+    assert went == ["GC=F", None, "DELL", None, "BARC.L", None, "BARC.L", None, "bar", "Palantir", None]
 
 
 def test_shares_you_added_last_time(monkeypatch):
     listed(monkeypatch)
     before = {"pot": 10_000, "fee": 2.0, "risk": .0025, "line": .5, "cut": 0.0, "target": 0, "extra": {"Pfizer": {"ticker": "PFE", "added": "2026-12-28T10:00:00+00:00", "rule": False}}}
     app = run("trading.py", username="dan", paper_draft=before, paper_preview="Equities")
-    assert not app.exception and app.multiselect[0].value == ["Pfizer"] and "Pfizer" in said(app)
+    assert not app.exception and app.multiselect[0].value == ["Pfizer"] and "Pfizer" in names_in(app)
     app.multiselect[0].set_value([])
     app = app.run()
-    assert not app.exception and not app.multiselect and "Pfizer" not in said(app)
+    assert not app.exception and not app.multiselect and "Pfizer" not in names_in(app)
 
 
 def test_an_account_from_before_the_lock(monkeypatch):

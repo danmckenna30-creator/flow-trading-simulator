@@ -191,6 +191,23 @@ def forecast(ticker: str) -> dict | None:
         return None
 
 
+@st.cache_data(ttl=3600, show_spinner=False, max_entries=200)
+def _find(text: str) -> list[tuple[str, str, str]]:
+    return feeds.find(text)
+
+
+def find(text: str) -> list[tuple[str, str, str]]:
+    try:
+        return _find(text.strip().lower())
+    except Exception:                            # not kept, so it's tried again
+        return []
+
+
+@st.cache_data(ttl=3600, show_spinner=False, max_entries=200)
+def share(ticker: str) -> tuple[str, str]:
+    return feeds.share(ticker)
+
+
 def paper_markets(markets: dict, now: pd.Timestamp) -> dict:
     """Each market's closing prices, and its prices through the day, up to now. markets has a Yahoo ticker for each name."""
     from algo_lab import movers, paper

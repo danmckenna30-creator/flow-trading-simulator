@@ -58,6 +58,17 @@ def share(ticker: str) -> tuple[str, str]:
     return " ".join(str(info["shortName"]).split())[:30], ""
 
 
+def find(text: str) -> list[tuple[str, str, str]]:
+    """Shares and funds on Yahoo that match a name or a ticker: (ticker, name, where it's listed)."""
+    import yfinance as yf
+    out = []
+    for x in yf.Search(text, max_results=10, news_count=0).quotes:
+        name = " ".join(str(x.get("longname") or x.get("shortname") or "").split())
+        if x.get("quoteType") in ("EQUITY", "ETF") and name and x.get("symbol"):
+            out.append((str(x["symbol"]).upper(), name[:40], str(x.get("exchDisp") or "")))
+    return out[:6]
+
+
 def intraday(tickers: list[str], period: str, interval: str) -> dict[str, pd.DataFrame]:
     """Open and close through the day for each ticker, by the UTC time each bar starts. Futures are about ten minutes behind."""
     import yfinance as yf

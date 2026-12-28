@@ -67,6 +67,22 @@ def trades(price: pd.Series, sides: np.ndarray) -> list[dict]:
     return out
 
 
+def past(price: pd.Series, line: float = LINE) -> list[dict]:
+    """Every signal and how the price moved in its favour, in %, from the close after it to the close after it changed.
+
+    until is None for the one it's in now. vague means it was already past the line when the prices start.
+    """
+    sides, p = side(price, line=line).to_numpy(), price.to_numpy()
+    first, last = int(np.argmax(strength(price).notna().to_numpy())), len(p) - 1
+    changes, out = np.flatnonzero(np.diff(sides, prepend=0.0)), []
+    for n, seen in enumerate(changes):
+        end = changes[n + 1] if n + 1 < len(changes) else None
+        enter, leave = min(seen + 1, last), last if end is None else min(end + 1, last)
+        out.append({"side": float(sides[seen]), "since": price.index[seen], "until": None if end is None else price.index[end], "price": float(p[seen]), "vague": bool(seen <= first),
+                    "made": float(sides[seen] * (p[leave] / p[enter] - 1) * 100) if leave > enter else None})
+    return out
+
+
 def daily(price: pd.Series, found: list[dict]) -> pd.Series:
     """The same trades as pounds made each day. Adds up to exactly the same total."""
     p, out = price.to_numpy(), np.zeros(len(price))

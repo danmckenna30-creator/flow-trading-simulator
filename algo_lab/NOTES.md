@@ -703,6 +703,14 @@ Analyst label and running score, Dan's idea, 27 December 2026 (`analysts.py`). W
 - **Weak spots:** analysts often raise forecasts because the price rose, so the label isn't fully separate evidence. Signals also come in bunches, so 100 of them is
   worth fewer than 100 separate tests.
 
+A page for every market, Dan's idea, 28 December 2026:
+
+- Tapping any row opens that market's page: what the rule says, a chart with its signals, the checks, how to trade it, and past signals with how each one went.
+- The sentence at the top puts the signal, steam and analysts together in words. It isn't a score and it changes nothing.
+- **Commodities leave out how past signals went.** Those results since 2015 are being saved for a final test, so the page only lists the last year's signals.
+- Equities and bonds do show them, up to ten years back. So a future test of the rule on those can't treat these years as unseen. It would need new data.
+- A few signals on one company is mostly luck, and he'll tend to notice the ones where it went well. The page says so.
+
 **RECHECK LATER: blending the two.** On hold since 27 December 2026.
 
 - **When:** once 100 backed and 100 not backed signals have done three months. The Score page says so when it happens. At about 70 new signals a month, that's

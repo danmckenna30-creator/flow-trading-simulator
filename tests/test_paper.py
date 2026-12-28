@@ -212,3 +212,12 @@ def test_a_share_with_no_signal_yet():
     reading = simple.now(flat.daily, "Moderna")
     r = paper.results({"Moderna": flat}, account(), now)
     assert reading["side"] == 0 and not r["rule_trades"] and paper.standing("Moderna", reading, account(), r) == ("No signal", None) and not paper.undecided({"Moderna": reading}, account())
+
+
+def test_past_signals_match_the_rules_own_trades():
+    price = world(jump="2026-12-30")[0]["Gold"].daily
+    past, real = simple.past(price), simple.trades(price, simple.side(price).to_numpy())
+    assert [x["since"] for x in past if x["made"] is not None] == [price.index[t["seen"]] for t in real] and past[-1]["until"] is None
+    for x, t in zip(past, real):
+        assert x["side"] == t["side"] and x["made"] == pytest.approx(t["side"] * (price.iloc[t["leave"]] / price.iloc[t["enter"]] - 1) * 100)
+    assert past[0]["vague"] or price.index.get_loc(past[0]["since"]) > simple.LOOKBACK

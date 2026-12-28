@@ -42,6 +42,7 @@ table.t {{ width: 100%; border-collapse: collapse; font-size: .9rem; margin: 0; 
 .t tr.total td {{ border-top: 1px solid {RULE}; font-weight: 600; }}
 .t svg {{ display: block; margin-left: auto; }}
 .strip {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); border-bottom: 1px solid {LINE}; }}
+.strip.tight {{ grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); }} .strip.tight .v {{ font-size: .98rem; }}
 .strip > div {{ padding: .35rem .8rem .45rem 0; min-width: 0; }}
 .strip .k, .strip .n {{ color: {MUTED}; font-size: .82rem; line-height: 1.35; }}
 .strip .v {{ font-family: {NUMBERS}; font-size: 1.12rem; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }}
@@ -61,6 +62,31 @@ button[kind="primary"] p, button[kind="primaryFormSubmit"] p {{ color: #000 !imp
 [data-testid="stAlertContainer"] p {{ color: {INK} !important; }}
 [data-testid="stMultiSelect"] [data-baseweb="tag"], [data-testid="stMultiSelectTag"], [data-testid="stMultiSelect"] span:has(> span) {{
   background: {LINE} !important; color: {INK} !important; }}
+.title {{ display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; }}
+.title h2 {{ font-size: 1.5rem !important; font-weight: 600 !important; line-height: 1.2 !important; padding: 0 !important; margin: 0 !important; }}
+.title p {{ color: {MUTED}; font-size: .84rem !important; margin: 0 !important; line-height: 1.4; }}
+.title .r {{ text-align: right; white-space: nowrap; }} .title .r b {{ font-family: {NUMBERS}; font-size: 1.3rem; font-weight: 500; line-height: 1.2; }}
+.title .r p.up {{ color: {UP}; }} .title .r p.down {{ color: {DOWN}; }}
+.verdict {{ border: 1px solid {RULE}; border-left: 4px solid {RULE}; padding: .55rem .8rem .6rem; }}
+.verdict.up {{ border-left-color: {UP}; }} .verdict.down {{ border-left-color: {DOWN}; }} .verdict.doubt {{ border-left-color: {AMBER}; }}
+.verdict b {{ display: block; font-size: 1.5rem; font-weight: 600; line-height: 1.25; }} .verdict span {{ color: {INK}; font-size: 1rem; line-height: 1.45; }}
+.check {{ padding: .4rem 0 .45rem; border-bottom: 1px solid {LINE}; }}
+.check div {{ display: flex; justify-content: space-between; gap: 1rem; font-size: .95rem; }} .check b {{ font-weight: 600; white-space: nowrap; }}
+.check p {{ color: {MUTED}; font-size: .84rem !important; line-height: 1.4; margin: 0 !important; }}
+.ask {{ color: {AMBER}; }}
+.heads, [class*="st-key-rows"] button p {{ display: grid !important; column-gap: .6rem; align-items: center; width: 100%; }}
+[class*="st-key-rows1"] .heads, [class*="st-key-rows1"] button p {{ grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }}
+[class*="st-key-rows3"] .heads, [class*="st-key-rows3"] button p {{ grid-template-columns: minmax(0, 1.5fr) minmax(0, .9fr) minmax(0, 1.05fr) minmax(0, 1fr); }}
+.heads {{ color: {MUTED}; font-size: .82rem; border-bottom: 1px solid {RULE}; padding: .15rem 1.1rem .25rem 0; }}
+.heads span:not(:first-child), [class*="st-key-rows"] button p > :not(:first-child) {{ text-align: right; }}
+[class*="st-key-rows"] button {{ width: 100%; min-height: 2.6rem; padding: .3rem 1.1rem .3rem 0 !important; border: 0 !important; border-bottom: 1px solid {LINE} !important; position: relative; }}
+[class*="st-key-rows"] button > div, [class*="st-key-rows"] button > div > span, [class*="st-key-rows"] button [data-testid="stMarkdownContainer"] {{ width: 100%; }}
+[class*="st-key-rows"] button [data-testid="stMarkdownContainer"] {{ margin: 0 !important; }}
+[class*="st-key-rows"] button p {{ font-size: .9rem; line-height: 1.3; margin: 0 !important; padding: 0 !important; color: {INK}; white-space: normal; }}
+[class*="st-key-rows"] button p strong {{ font-weight: 500; text-align: left; overflow-wrap: anywhere; }}
+[class*="st-key-rows"] button p em {{ font-style: normal; }}
+[class*="st-key-rows"] button::after {{ content: "›"; position: absolute; right: .15rem; top: 50%; transform: translateY(-54%); color: {MUTED}; font-size: 1.2rem; }}
+[class*="st-key-rows"] button:hover {{ background: #141414 !important; }}
 @media (max-width: 640px) {{
   [data-testid="stMainBlockContainer"].block-container {{ padding: 4rem 1rem 3rem; }}
   .t td, .t th {{ padding-left: .55rem; }}
@@ -106,6 +132,30 @@ def result(word: str, text: str, tone: str = ""):
     html(f"<div class='result'><b class='{tone}'>{escape(word)}</b> {escape(text)}</div>")
 
 
+def title(name: str, what: str, price: str, change: str, colour: str = ""):
+    """The top of one market's page."""
+    html(f"<div class='title'><div><h2>{escape(name)}</h2><p>{escape(what)}</p></div><div class='r'><b>{escape(price)}</b><p class='{colour}'>{escape(change)}</p></div></div>")
+
+
+def verdict(word: str, text: str, colour: str = "", sure: bool = True):
+    """The answer at the top of a market's page. The edge is amber when something doesn't agree with it."""
+    html(f"<div class='verdict {colour if sure else 'doubt'}'><b class='{colour}'>{escape(word)}</b><span>{escape(text)}</span></div>")
+
+
+def checks(items: list[tuple[str, str, str, str]]):
+    """Questions with a coloured answer: (question, answer, why, tone)."""
+    html("".join(f"<div class='check'><div><span>{escape(q)}</span><b class='{colour}'>{escape(a)}</b></div><p>{escape(why)}</p></div>" for q, a, why, colour in items))
+
+
+def row_heads(names: list[str]):
+    html("<div class='heads'>" + "".join(f"<span>{escape(n)}</span>" for n in names) + "</div>")
+
+
+def plain(text: str) -> str:
+    """Text for a button, where Streamlit would otherwise read some characters as formatting."""
+    return "".join(f"\\{c}" if c in "\\`*_{}[]()#+-.!|<>~$:^=&" else c for c in " ".join(str(text).split()))
+
+
 def tone(x) -> str:
     return "" if pd.isna(x) or x == 0 else "up" if x > 0 else "down"
 
@@ -149,14 +199,14 @@ def table(rows: list[dict], left: tuple = (), tones: tuple = (), hide: tuple = (
     html(f"<div class='wide'><table class='t'><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>")
 
 
-def strip(items: list[tuple]):
-    """A row of figures: (label, value, note, tone). Tone is up, down or ''."""
+def strip(items: list[tuple], tight: bool = False):
+    """A row of figures: (label, value, note, tone). Tone is up, down or ''. tight fits four across a phone."""
     cells = ""
     for label, value, *rest in items:
         note, colour = (list(rest) + ["", ""])[:2]
         cells += (f"<div><div class='k'>{escape(str(label))}</div><div class='v {colour}'>{escape(str(value))}</div>"
                   f"<div class='n'>{escape(str(note))}</div></div>")
-    html(f"<div class='strip'>{cells}</div>")
+    html(f"<div class='strip{' tight' if tight else ''}'>{cells}</div>")
 
 
 def spark(values: list[float], w: int = 92, h: int = 18) -> str:
