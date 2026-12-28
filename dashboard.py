@@ -11,10 +11,11 @@ fresh_pages.refresh(ROOT)
 for folder in ("terminal", "algo_lab"):
     fresh_code.refresh(folder, ROOT / folder)
 
-from terminal import ui  # noqa: E402  (has to come after the refresh)
+from terminal import account, ui  # noqa: E402  (has to come after the refresh)
 
 st.set_page_config(page_title="Macro Finance Terminal", layout="wide")
 ui.style()
+account.browser()
 
 signed_in = bool(st.session_state.get("username"))
 pages = [
@@ -41,4 +42,8 @@ if signed_in:
               st.Page("views/interview.py", title="Interview practice", url_path="interview")]
 pages.append(st.Page("views/account.py", title="Account" if signed_in else "Sign in", url_path="account"))
 
-st.navigation(pages, position="top").run()
+if account.outside():
+    st.navigation(pages, position="hidden")                  # not run, but it keeps the address, so they land on the page they asked for
+    account.welcome()
+else:
+    st.navigation(pages, position="top").run()

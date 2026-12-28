@@ -86,7 +86,7 @@ Prices, yields and the simulator work straight away. For the rest, add keys to `
 OPENAI_API_KEY = "..."      # AI brief and practice marking
 GNEWS_API_KEY = "..."       # headlines
 
-[users]                     # sign-in, which saves ideas and opens the practice pages
+[users]                     # sign-in, which saves your work and opens the practice pages. Guests can skip it
 yourname = "a-password"
 
 [gcp_service_account]       # Google Sheets storage. Share a sheet called MacroNewsData with this account

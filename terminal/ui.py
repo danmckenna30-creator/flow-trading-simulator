@@ -73,6 +73,7 @@ button[kind="primary"] p, button[kind="primaryFormSubmit"] p {{ color: #000 !imp
 .check {{ padding: .4rem 0 .45rem; border-bottom: 1px solid {LINE}; }}
 .check div {{ display: flex; justify-content: space-between; gap: 1rem; font-size: .95rem; }} .check b {{ font-weight: 600; white-space: nowrap; }}
 .check p {{ color: {MUTED}; font-size: .84rem !important; line-height: 1.4; margin: 0 !important; }}
+.st-key-remember_me, [data-testid="stElementContainer"]:has(> .st-key-remember_me) {{ position: absolute; height: 0; }}
 .ask {{ color: {AMBER}; }}
 .heads, [class*="st-key-rows"] button p {{ display: grid !important; column-gap: .6rem; align-items: center; width: 100%; }}
 [class*="st-key-rows1"] .heads, [class*="st-key-rows1"] button p {{ grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }}

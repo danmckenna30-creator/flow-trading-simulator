@@ -9,6 +9,7 @@ before editing.
 - `terminal/` holds the logic. `feeds.py`, `signals.py`, `flow.py`, `flow_lab.py` and `ideas.py` are plain Python and must never
   import Streamlit, so algos and tests can use them. `flow.py` is the rates desk you play. `flow_lab.py` runs it many times.
 - `terminal/live.py` caches the feeds for pages. `ui.py` is the shared look. `ai.py` is the only place that calls OpenAI.
+- `terminal/account.py` is the welcome screen, sign-in and "Remember me". `dashboard.py` shows it before anything else.
 - `views/` has one short file per page. Pages show results. They don't do the maths.
 - `data/` holds stored yield history and written content.
 - `algo_lab/` holds the algos, in plain Python. One file and one page each, so they stay separate (`trend.py` and

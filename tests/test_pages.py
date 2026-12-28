@@ -627,6 +627,9 @@ def test_an_account_from_before_the_lock(monkeypatch):
 def test_entry_point_loads(world):
     app = AppTest.from_file(str(ROOT / "dashboard.py"), default_timeout=60).run()
     assert not app.exception, app.exception[0].value
+    assert "username" not in app.session_state and "as a guest" in said(app) and "Overview</h1>" not in said(app)      # the welcome screen, and no page behind it
+    app = button(app, "Continue as guest").click().run()
+    assert not app.exception and app.session_state["guest"] and not app.text_input and "Continue as guest" not in [b.label for b in app.button]
 
 
 def button(app, label):

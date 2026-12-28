@@ -83,7 +83,7 @@ def test_a_broken_sheet_never_crashes_a_page(monkeypatch):
 
     monkeypatch.setattr(store, "available", lambda: True)
     monkeypatch.setattr(store, "_tab", broken)
-    assert store.load_news().empty and store.load_analysis() is None and store.load_user("dan") == {}
+    assert store.load_news().empty and store.load_analysis() is None and store.load_user("dan") is None
     store.save_news([row(1, 0)])
 
 

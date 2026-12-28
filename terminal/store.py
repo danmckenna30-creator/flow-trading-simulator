@@ -147,11 +147,12 @@ def save_last_checked() -> None:
 
 # ── Signed-in users ────────────────────────────────────────────────────────
 
-def load_user(username: str) -> dict:
+def load_user(username: str) -> dict | None:
+    """None if it failed, so a bad moment never looks like an empty account and gets saved over."""
     def action():
         rows = _tab("user_data", ["username", "key", "value"]).get_all_records()
         return {r["key"]: json.loads(r["value"]) for r in rows if str(r["username"]) == username and r["value"]}
-    return _safely("load user", action, {})
+    return _safely("load user", action) if available() else {}
 
 
 def save_user(username: str, key: str, value) -> bool:
