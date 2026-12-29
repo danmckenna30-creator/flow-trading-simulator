@@ -153,3 +153,24 @@ def test_turning_them_on_and_off(monkeypatch):
     monkeypatch.setattr(store, "save_user", lambda *a: False)
     app = button(app, "Turn on phone alerts").click().run()
     assert app.error and not app.session_state["alerts"]
+
+
+def test_messages_wait_for_the_morning(job, monkeypatch):
+    at = lambda t: notify.morning(pd.Timestamp(t))
+    assert at("2026-12-29T23:41Z") == at("2026-12-30T04:46Z") == pd.Timestamp("2026-12-30T07:00Z")      # on time, or five hours late
+    assert at("2026-12-30T07:00Z") is None and at("2026-12-30T13:00Z") is None                          # already day, so straight away
+    assert at("2027-06-30T23:41Z") == pd.Timestamp("2027-07-01T06:00Z")                                 # 7am in summer time
+    _, sent, _ = job
+    monkeypatch.setattr(notify, "morning", lambda now: "7am")
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "schedule")
+    send_alerts.main()
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "workflow_dispatch")                                        # run by hand, so now
+    send_alerts.main()
+    assert [s[4] for s in sent] == ["7am", None]
+
+
+def test_the_time_is_passed_on(monkeypatch):
+    posted = []
+    monkeypatch.setattr(notify.requests, "post", lambda url, json, timeout: posted.append((url, json)) or type("R", (), {"status_code": 200}))
+    assert notify.send("made-up", "a", "b") and notify.send("made-up", "a", "b", at=pd.Timestamp("2026-12-30T07:00Z"))
+    assert "delay" not in posted[0][1] and posted[1][1]["delay"] == "1798614000" and "made-up" not in posted[0][0]

@@ -202,9 +202,9 @@ def phone_alerts():
     if b.button("Turn off", width="stretch"):
         _switch(None)
     checked = (S.get("alerts_state") or {}).get("checked")
-    ui.source((f"Last morning check: {pd.Timestamp(checked).tz_convert('Europe/London'):%d %B %Y at %H:%M}, UK time, as of when you signed in. " if checked
-               else "The morning check hasn't run on your account yet. ")
-              + "It runs at about 7am UK time from Tuesday to Saturday, on the day before's closing prices. Anyone with the channel name can read your alerts, so keep it to yourself.")
+    ui.source((f"Last check: {pd.Timestamp(checked).tz_convert('Europe/London'):%d %B %Y at %H:%M}, UK time, as of when you signed in. " if checked
+               else "The overnight check hasn't run on your account yet. ")
+              + "It runs overnight from Monday to Friday on that day's closing prices, and any message arrives at about 7am UK time, or later if GitHub is running behind. Anyone with the channel name can read your alerts, so keep it to yourself.")
 
 
 def outside() -> bool:

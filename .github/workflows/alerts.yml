@@ -4,7 +4,8 @@ name: Phone alerts
 # To stop it: turn alerts off on the Account page, or Actions tab, Phone alerts, then "Disable workflow".
 on:
   schedule:
-    - cron: "41 6 * * 2-6"        # about 7am in the UK, Tuesday to Saturday, for the close the day before
+    # GitHub often starts these 5 to 7 hours late, so it's set for just after the last close and ntfy holds the message until 7am in the UK
+    - cron: "41 23 * * 1-5"
   workflow_dispatch:
 permissions:
   contents: read

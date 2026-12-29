@@ -1,4 +1,4 @@
-"""Check every trading account that has phone alerts on, and send a message if something changed. Runs each weekday morning on GitHub.
+"""Check every trading account that has phone alerts on, and send a message if something changed. Runs each weekday night on GitHub, and the message arrives at 7am in the UK.
 
     python scripts/send_alerts.py
 
@@ -40,7 +40,7 @@ def one(name: str, data: dict, now: pd.Timestamp) -> bool:
     if says:
         market = says[0]["market"] if len(says) == 1 else None
         link = notify.APP + (f"?market={quote(paper.tickers(account)[market], safe='')}" if market else "")
-        if not notify.send(data["alerts"]["channel"], *alerts.message(says), link):
+        if not notify.send(data["alerts"]["channel"], *alerts.message(says), link, notify.morning(now) if os.environ.get("GITHUB_EVENT_NAME") == "schedule" else None):
             raise RuntimeError("not sent")
     if not store.save_user(name, "alerts_state", state | {"checked": now.isoformat()}):
         raise RuntimeError("not saved")
