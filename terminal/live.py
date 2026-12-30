@@ -268,6 +268,47 @@ def everything():
     return frame, source, r["gilt_curve"], r["us_curve"], r["sonia_forwards"], r["sonia"]
 
 
+@st.cache_data(ttl=3600, show_spinner="Loading its history", max_entries=40)
+def _market_history(ticker: str) -> pd.Series:
+    return feeds.yahoo([ticker], "max")[ticker].dropna()
+
+
+def market_history(ticker: str) -> pd.Series:
+    """Every close there is for one market. Empty if it isn't loading, and tried again next time."""
+    try:
+        return _market_history(ticker)
+    except Exception:
+        return pd.Series(dtype=float, index=pd.DatetimeIndex([]))
+
+
+@st.cache_data(ttl=120, show_spinner="Loading prices", max_entries=80)
+def _market_minutes(ticker: str, every: str) -> pd.Series:
+    # 7d and not 5d, because Yahoo sometimes sends nothing for futures when it's asked for five days
+    return feeds.intraday([ticker], "1mo" if every == "1h" else "7d", every)[ticker]["Close"]
+
+
+def market_minutes(ticker: str, every: str) -> pd.Series:
+    """One market's prices through the day, "5m" for a week or "1h" for a month."""
+    try:
+        return _market_minutes(ticker, every)
+    except Exception:
+        return pd.Series(dtype=float, index=pd.DatetimeIndex([], tz="UTC"))
+
+
+@st.cache_data(ttl=6 * 3600, show_spinner=False, max_entries=40)
+def _fund_position(code: str) -> pd.Series:
+    return feeds.speculators(code)
+
+
+def fund_position(name: str) -> pd.Series | None:
+    """What speculators hold in a commodity each week. None if it isn't published there, or isn't loading."""
+    from algo_lab import momentum
+    try:
+        return _fund_position(momentum.MARKETS[name][0])
+    except Exception:
+        return None
+
+
 @st.cache_data(ttl=1800, show_spinner="Loading sectors")
 def sectors():
     frame = feeds.yahoo(list(SECTORS) + ["SPY", "RSP"], "2y")

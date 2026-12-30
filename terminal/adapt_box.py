@@ -122,7 +122,7 @@ def _compare(version: adapt.Version, c: dict, tries: int, many: str):
     left = new["gross"] > (c["new"].random.min() + c["new"].random.max()) / 2
     fig.add_annotation(x=new["gross"], y=1, yref="paper", yanchor="top", text=f"Yours, {new['gross']:+.2f}{unit}", showarrow=False, xanchor="right" if left else "left",
                        xshift=-6 if left else 6, font=dict(color=ui.INK))
-    ui.chart(fig, 220, legend=False, key=f"adapt_random_{idea}", hover="closest")
+    ui.chart(fig, 220, legend=False, key=f"adapt_random_{idea}")
     ui.source(f"Yours beats {new['beats']:.0%} of them. A real edge should be out on the right, past nearly all of them.")
 
     if near := c["near"]:
@@ -135,7 +135,7 @@ def _compare(version: adapt.Version, c: dict, tries: int, many: str):
         fig.update_yaxes(range=[low - 0.2 * (high - low), high + 0.2 * (high - low)])
         fig.add_hline(y=0, line=dict(color=ui.RULE, width=1))
         fig.update_layout(bargap=0.35)
-        ui.chart(fig, 230, legend=False, key=f"adapt_near_{idea}", hover=False, grid=False)
+        ui.chart(fig, 230, legend=False, key=f"adapt_near_{idea}", grid=False)
         ui.source("Yours is blue. Something real should work about as well just either side. One tall bar on its own is usually luck.")
     ui.source(_notes(version, c))
     _forward(version, c, new, many)

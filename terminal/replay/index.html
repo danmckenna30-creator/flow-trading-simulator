@@ -3,7 +3,7 @@
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; background: transparent; color: #E6E6E6; font: 15px 'IBM Plex Sans Condensed', 'Arial Narrow', sans-serif; }
-  canvas { display: block; width: 100%; height: 340px; }
+  canvas { display: block; width: 100%; height: 340px; touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   #say { min-height: 46px; padding: 4px 0 8px; line-height: 1.4; }
   #say b { font-size: 18px; } .up { color: #63D471; } .down { color: #FF6B5E; }
   #row { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -24,9 +24,9 @@
 <script>
 const $ = id => document.getElementById(id), canvas = $("c"), g = canvas.getContext("2d");
 const send = (type, data) => window.parent.postMessage(Object.assign({isStreamlitMessage: true, type}, data), "*");
-const WINDOW = 250, RUN_UP = 90, SPEEDS = [[25, "Faster"], [75, "Faster still"], [200, "Slower"]];
+const MOST = 250, FEWEST = 30, RUN_UP = 90, SPEEDS = [[25, "Faster"], [75, "Faster still"], [200, "Slower"]];
 const STEAM = {'Building': '#4A9EF0', 'Slowing': '#FF9F43', 'Out of steam': '#D9689B'};
-let k, line, cost, target = 0, half = null, steam, had = false, stopped = false, day, phase = "", paused = false, speed = 0, last = 0;
+let k, line, cost, target = 0, half = null, steam, had = false, stopped = false, WINDOW = MOST, finger = null, day, phase = "", paused = false, speed = 0, last = 0;
 
 const pounds = x => (x < 0 ? "-" : "+") + "£" + Math.abs(Math.round(x)).toLocaleString("en-GB");
 const whole = d => { const end = k.price[d] / k.price[k.enter]; return k.size * (k.side * (end - 1) - cost * (1 + end)); };
@@ -91,7 +91,13 @@ function draw() {
   // price
   const p = k.price.slice(from, d + 1), a = Math.min(...p), b = Math.max(...p), pad = (b - a || 1) * .08;
   const y = v => top[1] - (v - a + pad) / (b - a + 2 * pad) * (top[1] - top[0]);
-  g.fillStyle = "#9A9A9A"; g.fillText("Price", 0, 8); g.fillText("Momentum over a year, 1 = a normal year's move", 0, 228);
+  const at = finger === null ? null : Math.min(Math.max(Math.round(d - WINDOW + finger / (w - right - 6) * WINDOW), from), d);
+  if (at === null) { g.fillStyle = "#9A9A9A"; g.fillText("Price", 0, 8); }
+  else {
+    const ago = d - at, score = k.strength[at];
+    g.fillStyle = "#E6E6E6"; g.fillText(`${ago === 0 ? "Now" : ago === 1 ? "1 day back" : ago + " days back"}: price ${k.price[at].toFixed(1)}${score === null ? "" : ", momentum " + score.toFixed(2)}`, 0, 8);
+  }
+  g.fillStyle = "#9A9A9A"; g.fillText("Momentum over a year, 1 = a normal year's move", 0, 228);
   if (phase !== "watch" && d >= k.seen) {
     const col = k.side > 0 ? "#63D471" : "#FF6B5E", sx = x(k.seen);
     if (sx > 0) {
@@ -119,6 +125,12 @@ function draw() {
     g.beginPath(); g.moveTo(x(from + i - 1), z(s[i - 1])); g.lineTo(x(from + i), z(s[i])); g.stroke();
   }
   if (k.strength[d] !== null) { g.fillStyle = "#4A9EF0"; g.beginPath(); g.arc(px, z(k.strength[d]), 4, 0, 7); g.fill(); }
+  if (at !== null) {                                       // a finger or mouse is on it
+    const ax = x(at); g.strokeStyle = "#6E6E6E"; g.lineWidth = 1; g.beginPath(); g.moveTo(ax, top[0]); g.lineTo(ax, low[1]); g.stroke();
+    for (const [v, c] of [[y(k.price[at]), "#E6E6E6"], ...(k.strength[at] === null ? [] : [[z(k.strength[at]), "#4A9EF0"]])]) {
+      g.fillStyle = c; g.strokeStyle = "#000"; g.lineWidth = 1.5; g.beginPath(); g.arc(ax, v, 4.5, 0, 7); g.fill(); g.stroke();
+    }
+  }
 }
 $("take").onclick = () => { phase = "ride"; paused = false; show("out", "half", "pause", "speed"); $("half").textContent = k.side > 0 ? "Sell half" : "Buy back half"; if (steam) { stops(k.seen); $("steam").hidden = false; gauge(k.seen); } requestAnimationFrame(height); };
 $("skip").onclick = () => finish(false, null);
@@ -126,6 +138,42 @@ $("out").onclick = () => finish(true, Math.floor(day));
 $("half").onclick = () => { half = Math.floor(day); $("half").hidden = true; };
 $("pause").onclick = () => { paused = !paused; $("pause").textContent = paused ? "Play" : "Pause"; };
 $("speed").onclick = () => { speed = (speed + 1) % SPEEDS.length; $("speed").textContent = SPEEDS[speed][1]; };
+// Hold and slide to read, pinch to zoom, double tap for the whole chart. The same as every other graph. See terminal/browser/chart.js
+{
+  const quiet = {passive: false}, zoom = n => { WINDOW = Math.min(Math.max(n, FEWEST), MOST); };
+  const spot = e => [e.touches[0].clientX - canvas.getBoundingClientRect().left, e.touches[0].clientY], far = e => Math.max(Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY), 10);
+  let start = null, now = 0, timer, pinch = null, tapped = 0;
+  canvas.addEventListener("touchstart", e => {
+    clearTimeout(timer);
+    if (e.touches.length === 2) { e.preventDefault(); finger = start = null; pinch = [far(e), WINDOW]; return; }
+    start = spot(e); now = start[0]; start.at = e.timeStamp; timer = setTimeout(() => { finger = now; }, 160);
+  }, quiet);
+  canvas.addEventListener("touchmove", e => {
+    if (pinch) { if (e.touches.length > 1) { e.preventDefault(); zoom(pinch[1] * pinch[0] / far(e)); } return; }
+    if (!start) return;
+    const p = spot(e); now = p[0];
+    if (finger === null) {
+      const dx = Math.abs(p[0] - start[0]), dy = Math.abs(p[1] - start[1]);
+      if (Math.max(dx, dy) < 8) return;
+      clearTimeout(timer);
+      if (dy >= dx) { start = null; return; }              // that's a scroll
+    }
+    if (e.cancelable) e.preventDefault();
+    finger = now;
+  }, quiet);
+  const done = e => {
+    clearTimeout(timer);
+    if (e.touches.length) return;
+    if (start && finger === null && !pinch && e.timeStamp - start.at < 300) { if (e.timeStamp - tapped < 350) { WINDOW = MOST; e.preventDefault(); } tapped = e.timeStamp; }
+    finger = start = pinch = null;
+  };
+  canvas.addEventListener("touchend", done, quiet); canvas.addEventListener("touchcancel", done);
+  canvas.addEventListener("pointermove", e => { if (e.pointerType === "mouse") finger = e.offsetX; });
+  canvas.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") finger = null; });
+  canvas.addEventListener("dblclick", () => { WINDOW = MOST; });
+  canvas.addEventListener("wheel", e => { if (e.ctrlKey) { e.preventDefault(); zoom(WINDOW * Math.exp(Math.min(Math.max(e.deltaY, -40), 40) / 90)); } }, quiet);
+  for (const name of ["gesturestart", "gesturechange"]) canvas.addEventListener(name, e => e.preventDefault(), quiet);
+}
 window.addEventListener("message", e => {
   if (e.data.type !== "streamlit:render" || k) return;      // one case each time this loads
   ({case: k, line, cost, steam, target} = e.data.args);

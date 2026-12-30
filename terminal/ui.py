@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 from html import escape
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -10,6 +11,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from . import ai, feeds
+from .config import BY_NAME
 
 # Chart colours, in order. They pass a colour-blindness check on black.
 BLUE, ORANGE, GREEN, YELLOW, PINK = SERIES = ["#4A9EF0", "#DF7F2B", "#2FB37A", "#BC9720", "#D9689B"]
@@ -76,6 +78,27 @@ button[kind="primary"] p, button[kind="primaryFormSubmit"] p {{ color: #000 !imp
 .check p {{ color: {MUTED}; font-size: .84rem !important; line-height: 1.4; margin: 0 !important; }}
 .st-key-remember_me, [data-testid="stElementContainer"]:has(> .st-key-remember_me) {{ position: absolute; height: 0; }}
 .ask {{ color: {AMBER}; }}
+.mt-chart {{ position: relative; width: 100%; overflow: hidden; }}
+.mt-touch {{ position: absolute; left: 0; right: 0; touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+             -webkit-tap-highlight-color: transparent; }}
+.mt-touch svg {{ position: absolute; inset: 0; pointer-events: none; }}
+.mt-read {{ position: absolute; top: 2px; max-width: 62%; padding: .3rem .55rem .35rem; background: rgba(20,20,20,.94); border: 1px solid {RULE}; color: {INK};
+            font-size: .84rem; line-height: 1.4; pointer-events: none; z-index: 2; }}
+.mt-read[hidden], .mt-back[hidden] {{ display: none; }}
+.mt-read b {{ font-weight: 600; }} .mt-read div {{ display: flex; gap: .4rem; align-items: baseline; }}
+.mt-read i {{ font-style: normal; font-size: .7rem; }} .mt-read em {{ font-style: normal; font-family: {NUMBERS}; margin-left: auto; padding-left: .5rem; white-space: nowrap; }}
+.mt-back {{ position: absolute; right: 0; top: 0; z-index: 3; padding: .2rem .55rem; background: #141414; color: {INK}; border: 1px solid {RULE}; font: inherit; font-size: .82rem; cursor: pointer; }}
+.span {{ padding: .7rem 0 .5rem; }} .span .track {{ position: relative; height: 4px; background: {RULE}; margin: 0 6px; }}
+.span .track i {{ position: absolute; top: -4px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: {BLUE}; }}
+.span .ends {{ display: flex; justify-content: space-between; padding-top: .5rem; font-size: .84rem; color: {MUTED}; }}
+[class*="st-key-market_span"] [role="radiogroup"], [class*="st-key-market_span"] [data-baseweb="button-group"] {{ flex-wrap: nowrap; width: 100%; }}
+[class*="st-key-market_span"] button {{ flex: 1 1 0; min-width: 0 !important; padding: 0 !important; }} [class*="st-key-market_span"] button * {{ overflow: visible !important; }} [class*="st-key-market_span"] button p {{ font-size: .84rem; }}
+.mt-sorry {{ color: {MUTED}; font-size: .9rem; }}
+.mt-rows tr[data-open] {{ cursor: pointer; -webkit-tap-highlight-color: transparent; }}
+.mt-rows tr[data-open]:hover td, .mt-rows tr.going td {{ background: #141414; }}
+.mt-rows tr[data-open]:focus-visible {{ outline: 2px solid {BLUE}; outline-offset: -2px; }}
+.mt-rows td.go, .mt-rows th.go {{ width: 1rem; padding-left: .45rem; color: {MUTED}; font-size: 1.1rem; line-height: 1; }}
+@media (max-width: 640px) {{ .mt-rows tr[data-open] td {{ padding-top: .42rem; padding-bottom: .42rem; }} }}
 .heads, [class*="st-key-rows"] button p {{ display: grid !important; column-gap: .6rem; align-items: center; width: 100%; }}
 [class*="st-key-rows1"] .heads, [class*="st-key-rows1"] button p {{ grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }}
 [class*="st-key-rows3"] .heads, [class*="st-key-rows3"] button p {{ grid-template-columns: minmax(0, 1.5fr) minmax(0, .9fr) minmax(0, 1.05fr) minmax(0, 1fr); }}
@@ -97,6 +120,11 @@ button[kind="primary"] p, button[kind="primaryFormSubmit"] p {{ color: #000 !imp
   .hide {{ display: none; }}
 }}
 </style>"""
+
+
+BROWSER = Path(__file__).with_name("browser")
+_chart = st.components.v2.component("touch_chart", js=(BROWSER / "chart.js").read_text(encoding="utf-8"), isolate_styles=False)
+_rows = st.components.v2.component("market_rows", js=(BROWSER / "rows.js").read_text(encoding="utf-8"), isolate_styles=False)
 
 
 def style():
@@ -222,29 +250,56 @@ def spark(values: list[float], w: int = 92, h: int = 18) -> str:
             f"stroke-width='1.2'/><circle cx='{xy[-1][0]:.1f}' cy='{xy[-1][1]:.1f}' r='1.8' fill='{INK}'/></svg>")
 
 
-def market_table(prices: pd.DataFrame, snap: pd.DataFrame, names: list[str], sources: dict):
-    """Every market on one row, grouped, with how unusual the move is."""
-    from .config import BY_NAME
+def market_table(prices: pd.DataFrame, snap: pd.DataFrame, names: list[str], sources: dict, key: str = "markets"):
+    """Every market on one row, grouped, with how unusual the move is. Tapping a row opens that market's page."""
     names, body, group = [n for n in names if n in snap.index], "", None
     marks = set()
     for n in names:
         i, d = BY_NAME[n], snap.loc[n]
         if i.group != group:
             group = i.group
-            body += f"<tr class='g'><td colspan='5'>{group}</td></tr>"
+            body += f"<tr class='g'><td colspan='6'>{group}</td></tr>"
         mark = f" ({d['date']:%d %b})" if d["stale"] else "*" if d["days"] > 1 else ""
         marks.add(mark)
         change, z = round(d["change"], 2) + 0.0, round(d["z"], 1) + 0.0
         bold = " style='font-weight:600'" if abs(z) >= 2 else " class='quiet'"
-        body += (f"<tr><td class='l'>{escape(n)}{mark}</td><td class='n'>{d['last']:,.{i.decimals}f}</td>"
+        body += (f"<tr data-open='{escape(n, quote=True)}' tabindex='0' role='link' aria-label='Open {escape(n, quote=True)}'><td class='l'>{escape(n)}{mark}</td><td class='n'>{d['last']:,.{i.decimals}f}</td>"
                  f"<td class='n {tone(change)}'>{change:+.2f}</td>"
                  f"<td class='n'><span{bold}>{'' if pd.isna(z) else f'{z:+.1f}'}</span></td>"
-                 f"<td>{spark(prices[n].dropna().tail(63).tolist())}</td></tr>")
-    html("<table class='t'><thead><tr><th class='l'></th><th>Last</th><th>Day %</th><th>Std devs</th><th>3 months</th></tr>"
-         f"</thead><tbody>{body}</tbody></table>")
-    source("Std devs: the day's move divided by a normal day's move over the last 60. Bold is 2 or more."
+                 f"<td>{spark(prices[n].dropna().tail(63).tolist())}</td><td class='go'>›</td></tr>")
+    picked = _rows(key=key, on_open_change=lambda: None, data={"html":
+                   "<table class='t'><thead><tr><th class='l'></th><th>Last</th><th>Day %</th><th>Std devs</th><th>3 months</th><th class='go'></th></tr>"
+                   f"</thead><tbody>{body}</tbody></table>"}).open
+    if picked in BY_NAME:
+        open_market(picked)
+    source("Tap a market to open it. Std devs: the day's move divided by a normal day's move over the last 60. Bold is 2 or more."
            + (" * covers more than one day, because a close is missing." if "*" in marks else "")
            + f" {' and '.join(sorted(set(sources.values())))}, delayed.")
+
+
+def open_market(name: str):
+    st.switch_page("views/market.py", query_params={"name": BY_NAME[name].slug})
+
+
+def span_bar(low: float, high: float, place: float, price):
+    """A line from the low to the high, with a dot where the price is now. price turns a number into text."""
+    if pd.isna(place):
+        return
+    html(f"<div class='span'><div class='track'><i style='left:{min(max(place, 0), 1):.1%}'></i></div>"
+         f"<div class='ends'><span>{escape(price(low))}</span><span>{place:.0%} of the way up</span><span>{escape(price(high))}</span></div></div>")
+
+
+def headlines(frame: pd.DataFrame):
+    """Headlines with their source, each linking to the story."""
+    if frame.empty:
+        source("Nothing about this in the last 24 hours of headlines.")
+        return
+    rows = ""
+    for row in frame.itertuples():
+        link, words = row.url if str(row.url).startswith(("https://", "http://")) else "", escape(str(row.headline))
+        rows += ("<div class='headline'>" + (f"<a href='{escape(link, quote=True)}' target='_blank' rel='noopener'>{words}</a>" if link else words)
+                 + f"<div class='meta'>{row.date.tz_convert('Europe/London'):%a %H:%M}, {escape(str(row.source))}</div></div>")
+    html(rows)
 
 
 def ladder(names: list[str], values: np.ndarray, footer: list[tuple]):
@@ -267,15 +322,19 @@ def ladder(names: list[str], values: np.ndarray, footer: list[tuple]):
 # ── Charts ─────────────────────────────────────────────────────────────────
 
 def chart(fig: go.Figure, height: int = 300, legend: bool = True, key: str | None = None, hover="x unified",
-          grid: bool = True, right: int = 8):
+          grid: bool = True, right: int = 8, x: str = "", heads: list[str] | None = None):
+    """Every chart in the app goes through here, so they all read and zoom the same way. browser/chart.js does that part.
+
+    hover="closest" reads the nearest dot, for scatters. x says how to word a numbered x-axis, like "Day {}".
+    heads names each point instead, for a chart whose x-axis just counts 0, 1, 2.
+    """
     fig.update_layout(
-        height=height, margin=dict(l=4, r=right, t=26 if legend else 8, b=4), hovermode=hover, showlegend=legend,
+        height=height, margin=dict(l=4, r=right, t=26 if legend else 8, b=4), showlegend=legend,
         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font=dict(color=MUTED, size=13, family=BODY),
-        legend=dict(orientation="h", yanchor="bottom", y=1.0, x=0, font=dict(color=INK)),
-        hoverlabel=dict(bgcolor="#141414", bordercolor=RULE, font=dict(color=INK, family=BODY)))
+        legend=dict(orientation="h", yanchor="bottom", y=1.0, x=0, font=dict(color=INK)))
     fig.update_xaxes(showgrid=False, linecolor=RULE, zeroline=False, automargin=True, title_font_size=13)
     fig.update_yaxes(showgrid=grid, gridcolor=LINE, zerolinecolor=RULE, automargin=True, title_font_size=13)
-    st.plotly_chart(fig, width="stretch", key=key, theme=None, config={"displayModeBar": False})
+    _chart(key=key, height=height, data={"fig": fig.to_json(), "height": height, "read": "near" if hover == "closest" else "x", "x": x, "heads": heads})
 
 
 def lines(frame: pd.DataFrame, colours=None, fmt: str = ".2f", suffix: str = "") -> go.Figure:
@@ -298,7 +357,16 @@ def bars(values: pd.Series, fmt: str = "+.2f", suffix: str = "", height: int | N
     fig.update_xaxes(range=[low - 1.6 * pad * (low < 0), high + pad], showticklabels=False, linewidth=0)
     fig.update_layout(bargap=0.4)
     fig.add_vline(x=0, line=dict(color=RULE, width=1))
-    chart(fig, height or 30 + 26 * len(values), legend=False, key=key, hover=False, grid=False)
+    chart(fig, height or 30 + 26 * len(values), legend=False, key=key, grid=False)
+
+
+def year_bars(values: pd.Series, key: str, height: int = 220):
+    """One bar a year, blue for up and orange for down."""
+    fig = go.Figure(go.Bar(x=[str(y) for y in values.index], y=values, marker_color=[BLUE if v >= 0 else ORANGE for v in values], hovertemplate="%{y:+.1f}%<extra></extra>"))
+    fig.update_xaxes(type="category", tickangle=0, tickvals=[str(y) for y in values.index], ticktext=[f"’{y % 100:02d}" for y in values.index])
+    fig.update_layout(bargap=0.35)
+    fig.add_hline(y=0, line=dict(color=RULE, width=1))
+    chart(fig, height, legend=False, key=key)
 
 
 def risk_and_return(points: dict[str, dict], joined: bool, key: str):
@@ -335,7 +403,7 @@ def sonia_forwards(forwards: pd.DataFrame, sonia: pd.Series, height: int, key: s
     # Leave at least half a point above and below, so SONIA today sits inside the chart and not on its edge.
     shown = pd.concat([forwards.iloc[[0, -1]].stack(), sonia.iloc[-1:]])
     fig.update_yaxes(range=[math.floor(2 * shown.min() - 1) / 2, math.ceil(2 * shown.max() + 1) / 2], dtick=0.5, tickformat=".1f")
-    chart(fig, height, key=key)
+    chart(fig, height, key=key, x="{} months from now")
 
 
 def sonia_forwards_note(forwards: pd.DataFrame) -> str:

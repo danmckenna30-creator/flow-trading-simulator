@@ -1,5 +1,3 @@
-from html import escape
-
 import pandas as pd
 import streamlit as st
 
@@ -56,14 +54,7 @@ with left:
                   if store.available() else "Headlines need a Google Sheets key and a GNews key. The README explains how.")
     else:
         everything = st.toggle(f"Show all {len(frame)}", key="all_news") if len(frame) > 8 else False
-        rows = ""
-        for row in frame.head(None if everything else 8).itertuples():
-            link = row.url if str(row.url).startswith(("https://", "http://")) else ""
-            title = escape(str(row.headline))
-            rows += ("<div class='headline'>" + (f"<a href='{escape(link, quote=True)}' target='_blank' rel='noopener'>{title}</a>"
-                                                  if link else title)
-                     + f"<div class='meta'>{row.date.tz_convert('Europe/London'):%a %H:%M}, {escape(str(row.source))}</div></div>")
-        ui.html(rows)
+        ui.headlines(frame if everything else frame.head(8))
 with right:
     fresh = analysis and pd.notna(analysis.get("saved_at")) and \
         pd.Timestamp.now(tz="UTC") - analysis["saved_at"] < pd.Timedelta(hours=24)

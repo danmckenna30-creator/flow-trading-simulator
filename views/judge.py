@@ -25,11 +25,11 @@ def draw(case: dict, key: str, upto: int | None = None, dates: list | None = Non
     price, similar = case["price"][:upto], case["similar"][:upto]
     days = dates[:upto] if dates else [k - judge.BEFORE for k in range(len(price))]
     ui.chart(ui.lines(pd.DataFrame({"This share": price, "Similar shares": similar}, days) - 100, [ui.BLUE, ui.MUTED], fmt="+.1f", suffix="%")
-             .add_vline(x=days[judge.BEFORE], line=dict(color=ui.RULE, width=1, dash="dash")), 260, key=f"{key}_price")
+             .add_vline(x=days[judge.BEFORE], line=dict(color=ui.RULE, width=1, dash="dash")), 260, key=f"{key}_price", x="Day {}")
     fig = go.Figure(go.Bar(x=days[:judge.BEFORE + 1], y=case["crowd"], marker_color=ui.ORANGE, hovertemplate="%{y:.1f} times usual<extra></extra>"))
     fig.add_hline(y=1, line=dict(color=ui.INK, width=1, dash="dash"))
     fig.update_xaxes(range=[days[0], days[-1]])
-    ui.chart(fig, 120, legend=False, key=f"{key}_crowd")
+    ui.chart(fig, 120, legend=False, key=f"{key}_crowd", x="Day {}")
 
 
 def facts(case: dict):
@@ -67,7 +67,7 @@ def scoreboard(calls: list[dict], key: str):
     lines = s["running"].set_axis(["You", "Computer", "Both"], axis=1)
     lines.index = range(1, len(lines) + 1)
     if len(lines) > 1:
-        ui.chart(ui.lines(lines, fmt="+.1f", suffix="%"), 240, key=f"{key}_running")
+        ui.chart(ui.lines(lines, fmt="+.1f", suffix="%"), 240, key=f"{key}_running", x="Call {}")
     ui.section("What works for you", "How often each kind of call was right, and what it made after costs")
     for title, rows in (("Call", s["by_call"]), ("How sure", s["by_sure"]), ("Reason", s["by_why"])):
         ui.table([{title: r["name"], "Calls": r["calls"], "Right": f"{r['right']:.0%}", "Average": (f"{r['average']:+.1f}%", r["average"])} for r in rows],

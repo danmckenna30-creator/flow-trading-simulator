@@ -536,7 +536,7 @@ def price_chart(market: paper.Market, signals: list[dict], mine: list[dict]):
         points = [p for p in points if local(p[0]) >= price.index[0]]
         if points:
             fig.add_scatter(x=[local(p[0]) for p in points], y=[p[1] for p in points], name=label, mode="markers", marker=dict(symbol=shape, size=10, color=ui.BLUE), hovertemplate="%{x|%d %b %Y}")
-    ui.chart(fig, 270, legend=len(fig.data) > 1, key="paper_price", hover="closest")
+    ui.chart(fig, 270, legend=len(fig.data) > 1, key="paper_price")
 
 
 def ago(days: int) -> str:

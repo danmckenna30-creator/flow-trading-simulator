@@ -55,7 +55,7 @@ def scoreboard(calls: list[dict], key: str):
     if s["shown"] > 1:
         frame = s["running"].rename(columns={"you": "You", "rule": "The rule"})
         frame.index = range(1, len(frame) + 1)
-        ui.chart(ui.lines(frame, [ui.BLUE, ui.MUTED], fmt=",.0f"), 240, key=key)
+        ui.chart(ui.lines(frame, [ui.BLUE, ui.MUTED], fmt=",.0f"), 240, key=key, x="Trade {}")
     if s["beats"] is not None:
         ui.read(f"Your picks beat {s['beats']:.0%} of random ones. It takes 95% to say it's more than luck.")
     ui.source("In pounds, after costs. A few signals say very little, because most of the rule's money comes from a handful of trades.")
@@ -99,7 +99,7 @@ if view == "Practice":
         if took and end < case["leave"]:
             fig.add_vline(x=end - case["seen"], line=dict(color=ui.BLUE, width=1, dash="dash"),
                           annotation=dict(text="You got out", font=dict(color=ui.INK)), annotation_position="top left")
-        ui.chart(fig, 280, legend=False, key="rule_after")
+        ui.chart(fig, 280, legend=False, key="rule_after", x="Day {} from the signal")
         if took and helper:
             empty = simple.ran_out(case, steam_at)
             ui.read("It never ran out of steam before the rule got out." if empty is None else

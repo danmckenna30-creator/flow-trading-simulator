@@ -30,6 +30,7 @@ pages = {
         st.Page("views/commodities.py", title="Commodities"),
         st.Page("views/equities.py", title="Equities"),
         st.Page("views/risk.py", title="Risk"),
+        st.Page("views/market.py", title="Market", url_path="market", visibility="hidden"),       # opened by tapping a market in a table
     ],
     "Rates desk": [
         st.Page("views/flow.py", title="Flow simulator", url_path="flow"),
@@ -58,4 +59,6 @@ if outside:
 else:
     if page.url_path in {e.path for e in experiments}:
         st.page_link("views/finished.py", label="Finished experiments", icon=":material/arrow_back:")
+    if page.url_path == "market":
+        st.page_link("views/overview.py", label="All markets", icon=":material/arrow_back:")
     page.run()

@@ -29,7 +29,7 @@ def test_every_page_is_reachable_and_the_menu_is_short(monkeypatch):
     pages = [p for group in seen.values() for p in group]
     shown, hidden = ([p for p in pages if p.visibility == v] for v in ("visible", "hidden"))
     assert len(pages) == len(list((ROOT / "views").glob("*.py"))) and len({p.url_path for p in pages}) == len(pages)      # nothing got lost
-    assert {p.url_path for p in hidden} == {"trend", "levels", "auctions", "momentum", "crowd"} == {e.path for e in finished.experiments()}
+    assert {p.url_path for p in hidden} - {"market"} == {"trend", "levels", "auctions", "momentum", "crowd"} == {e.path for e in finished.experiments()}
     assert "Finished experiments" in [p.title for p in seen["Algos"]] and len(seen[""]) == 3 and len(shown) == 16
     guest = menu(monkeypatch, guest=True)
     assert [p.title for p in guest["Practice"]] == ["Trade ideas"] and guest[""][-1].title == "Sign in"

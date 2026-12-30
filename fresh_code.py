@@ -10,7 +10,7 @@ from pathlib import Path
 
 
 def newest_change(folder: Path) -> int:
-    return max(f.stat().st_mtime_ns for f in folder.glob("*.py"))
+    return max(f.stat().st_mtime_ns for f in (*folder.glob("*.py"), *folder.glob("*/*.js")))
 
 
 def refresh(package: str, folder: Path) -> bool:

@@ -10,6 +10,11 @@ class Instrument:
     fred: str = ""    # backup series if Yahoo is down
     decimals: int = 2
 
+    @property
+    def slug(self) -> str:
+        """The name in a web address: "S&P 500" is s-and-p-500."""
+        return "-".join("".join(c if c.isalnum() else " " for c in self.name.lower().replace("&", " and ")).split())
+
 
 INSTRUMENTS = [
     Instrument("S&P 500", "^GSPC", "Equities", "SP500", 0),
@@ -29,6 +34,7 @@ INSTRUMENTS = [
     Instrument("Wheat", "ZW=F", "Agriculture", "", 0),
 ]
 BY_NAME = {i.name: i for i in INSTRUMENTS}
+BY_SLUG = {i.slug: i for i in INSTRUMENTS}
 COMMODITIES = [i.name for i in INSTRUMENTS if i.group in ("Energy", "Metals", "Agriculture")]
 
 SECTORS = {

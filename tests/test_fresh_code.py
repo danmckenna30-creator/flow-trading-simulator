@@ -59,3 +59,13 @@ def test_streamlit_still_keeps_page_files_where_we_clear_them():
     from streamlit.runtime import Runtime
     import inspect
     assert "self._script_cache = ScriptCache()" in inspect.getsource(Runtime.__init__)
+
+
+def test_a_change_to_the_browser_code_counts_as_a_push(tmp_path):
+    folder = tmp_path / "with_script"
+    (folder / "browser").mkdir(parents=True)
+    (folder / "__init__.py").write_text("")
+    before = fresh_code.newest_change(folder)
+    (folder / "browser" / "chart.js").write_text("")
+    os.utime(folder / "browser" / "chart.js", ns=(before + 5_000_000_000,) * 2)
+    assert fresh_code.newest_change(folder) == before + 5_000_000_000

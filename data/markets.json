@@ -1,0 +1,267 @@
+{
+ "S&P 500": {
+  "what": "The 500 or so biggest US companies, weighted by size",
+  "about": "A few huge technology companies make up a large share of it, so it can rise on a day when most shares fall.",
+  "drivers": [
+   "US interest rates: higher yields make future profits worth less today",
+   "Company profits, especially from the largest technology names",
+   "Growth and jobs data, and what they mean for the Fed"
+  ],
+  "desk": "A desk watches how it moves against Treasury yields. When both fall together, the worry is growth. When shares fall and yields rise, the worry is rates.",
+  "words": [
+   "s&p",
+   "s&p 500",
+   "wall street",
+   "us stocks",
+   "stocks",
+   "fed",
+   "federal reserve",
+   "earnings"
+  ]
+ },
+ "NASDAQ 100": {
+  "what": "100 of the biggest companies on the Nasdaq exchange, without banks",
+  "about": "It leans heavily towards technology, so it usually moves more than the S&P 500 in both directions.",
+  "drivers": [
+   "Results and spending plans from the largest technology companies",
+   "Long-term yields, because much of the expected profit is years away",
+   "Demand for chips and AI"
+  ],
+  "desk": "The gap between this and the S&P 500 is a quick read on whether technology is leading or dragging.",
+  "words": [
+   "nasdaq",
+   "tech stocks",
+   "ai",
+   "chip",
+   "chips",
+   "semiconductor",
+   "semiconductors",
+   "nvidia"
+  ]
+ },
+ "FTSE 100": {
+  "what": "The 100 biggest companies listed in London",
+  "about": "Most of their sales are outside the UK, so it says more about oil, mining, banks and the pound than about the UK economy.",
+  "drivers": [
+   "The pound: a weaker one makes overseas profits worth more in sterling",
+   "Oil and metal prices, through the energy and mining companies",
+   "Global interest rates, through the banks"
+  ],
+  "desk": "Good UK news can push it down by lifting the pound. The FTSE 250 is a better read on the UK itself.",
+  "words": [
+   "ftse",
+   "uk stocks",
+   "london stocks",
+   "sterling",
+   "bank of england"
+  ]
+ },
+ "VIX": {
+  "what": "How much movement S&P 500 options are pricing for the next 30 days",
+  "about": "It's a yearly figure in %. Divide it by 16 for a rough daily move, so 16 means about 1% a day.",
+  "drivers": [
+   "Sharp falls in shares, which make protection more expensive",
+   "Big scheduled events, like Fed meetings and elections",
+   "How much shares have actually been moving lately"
+  ],
+  "desk": "You can't buy the index itself. Traders use futures and options on it, and those usually cost more than the index when things are calm.",
+  "words": [
+   "vix",
+   "volatility",
+   "stocks",
+   "wall street"
+  ]
+ },
+ "GBP/USD": {
+  "what": "How many dollars one pound buys",
+  "about": "Traders call it cable, after the telegraph line under the Atlantic that once carried the price.",
+  "drivers": [
+   "The gap between UK and US interest rate expectations",
+   "UK inflation, wages and growth data",
+   "Mood: the pound tends to fall when investors get nervous"
+  ],
+  "desk": "Watch it next to 2-year gilt and Treasury yields. When the pound falls while gilt yields rise, the market is worried about the UK, not pricing higher rates.",
+  "words": [
+   "sterling",
+   "pound",
+   "gbp",
+   "bank of england",
+   "boe",
+   "dollar"
+  ]
+ },
+ "EUR/USD": {
+  "what": "How many dollars one euro buys",
+  "about": "It's the most traded currency pair in the world, and more than half of the best-known dollar index.",
+  "drivers": [
+   "The gap between ECB and Fed rate expectations",
+   "Eurozone growth, especially in Germany",
+   "Energy prices, because Europe imports most of its gas and oil"
+  ],
+  "desk": "The 2-year German to US yield gap is the first thing to put next to it.",
+  "words": [
+   "euro",
+   "eur",
+   "ecb",
+   "eurozone",
+   "dollar",
+   "germany"
+  ]
+ },
+ "USD/JPY": {
+  "what": "How many yen one dollar buys",
+  "about": "A rising line means a weaker yen. Japan's low rates make the yen a common currency to borrow in.",
+  "drivers": [
+   "US Treasury yields, which it often follows closely",
+   "What the Bank of Japan does with rates",
+   "Carry trades being closed in a panic, which sends the yen up fast"
+  ],
+  "desk": "Japan's finance ministry has bought yen before when it fell quickly, so traders get wary when officials start talking about the speed of the move.",
+  "words": [
+   "yen",
+   "jpy",
+   "bank of japan",
+   "boj",
+   "japan",
+   "dollar"
+  ]
+ },
+ "Brent crude": {
+  "what": "The world benchmark for oil, in dollars a barrel",
+  "about": "Priced off North Sea crude, it's the reference for most oil sold internationally.",
+  "drivers": [
+   "OPEC+ decisions on how much to pump",
+   "Trouble in the Middle East or on shipping routes",
+   "Demand from China and the wider world economy"
+  ],
+  "desk": "Desks watch the gap between near and later contracts. Near ones costing more means oil is scarce right now.",
+  "words": [
+   "brent",
+   "oil",
+   "crude",
+   "opec",
+   "opec+",
+   "iran",
+   "hormuz"
+  ]
+ },
+ "WTI crude": {
+  "what": "The US benchmark for oil, in dollars a barrel",
+  "about": "It's delivered at Cushing, Oklahoma. When storage there filled up in April 2020, the price briefly went below zero.",
+  "drivers": [
+   "US stock figures, out every Wednesday",
+   "How much US shale producers are pumping",
+   "The same OPEC+ and demand stories that move Brent"
+  ],
+  "desk": "The gap to Brent shows how easily US oil can get to the rest of the world.",
+  "words": [
+   "wti",
+   "oil",
+   "crude",
+   "opec",
+   "opec+",
+   "shale"
+  ]
+ },
+ "Natural gas": {
+  "what": "US gas at Henry Hub, in dollars per million British thermal units",
+  "about": "It's a local market and hard to store, so it swings far more than oil.",
+  "drivers": [
+   "Weather: cold winters and hot summers both raise demand",
+   "Weekly US storage figures, out on Thursdays",
+   "How much is being shipped abroad as liquefied gas"
+  ],
+  "desk": "European gas is a different price with its own drivers. Winter contracts normally cost more than summer ones, so part of any move is just the season.",
+  "words": [
+   "natural gas",
+   "gas prices",
+   "lng",
+   "henry hub",
+   "gas storage"
+  ]
+ },
+ "Gold": {
+  "what": "Gold futures in New York, in dollars an ounce",
+  "about": "It pays no interest, so what you give up by holding it matters a lot.",
+  "drivers": [
+   "Real yields, meaning yields after inflation: lower ones usually help gold",
+   "The dollar, because gold is priced in it",
+   "Central bank buying, and demand for safety"
+  ],
+  "desk": "When gold rises along with real yields, something other than rates is driving it, often central banks or fear.",
+  "words": [
+   "gold",
+   "bullion",
+   "precious metals"
+  ]
+ },
+ "Silver": {
+  "what": "Silver futures in New York, in dollars an ounce",
+  "about": "Part precious metal, part industrial. It tends to follow gold but with bigger moves.",
+  "drivers": [
+   "Whatever is moving gold",
+   "Demand from industry, especially solar panels and electronics",
+   "Its small market, where big flows push the price a long way"
+  ],
+  "desk": "Traders divide the gold price by the silver price. A high number means silver is cheap next to gold.",
+  "words": [
+   "silver",
+   "bullion",
+   "precious metals"
+  ]
+ },
+ "Copper": {
+  "what": "Copper futures in New York, in dollars a pound",
+  "about": "It goes into building, wiring and cars, so people read it as a health check on the world economy.",
+  "drivers": [
+   "Growth in China, which uses about half the world's copper",
+   "Mine problems in Chile and Peru",
+   "Grids, data centres and electric cars"
+  ],
+  "desk": "New York can trade away from London when tariffs are in play, so check both before reading it as a growth signal.",
+  "words": [
+   "copper",
+   "metals",
+   "china"
+  ]
+ },
+ "Corn": {
+  "what": "Corn futures in Chicago, in US cents a bushel",
+  "about": "Most of the US crop goes to animal feed and ethanol, not to people.",
+  "drivers": [
+   "Weather in the US Midwest, above all in July",
+   "The US Department of Agriculture's monthly crop report",
+   "Harvests in Brazil and Argentina, and oil through ethanol"
+  ],
+  "desk": "Prices often carry extra for weather risk in early summer, which drains away if the crop turns out fine.",
+  "words": [
+   "corn",
+   "grain",
+   "grains",
+   "crop",
+   "crops",
+   "harvest",
+   "drought"
+  ]
+ },
+ "Wheat": {
+  "what": "Wheat futures in Chicago, in US cents a bushel",
+  "about": "It's grown almost everywhere, so there's nearly always a harvest or a drought somewhere that matters.",
+  "drivers": [
+   "Exports from Russia and Ukraine through the Black Sea",
+   "Weather in the US, Europe and Australia",
+   "Export bans, which countries bring in to protect their own food supply"
+  ],
+  "desk": "It can jump on politics in a way corn usually doesn't, because so much of it is shipped through the Black Sea.",
+  "words": [
+   "wheat",
+   "grain",
+   "grains",
+   "crop",
+   "crops",
+   "harvest",
+   "drought",
+   "black sea"
+  ]
+ }
+}
