@@ -31,6 +31,8 @@ ticker, same = exact or (i.ticker, daily)
 price = lambda v: f"{v:,.{i.decimals}f}"
 gap = " since the last close we have" if snap["days"] > 1 else " on the day"
 ui.title(i.name, words["what"], price(snap["last"]), f"{snap['change']:+.2f}%{gap}", ui.tone(round(snap["change"], 2)))
+if i.ticker.endswith("=F"):
+    ui.estimate(live.estimate(i.ticker, live.market_minutes(ticker, "5m")), price)
 ui.read(detail.sentence(i.name, facts, np.nan if snap["unsure"] else snap["z"]))
 if snap["switched"]:
     ui.read(f"Yahoo has moved on to the next delivery month. The old one closed at {price(daily.iloc[-2])} and this one at {price(snap['before'])}, so the day's move compares this contract with itself.")

@@ -28,6 +28,7 @@ def _momentum(name: str, way: str, health: str) -> dict:
 def check(markets: dict[str, paper.Market], account: dict, before: dict | None, now: pd.Timestamp) -> tuple[list[dict], dict]:
     """What to say, and what to remember for next time. before is what the last check remembered, or None the first time."""
     first, today = before is None, _day(now)
+    markets = paper.ready(markets, account)
     if first or before.get("opened") != account["opened"]:                  # a new simulation starts afresh, quietly
         before = {"seen": {}, "told": {}}
     r, says = paper.results(markets, account, now), []

@@ -212,6 +212,15 @@ def price_history(period: str = "2y") -> tuple[pd.DataFrame, dict[str, str]]:
     return frame[order].sort_index(), source
 
 
+def contract_history() -> dict[str, pd.Series]:
+    """Daily closes for each futures contract a trade can be in, kept because Yahoo deletes old ones. scripts/update_contracts.py adds to it."""
+    path = DATA / "contracts.csv"
+    if not path.exists():
+        return {}
+    t = pd.read_csv(path, parse_dates=["date"])
+    return {c: x.set_index("date")["close"].sort_index() for c, x in t.groupby("contract")}
+
+
 def snapshot(prices: pd.DataFrame, today: date | None = None, contracts: dict | None = None) -> pd.DataFrame:
     """Last price, daily move and how unusual that move is, per instrument.
 

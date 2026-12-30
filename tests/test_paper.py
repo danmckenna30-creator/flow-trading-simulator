@@ -186,7 +186,8 @@ def test_a_share_you_add_is_fetched_on_its_own(monkeypatch):
     now = pd.Timestamp("2026-12-27T15:00Z")
     first = live.paper_markets(paper.MARKETS, now)
     second = live.paper_markets(paper.MARKETS | {"Pfizer": "PFE"}, now)
-    assert len(first) == 36 and set(second) - set(first) == {"Pfizer"} and asked == [list(paper.MARKETS.values()), ["PFE"]]
+    assert len(first) == 36 and set(second) - set(first) == {"Pfizer"} and asked[0] == list(paper.MARKETS.values()) and asked[-1] == ["PFE"]
+    assert len(asked) == 3 and "GCG27.CMX" in asked[1]                    # the real contracts are fetched once, together, and not again for the share
     st.cache_data.clear(), st.cache_resource.clear()
 
 

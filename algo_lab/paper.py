@@ -6,6 +6,7 @@ so far. Everything else is worked out from published prices each time. Rules are
 """
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass
 
 import numpy as np
@@ -70,9 +71,24 @@ def utc(when) -> pd.Timestamp:
 
 @dataclass
 class Market:
-    """daily has closing prices by date. bars has open and close through the day, by UTC start time, and can be empty."""
+    """daily has closing prices by date. bars has open and close through the day, by UTC start time, and can be empty.
+
+    A future also has held: the same thing for the real contract a trade would be in, from contracts.py. lost means that didn't load.
+    On held, rolls has each move to the next month as (when, old price over new price, old contract, new contract).
+    """
     daily: pd.Series
     bars: pd.DataFrame
+    held: Market | None = None
+    lost: bool = False
+    rolls: tuple = ()
+    contract: str = ""
+
+    def joined(self, times) -> np.ndarray:
+        """What to multiply prices at these times by, so that a roll isn't a profit or a loss."""
+        times, by = pd.DatetimeIndex(times), np.ones(len(times))
+        for when, ratio, *_ in self.rolls:
+            by = np.where(times >= when, by * ratio, by)
+        return by
 
     @classmethod
     def at(cls, daily: pd.Series, bars: pd.DataFrame, now: pd.Timestamp) -> Market:
@@ -122,7 +138,7 @@ class Fills:
         self.kept, self.new = kept, False
 
     def get(self, name: str, market: Market, when: pd.Timestamp) -> tuple[pd.Timestamp, float] | None:
-        key = f"{name}|{when.isoformat()}"
+        key = f"{name}|{when.isoformat()}" + ("|held" if market.contract else "")
         if key in self.kept:
             at, price, *earlier = self.kept[key]
             if earlier and pd.Timestamp(earlier[0]) in market.daily.index:
@@ -150,8 +166,11 @@ def normal_month_worth(account: dict) -> float:
 
 # ── One trade ──────────────────────────────────────────────────────────────
 
-def value(times: pd.DatetimeIndex, price: np.ndarray, way: float, size: float, fee: float, into: tuple, parts: list[tuple[float, tuple | None]]) -> tuple[np.ndarray, np.ndarray]:
-    """Pounds made and costs paid by each time. parts are (share of the trade, when and where it got out, or None)."""
+def value(times: pd.DatetimeIndex, price: np.ndarray, way: float, size: float, fee: float, into: tuple, parts: list[tuple[float, tuple | None]], rolls: tuple = ()) -> tuple[np.ndarray, np.ndarray]:
+    """Pounds made and costs paid by each time. parts are (share of the trade, when and where it got out, or None).
+
+    Each roll in rolls sells one contract and buys another, so it pays the dealing cost twice, but no fee.
+    """
     made, costs = np.zeros(len(times)), np.full(len(times), fee + size * simple.COST)
     for share, out in parts:
         gone = np.zeros(len(times), bool) if out is None else np.asarray(times >= out[0])
@@ -160,6 +179,10 @@ def value(times: pd.DatetimeIndex, price: np.ndarray, way: float, size: float, f
         made += share * size * way * (worth - 1)
         costs += share * size * HOLDING * np.maximum(np.asarray((until - into[0]).total_seconds()), 0) / (365 * 86400)
         costs += np.where(gone, fee + share * size * simple.COST * worth, 0.0)
+        for when, *_ in rolls:
+            k = times.searchsorted(when)
+            if into[0] < when and (out is None or when < out[0]) and k < len(times):
+                costs += np.where(np.arange(len(times)) >= k, 2 * share * size * simple.COST * worth[k], 0.0)
     return made - costs, costs
 
 
@@ -181,9 +204,28 @@ def could_get(name: str, market: Market, fills: Fills, times: pd.DatetimeIndex, 
 
 def trade(name: str, market: Market, fills: Fills, account: dict, way: float, made: pd.Timestamp, leave: pd.Timestamp | None, half: pd.Timestamp | None = None,
           target: float = 0, times: float = 1.0) -> dict:
-    """A trade from the order to now. times is how many normal sizes it is. leave is when the order to get out was made, and half when half was sold."""
+    """A trade from the order to now. times is how many normal sizes it is. leave is when the order to get out was made, and half when half was sold.
+
+    follow in the account is when it started following real contracts. A trade that had already finished by then keeps its old prices.
+    """
+    order = (way, made, leave, half, target, times)
+    if not account.get("follow") or market.held is None:
+        return _trade(name, market, market, fills, account, *order)
+    on = utc(account["follow"])
+    if made < on:
+        old = _trade(name, market, market, fills, account, *order)
+        if old["status"] in ("Closed", "Cancelled") and (old["left"] or leave) <= on:
+            return old
+    return _trade(name, market, market.held, fills, account, *order)
+
+
+def _trade(name: str, market: Market, priced: Market, fills: Fills, account: dict, way: float, made: pd.Timestamp, leave: pd.Timestamp | None, half: pd.Timestamp | None,
+           target: float, times: float) -> dict:
+    """market sizes the trade and priced is what it's bought and sold at. They're the same unless it follows a real contract."""
+    real = lambda when: fills.get(name, priced, when)
+    joined = lambda fill: fill and (fill[0], fill[1] * float(priced.joined([fill[0]])[0]))
     blank = {"path": None, "costs": 0.0, "half": None, "profit": 0.0, "left": None}
-    into = fills.get(name, market, made)
+    into = real(made)
     if leave is not None and (into is None or leave <= into[0]):
         return blank | {"status": "Cancelled"}
     if into is None:
@@ -191,29 +233,29 @@ def trade(name: str, market: Market, fills: Fills, account: dict, way: float, ma
     before = market.daily[market.daily.index.tz_localize("UTC") + SETTLED <= made]
     size = times * normal_month_worth(account) / simple.normal_month(before)[-1]
     fee = account["fee"]
-    first = fills.get(name, market, half) if half is not None and (leave is None or half < leave) else None
+    first = real(half) if half is not None and (leave is None or half < leave) else None
 
     if target:                                              # looked at on each closing price, like the practice game
-        closes = pd.Series(market.daily.to_numpy(), market.daily.index.tz_localize("UTC") + SETTLED)
+        closes = pd.Series(priced.daily.to_numpy(), priced.daily.index.tz_localize("UTC") + SETTLED)
         closes = closes[closes.index > into[0]]
         if len(closes):
-            so_far, _ = value(closes.index, closes.to_numpy(), way, size, fee, into, [(1.0, None)] if first is None else [(.5, first), (.5, None)])
-            hit = np.flatnonzero((so_far >= target) & could_get(name, market, fills, closes.index, way, size, fee, into, first, target))
+            so_far, _ = value(closes.index, closes.to_numpy() * priced.joined(closes.index), way, size, fee, joined(into), [(1.0, None)] if first is None else [(.5, joined(first)), (.5, None)], priced.rolls)
+            hit = np.flatnonzero((so_far >= target) & (True if priced.contract else could_get(name, market, fills, closes.index, way, size, fee, into, first, target)))
             if len(hit) and (leave is None or closes.index[hit[0]] < leave):
                 leave = closes.index[hit[0]]
                 if half is not None and half >= leave:
                     half = first = None
-    out = fills.get(name, market, leave) if leave is not None else None
-    marks = market.marks()
+    out = real(leave) if leave is not None else None
+    marks = priced.marks()
     marks = marks[marks.index > into[0]]
     at = pd.DatetimeIndex([into[0], *marks.index, *([out[0]] if out else []), *([first[0]] if first else [])]).unique().sort_values()
-    price = pd.Series([into[1]], [into[0]])
-    price = pd.concat([price, marks]).groupby(level=0).last().reindex(at, method="ffill").to_numpy()
-    path, costs = value(at, price, way, size, fee, into, [(1.0, out)] if first is None else [(.5, first), (.5, out)])
+    price = pd.Series([joined(into)[1]], [into[0]])
+    price = pd.concat([price, marks * priced.joined(marks.index)]).groupby(level=0).last().reindex(at, method="ffill").to_numpy()
+    path, costs = value(at, price, way, size, fee, joined(into), [(1.0, joined(out))] if first is None else [(.5, joined(first)), (.5, joined(out))], priced.rolls)
     status = "Open" if leave is None else "Closed" if out else "Getting out"
     waiting = half is not None and first is None and (leave is None or half < leave)
     return {"status": status, "path": pd.Series(path, at), "costs": float(costs[-1]), "profit": float(path[-1]), "size": float(size), "in": into, "out": out, "left": leave,
-            "half": "Sold half" if first else "Selling half" if waiting else None}
+            "half": "Sold half" if first else "Selling half" if waiting else None, "contract": priced.contract, "rolled": sum(into[0] < r[0] and (out is None or r[0] < out[0]) for r in priced.rolls)}
 
 
 # ── The two accounts ───────────────────────────────────────────────────────
@@ -275,6 +317,17 @@ def your_trade(market: Market, fills: Fills, account: dict, order: dict) -> dict
     t = at(size)
     ended = None if t["left"] is None else "you" if order.get("out") and t["left"] == utc(order["out"]) else "rule" if leave and t["left"] == min(leave) else "target"
     return t | {"ended": ended, "pounds": t.get("size"), "size": size, "normal": t["profit"] if size == 1 else at(1.0)["profit"]}
+
+
+def ready(markets: dict[str, Market], account: dict) -> dict[str, Market]:
+    """Without any whose real contract didn't load, so a trade never jumps back to the other prices for a minute."""
+    return {n: m for n, m in markets.items() if not (m.lost and account.get("follow"))}
+
+
+def both_ways(markets: dict[str, Market], account: dict, now: pd.Timestamp) -> tuple[dict, dict]:
+    """Everything as it is, and as it would be following real contracts from now. Neither touches the account."""
+    known = {n: m for n, m in markets.items() if not m.lost}
+    return tuple(results(known, copy.deepcopy(account) | extra, now) for extra in ({}, {"follow": now.isoformat()}))
 
 
 def curve(trades: list[dict], opened: pd.Timestamp, now: pd.Timestamp, pot: float) -> pd.Series:
@@ -342,7 +395,7 @@ def undecided(readings: dict[str, dict], account: dict) -> list[str]:
 
 def open_account(pot: float, fee: float, line: float, cut: float, target: float, now: pd.Timestamp, attempt: int = 1, risk: float = RISK, extra: dict | None = None) -> dict:
     """Settings are locked from here until the simulation ends."""
-    return {"pot": pot, "fee": fee, "line": line, "cut": cut, "target": target, "risk": risk, "opened": now.isoformat(), "attempt": attempt, "locked": True,
+    return {"pot": pot, "fee": fee, "line": line, "cut": cut, "target": target, "risk": risk, "opened": now.isoformat(), "attempt": attempt, "locked": True, "follow": now.isoformat(),
             "extra": dict(extra or {}), "orders": [], "fills": {}}
 
 

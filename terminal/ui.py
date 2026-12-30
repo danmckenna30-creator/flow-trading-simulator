@@ -73,6 +73,8 @@ button[kind="primary"] p, button[kind="primaryFormSubmit"] p {{ color: #000 !imp
 .verdict {{ border: 1px solid {RULE}; border-left: 4px solid {RULE}; padding: .55rem .8rem .6rem; }}
 .verdict.up {{ border-left-color: {UP}; }} .verdict.down {{ border-left-color: {DOWN}; }} .verdict.doubt {{ border-left-color: {AMBER}; }}
 .verdict b {{ display: block; font-size: 1.5rem; font-weight: 600; line-height: 1.25; }} .verdict span {{ color: {INK}; font-size: 1rem; line-height: 1.45; }}
+.guess {{ border: 1px dashed {AMBER}; padding: .45rem .8rem .5rem; }} .guess b {{ display: block; color: {AMBER}; font-family: {NUMBERS}; font-weight: 500; font-size: 1.05rem; }}
+.guess span {{ color: {MUTED}; font-size: .84rem; line-height: 1.4; }}
 .check {{ padding: .4rem 0 .45rem; border-bottom: 1px solid {LINE}; }}
 .check div {{ display: flex; justify-content: space-between; gap: 1rem; font-size: .95rem; }} .check b {{ font-weight: 600; white-space: nowrap; }}
 .check p {{ color: {MUTED}; font-size: .84rem !important; line-height: 1.4; margin: 0 !important; }}
@@ -165,6 +167,15 @@ def result(word: str, text: str, tone: str = ""):
 def title(name: str, what: str, price: str, change: str, colour: str = ""):
     """The top of one market's page."""
     html(f"<div class='title'><div><h2>{escape(name)}</h2><p>{escape(what)}</p></div><div class='r'><b>{escape(price)}</b><p class='{colour}'>{escape(change)}</p></div></div>")
+
+
+def estimate(guess: dict | None, price):
+    """A guess at the price since the last real one. Always amber, always says what it is, and never looks like the real price."""
+    if not guess:
+        return
+    clock = lambda at: f"{at.tz_convert('Europe/London'):%H:%M}"
+    html(f"<div class='guess'><b>Estimate {escape(price(guess['price']))}</b><span>Not a real price. The last real one was {escape(price(guess['real']))} at {clock(guess['since'])}. "
+         f"Its matching fund has moved {guess['change']:+.2f}% since, up to {clock(guess['at'])}. Over the last two weeks, 4 in 5 estimates like this were within {max(guess['within'], .01):.2f}%.</span></div>")
 
 
 def verdict(word: str, text: str, colour: str = "", sure: bool = True):

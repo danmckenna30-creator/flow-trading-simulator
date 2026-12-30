@@ -6,7 +6,7 @@ import re
 import pandas as pd
 import streamlit as st
 
-from algo_lab import analysts, movers, paper, simple
+from algo_lab import analysts, contracts, movers, paper, simple
 
 from . import live, store, ui
 
@@ -73,7 +73,7 @@ def show():
         ui.read("Prices didn't load, so there's nothing to show. Try again in a few minutes. Nothing you've saved is lost.")
         return
     if paper.locked(account):
-        running(account, markets, now)
+        running(account, paper.ready(markets, account), now)
     else:
         if gone := sorted(set(paper.tickers(draft())) - set(markets)):
             ui.source(f"Not loading right now: {', '.join(gone)}.")
@@ -264,6 +264,8 @@ def running(account: dict, markets: dict, now: pd.Timestamp):
     if st.query_params.get("market"):
         market_page(st.query_params["market"], account, r, markets, readings)
         return
+    if not account.get("follow"):
+        offer(account, markets, now)
     search(account)
     view = choice("Section", ["Overview", *paper.KINDS], "paper_view")
     if view == "Overview":
@@ -272,6 +274,28 @@ def running(account: dict, markets: dict, now: pd.Timestamp):
         equities(account, r, markets, readings)
     else:
         one_kind(view, account, r, markets, readings)
+
+
+def offer(account: dict, markets: dict, now: pd.Timestamp):
+    """For an account opened before trades followed real contracts: what would change, and the button that changes it."""
+    ui.section("Futures trades can now follow one real contract", "Nothing changes until you press the button")
+    ui.read("Until now your futures used whichever delivery month Yahoo showed, and it sometimes flips between two, which looked like profit or loss. Following a real contract, each trade "
+            "stays in one month, then sells it and buys the next at that day's closing prices, like a real desk.")
+    if any(m.lost for m in markets.values()):
+        ui.source(f"Can't compare them yet, because contract prices didn't load for {', '.join(n for n, m in markets.items() if m.lost)}. Try again in a few minutes.")
+        return
+    old, new = paper.both_ways(markets, account, now)
+    ui.table([{"": who, "Now": money(old[k]), "Following contracts": money(new[k]), "Change": gain(new[k] - old[k])} for who, k in (("You", "you"), ("The rule", "rule"))], tones=("Change",))
+    pairs = [(a, b) for a, b in zip(old["yours"], new["yours"]) if a["took"] and paper.MARKETS.get(a["market"], "").endswith("=F") and paper.state(a) != "Out"]
+    if pairs:
+        ui.table([{"Your open futures": a["market"], "Now": gain(a["profit"]), "Following contracts": gain(b["profit"]), "Contract": contracts.month(b["contract"]) if b.get("contract") else "–"} for a, b in pairs],
+                 left=("Contract",), tones=("Now", "Following contracts"))
+    ui.source("Trades that have already finished stay exactly as they are. Open ones are priced again from when you got in. Each move to a new month costs 0.05% to sell and 0.05% to buy, with no fee. "
+              "The rule's signals don't change. You can't switch back.")
+    if st.button("Follow the real contracts", type="primary", key="paper_follow"):
+        account["follow"] = clock().isoformat()
+        save()
+        st.rerun()
 
 
 def overview(account: dict, r: dict, markets: dict, readings: dict):
@@ -465,11 +489,14 @@ def market_page(ticker: str, account: dict, r: dict | None, markets: dict, readi
 
     listed = live.movers()["shares"].get(ticker)
     in_index = listed["index"] if listed else ""
-    price = market.marks()
-    last, before = float(price.iloc[-1]), market.daily[market.daily.index < price.index[-1].tz_localize(None).normalize()]
-    same = live.close_before(ticker, last, price.index[-1])                     # so a new delivery month isn't compared with the old one
+    real = market.held if market.held is not None and (r is None or account.get("follow")) else market       # what a trade here is priced at
+    price = real.marks()
+    last, before = float(price.iloc[-1]), real.daily[real.daily.index < price.index[-1].tz_localize(None).normalize()]
+    same = None if real.contract else live.close_before(ticker, last, price.index[-1])                     # so a new delivery month isn't compared with the old one
     day = (last / (same or float(before.iloc[-1])) - 1) * 100
-    ui.title(name, ONE[paper.kind_of(name)] if ticker.endswith("=F") else ticker + (f", in the {in_index}" if in_index else ""), f"{last:,.2f}", f"{day:+.2f}% on the day", ui.tone(round(day, 2)))
+    ui.title(name, (f"{contracts.month(real.contract)} contract" if real.contract else ONE[paper.kind_of(name)]) if ticker.endswith("=F") else ticker + (f", in the {in_index}" if in_index else ""), f"{last:,.2f}", f"{day:+.2f}% on the day", ui.tone(round(day, 2)))
+    if ticker.endswith("=F") and not real.bars.empty:
+        ui.estimate(live.estimate(ticker, real.bars["Close"]), lambda v: f"{v:,.2f}")
     company = not (ticker in paper.MARKETS.values() and not listed)                 # indexes, funds and futures don't have profit forecasts
     forecast = (listed.get("forecast") if listed else live.forecast(ticker)) if company else None
     backed = analysts.label(forecast, reading["side"]) if company else None

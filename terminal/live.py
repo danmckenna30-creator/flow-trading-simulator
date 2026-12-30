@@ -288,9 +288,59 @@ def share(ticker: str) -> tuple[str, str]:
     return feeds.share(ticker)
 
 
+@_again(lambda got, names: _all_arrived("daily", names) and _all_arrived("hourly", names))
+@st.cache_data(ttl=3600, show_spinner="Loading prices")
+def _contract_past(names: list[str]):
+    return (_or_last_good("daily", names, lambda: feeds.yahoo(names, "3mo")), _or_last_good("hourly", names, lambda: feeds.intraday(names, "60d", "1h")))
+
+
+@_again(lambda got, names: _all_arrived("minutes", names), 60)
+@st.cache_data(ttl=300, show_spinner=False)
+def _contract_now(names: list[str]):
+    """Kept for five minutes, because Yahoo only updates these about once an hour."""
+    return _or_last_good("minutes", names, lambda: feeds.intraday(names, "10d", "5m"))
+
+
+def _held(futures: list[str], now: pd.Timestamp) -> dict:
+    """The real contract behind each future. None for any that can't be followed right now."""
+    from algo_lab import contracts
+    names = [c for t in futures for c in contracts.needed(t, now)]
+    if not names:
+        return {}
+    closes, (daily, hourly), minutes = feeds.contract_history(), _contract_past(names), _contract_now(names)
+    for c, x in daily.items():
+        closes[c] = pd.concat([closes[c][closes[c].index < x.index[0]], x]) if c in closes else x
+    nothing = pd.DataFrame({"Open": [], "Close": []}, pd.DatetimeIndex([], tz="UTC"), dtype=float)
+    bars = {c: _one_line(hourly.get(c, nothing), minutes.get(c, nothing)) for c in names}
+    out = {}
+    for t in futures:
+        try:
+            out[t] = contracts.follow(t, closes, bars, now)
+        except Exception:
+            out[t] = None
+    return out
+
+
+@st.cache_data(ttl=55, show_spinner=False)
+def _fund_minutes(funds: list[str]):
+    return _or_last_good("minutes", funds, lambda: feeds.intraday(funds, "10d", "5m"))
+
+
+def estimate(ticker: str, real: pd.Series) -> dict | None:
+    """Where a future probably is now, from its last real prices and a fund that follows it. Only ever for looking at."""
+    from algo_lab import estimate as guess
+    fund = guess.FUNDS.get(ticker)
+    if not fund:
+        return None
+    try:
+        return guess.guess(real, _fund_minutes(list(guess.FUNDS.values()))[fund]["Close"], pd.Timestamp.now(tz="UTC"))
+    except Exception:
+        return None
+
+
 def paper_markets(markets: dict, now: pd.Timestamp) -> dict:
     """Each market's closing prices, and its prices through the day, up to now. markets has a Yahoo ticker for each name."""
-    from algo_lab import movers, paper
+    from algo_lab import contracts, movers, paper
     usual = [t for t in markets.values() if t in paper.MARKETS.values()]
     added = [t for t in markets.values() if t not in usual]
     daily, hourly, minutes = {}, {}, {}
@@ -306,6 +356,11 @@ def paper_markets(markets: dict, now: pd.Timestamp) -> dict:
             continue
         long, short = (x[t] if t in x else nothing for x in (hourly, minutes))
         out[name] = paper.Market.at(daily[t], _one_line(long, short), now)
+    held = _held([t for name, t in markets.items() if name in out and t in contracts.LISTED], now)
+    for name in out:
+        if markets[name] in contracts.LISTED:
+            out[name].held = held.get(markets[name])
+            out[name].lost = out[name].held is None
     return out
 
 
