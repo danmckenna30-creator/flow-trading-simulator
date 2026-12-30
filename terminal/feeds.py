@@ -221,6 +221,15 @@ def contract_history() -> dict[str, pd.Series]:
     return {c: x.set_index("date")["close"].sort_index() for c, x in t.groupby("contract")}
 
 
+def contract_bars() -> dict[str, pd.DataFrame]:
+    """The same days with their highs and lows, for checking the stops and targets of trade ideas."""
+    path = DATA / "contracts.csv"
+    if not path.exists():
+        return {}
+    t = pd.read_csv(path, parse_dates=["date"]).rename(columns={"high": "High", "low": "Low", "close": "Close"})
+    return {c: x.set_index("date")[["High", "Low", "Close"]].dropna().sort_index() for c, x in t.groupby("contract")}
+
+
 def snapshot(prices: pd.DataFrame, today: date | None = None, contracts: dict | None = None) -> pd.DataFrame:
     """Last price, daily move and how unusual that move is, per instrument.
 

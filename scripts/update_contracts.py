@@ -1,4 +1,4 @@
-"""Keep the closing prices of every futures contract a trade can be in, before Yahoo deletes them.
+"""Keep the closing prices, highs and lows of every futures contract a trade can be in, before Yahoo deletes them.
 
 Runs each weekday night from .github/workflows/contracts.yml, and saves data/contracts.csv. Recent days are replaced, because the newest
 closes can get small corrections. Everything older stays exactly as it was.
@@ -31,6 +31,16 @@ def merged(old: dict[str, pd.Series], new: pd.DataFrame, today: pd.Timestamp) ->
     return pd.concat(out).sort_values(["contract", "date"])
 
 
+def table(old: pd.DataFrame, new: dict[str, pd.DataFrame], today: pd.Timestamp) -> pd.DataFrame:
+    """Every day with a close, and its high and low if they arrived. Yahoo can send those a day late."""
+    out = None
+    for field in ("close", "high", "low"):
+        kept = {c: x.set_index("date")[field].dropna() for c, x in old.groupby("contract")} if field in old else {}
+        part = merged(kept, new[field], today).rename(columns={"close": field})
+        out = part if out is None else out.merge(part, how="left", on=["date", "contract"])
+    return out
+
+
 def main() -> int:
     now = pd.Timestamp.now(tz="UTC")
     names = [c for t in contracts.LISTED for c in contracts.needed(t, now, ahead=30)]       # the next month too, since a roll needs both
@@ -39,9 +49,11 @@ def main() -> int:
         print(f"Only {len(new.columns)} of {len(names)} contracts arrived, so nothing was saved.")
         return 1
     today = now.tz_localize(None).normalize() + (pd.Timedelta(days=1) if now.hour >= 23 else pd.Timedelta(0))
-    table = merged(feeds.contract_history(), new, today)
-    table.to_csv(feeds.DATA / "contracts.csv", index=False, date_format="%Y-%m-%d")
-    print(f"{len(new.columns)} of {len(names)} contracts, {len(table)} closing prices kept. Missing: {', '.join(sorted(set(names) - set(new.columns))) or 'none'}.")
+    path = feeds.DATA / "contracts.csv"
+    old = pd.read_csv(path, parse_dates=["date"]) if path.exists() else pd.DataFrame({"date": [], "contract": [], "close": []})
+    kept = table(old, {"close": new, "high": feeds.yahoo(names, "3mo", "High"), "low": feeds.yahoo(names, "3mo", "Low")}, today)
+    kept.to_csv(path, index=False, date_format="%Y-%m-%d")
+    print(f"{len(new.columns)} of {len(names)} contracts, {len(kept)} days kept, {int(kept[['high', 'low']].isna().any(axis=1).sum())} without a high and low. Missing: {', '.join(sorted(set(names) - set(new.columns))) or 'none'}.")
     return 0
 
 

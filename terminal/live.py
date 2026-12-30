@@ -470,6 +470,18 @@ def bars(ticker: str, start: str):
     return feeds.yahoo_bars(ticker, start)
 
 
+@st.cache_data(ttl=600, show_spinner=False)
+def contract_bars(contract: str) -> pd.DataFrame:
+    """One futures contract's daily highs, lows and closes. Days Yahoo has deleted come from data/contracts.csv."""
+    kept = feeds.contract_bars().get(contract, pd.DataFrame())
+    try:
+        got = feeds.yahoo_bars(contract, (pd.Timestamp.today().normalize() - pd.DateOffset(months=6)).date().isoformat())
+    except Exception:
+        got = pd.DataFrame()
+    both = pd.concat([x for x in (kept, got) if len(x)]) if len(kept) or len(got) else kept
+    return both[~both.index.duplicated(keep="last")].sort_index() if len(both) else both
+
+
 @st.cache_data(ttl=300, show_spinner=False)
 def last_price(ticker: str):
     frame = feeds.yahoo([ticker], "1mo")

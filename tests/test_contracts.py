@@ -53,11 +53,11 @@ def test_the_timetable_is_never_in_a_month_it_could_have_to_deliver():
         assert moves == sorted(moves) and len({c for _, c in plan}) == len(plan) and all(d.dayofweek < 5 for d in moves)
         for (_, c), (gone, _) in zip(plan, plan[1:]):
             first = pd.Timestamp(contracts.month(c))
-            assert gone < (first + pd.DateOffset(days=14) if t in contracts.FRIDAY else first - pd.Timedelta(days=9)), (t, c)
+            assert gone < (first + pd.DateOffset(days=14) if t in contracts.FRIDAY else first - pd.Timedelta(days=36) if t == "BZ=F" else first - pd.Timedelta(days=9)), (t, c)
     now = pd.Timestamp("2026-12-30T20:00Z")
     assert contracts.needed("CL=F", now) == ["CLG27.NYM"] and contracts.needed("NG=F", now) == ["NGF27.NYM", "NGG27.NYM"]
     assert contracts.leaves("ES=F", 2027, 3) == pd.Timestamp("2027-03-11") and contracts.month("GCG27.CMX") == "February 2027"
-    assert set(contracts.LISTED) == {t for t in paper.MARKETS.values() if t.endswith("=F")}
+    assert set(contracts.LISTED) == {t for t in paper.MARKETS.values() if t.endswith("=F")} | {"BZ=F"}
 
 
 @pytest.mark.parametrize("side", [1, -1])

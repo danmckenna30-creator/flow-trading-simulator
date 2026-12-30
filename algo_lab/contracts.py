@@ -17,7 +17,7 @@ LETTERS = "FGHJKMNQUVXZ"
 LISTED = {"GC=F": ("GJMQZ", "CMX"), "SI=F": ("HKNUZ", "CMX"), "HG=F": ("HKNUZ", "CMX"), "PL=F": ("FJNV", "NYM"), "CL=F": (LETTERS, "NYM"), "NG=F": (LETTERS, "NYM"),
           "ZC=F": ("HKNUZ", "CBT"), "ZW=F": ("HKNUZ", "CBT"), "ZS=F": ("FHKNX", "CBT"), "SB=F": ("HKNV", "NYB"), "KC=F": ("HKNUZ", "NYB"), "CT=F": ("HKNZ", "NYB"),
           "LE=F": ("GJMQVZ", "CME"), "ES=F": ("HMUZ", "CME"), "NQ=F": ("HMUZ", "CME"), "RTY=F": ("HMUZ", "CME"), "NKD=F": ("HMUZ", "CME"), "ZN=F": ("HMUZ", "CBT"),
-          "ZB=F": ("HMUZ", "CBT")}
+          "ZB=F": ("HMUZ", "CBT"), "BZ=F": (LETTERS, "NYM")}      # Brent is only in Trade ideas
 FRIDAY = {"ES=F": 3, "NQ=F": 3, "RTY=F": 3, "NKD=F": 2}      # which Friday of the month the share index contracts end on
 AHEAD = 8                                          # trading days before the month starts, which is before anyone can be asked to deliver
 
@@ -29,6 +29,8 @@ def leaves(ticker: str, year: int, month: int) -> pd.Timestamp:
         return first + pd.Timedelta(days=(4 - first.dayofweek) % 7 + 7 * (FRIDAY[ticker] - 1) - 8)
     if ticker == "CL=F":                           # US oil ends around the 20th of the month before
         first = first - pd.DateOffset(months=1) + pd.Timedelta(days=19)
+    if ticker == "BZ=F":                           # Brent ends a whole month before
+        first = first - pd.DateOffset(months=1)
     return first - AHEAD * pd.offsets.BDay()
 
 
@@ -51,6 +53,18 @@ def needed(ticker: str, now: pd.Timestamp, back: int = 15, ahead: int = 0) -> li
     """The contracts to download. Older ones come from data/contracts.csv, because Yahoo deletes them."""
     today = now.tz_convert("UTC").tz_localize(None).normalize()
     return [c for _, c in timetable(ticker, max(today - pd.Timedelta(days=back), START), today + pd.Timedelta(days=ahead))]
+
+
+def held_on(ticker: str, day: pd.Timestamp) -> str:
+    """The contract for something started on this day."""
+    return timetable(ticker, day, day)[-1][1]
+
+
+def after(ticker: str, contract: str) -> tuple[pd.Timestamp, str]:
+    """The day this contract is rolled, and the one it's rolled into."""
+    code = contract.split(".")[0]
+    gone = leaves(ticker, 2000 + int(code[-2:]), LETTERS.index(code[-3]) + 1)
+    return gone, held_on(ticker, gone)
 
 
 def month(contract: str) -> str:

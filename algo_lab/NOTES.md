@@ -638,7 +638,9 @@ Sell half and take profit, Dan's ideas, 25 December 2026, practice game only:
   times in three weeks, about £10 a flip on a normal trade. contracts.py has a fixed timetable. On the roll day a trade sells the old month and
   buys the next at that day's closes, keeps the same pounds, and pays 0.05% each way with no fee. The rule's signals and trade sizes still use
   the series it was tested on. Accounts opened before this keep the old way until Dan presses the button, and finished trades never change.
-- data/contracts.csv keeps each contract's closes, because Yahoo deletes old ones. scripts/update_contracts.py adds to it every weekday night.
+- Trade ideas on commodities do the same (30 December 2026). Entry, target and stop move at a roll by the gap between the two closes. Ideas from
+  before this change only when Dan presses the button, and closed ones only if he reopens them.
+- data/contracts.csv keeps each contract's closes, highs and lows, because Yahoo deletes old ones. scripts/update_contracts.py adds to it every weekday night.
 - Real contracts also come in fixed sizes, often far bigger than these.
 - Estimates (estimate.py) move the last real price by a matching fund, for looking at only. Nothing in the account uses them.
 - A take profit in a future also has to be there on the prices through the day, not just the daily close (30 December 2026). The two can
