@@ -1,6 +1,7 @@
 """The look of the app, and the pieces every page shares."""
 from __future__ import annotations
 
+import math
 from html import escape
 
 import numpy as np
@@ -8,7 +9,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from . import ai
+from . import ai, feeds
 
 # Chart colours, in order. They pass a colour-blindness check on black.
 BLUE, ORANGE, GREEN, YELLOW, PINK = SERIES = ["#4A9EF0", "#DF7F2B", "#2FB37A", "#BC9720", "#D9689B"]
@@ -328,10 +329,20 @@ def sonia_forwards(forwards: pd.DataFrame, sonia: pd.Series, height: int, key: s
         fig.add_scatter(x=curve.index, y=curve, name=f"{forwards.index[row]:%d %b}", mode="lines",
                         line=dict(color=colour, width=1.8, dash=dash), hovertemplate="%{y:.2f}%")
     if len(sonia):
-        fig.add_hline(y=sonia.iloc[-1], line=dict(color=ORANGE, width=1), annotation_position="top right",
+        fig.add_hline(y=sonia.iloc[-1], line=dict(color=ORANGE, width=2.5), annotation_position="top right",
                       annotation=dict(text=f"SONIA now, {sonia.iloc[-1]:.2f}%", font=dict(color=INK)))
-    fig.update_xaxes(tickvals=[1, 12, 24, 36, 48, 60], ticktext=["1m", "1y", "2y", "3y", "4y", "5y"])
+    fig.update_xaxes(title="Time from now", tickvals=[1, 12, 24, 36, 48, 60], ticktext=["1m", "1y", "2y", "3y", "4y", "5y"])
+    # Leave at least half a point above and below, so SONIA today sits inside the chart and not on its edge.
+    shown = pd.concat([forwards.iloc[[0, -1]].stack(), sonia.iloc[-1:]])
+    fig.update_yaxes(range=[math.floor(2 * shown.min() - 1) / 2, math.ceil(2 * shown.max() + 1) / 2], dtick=0.5, tickformat=".1f")
     chart(fig, height, key=key)
+
+
+def sonia_forwards_note(forwards: pd.DataFrame) -> str:
+    """The date the forwards are from, and a warning once they are more than three working days old."""
+    day, old = forwards.index[-1], feeds.business_days_old(forwards)
+    return f"Bank of England. Prices as of {day.day} {day:%B}." + (
+        f" That's {old} working days old, because the Bank hasn't published anything newer." if old > 3 else "")
 
 
 def correlation(frame: pd.DataFrame, key: str):

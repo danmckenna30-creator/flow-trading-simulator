@@ -35,7 +35,7 @@ with right:
         now, ahead = sonia.iloc[-1], forwards.iloc[-1][12]
         ui.section(f"Swaps put SONIA at {ahead:.2f}% in a year, from {now:.2f}%", "Overnight SONIA forwards, %")
         ui.sonia_forwards(forwards, sonia, 230, key="forwards")
-        ui.source("Bank of England.")
+        ui.source(ui.sonia_forwards_note(forwards))
     slopes = pd.DataFrame({"UK": (uk["10Y"] - uk["2Y"]) * 100, "US": (us["10Y"] - us["2Y"]) * 100}).dropna().tail(500)
     ui.section(f"2s10s: UK {slopes['UK'].iloc[-1]:.0f}bp, US {slopes['US'].iloc[-1]:.0f}bp", "10-year minus 2-year yield, bp, two years")
     ui.chart(ui.lines(slopes, fmt=".0f", suffix="bp"), 230, key="slopes")

@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from terminal import feeds, ideas, signals
+from terminal import feeds, ideas, signals, ui
 
 
 def prices(**cols):
@@ -139,3 +139,17 @@ def test_summary_reports_average_r():
 def test_swap_curve_falls_back_to_stored_history():
     curve = feeds.swap_curve(None)
     assert list(curve.columns) == feeds.SWAP_TENORS and len(curve) > 2000 and curve.index.is_monotonic_increasing
+
+
+def test_sonia_chart_keeps_todays_rate_off_the_edge_and_dates_its_prices(monkeypatch):
+    drawn = []
+    monkeypatch.setattr(ui, "chart", lambda fig, *a, **k: drawn.append(fig))
+    today = pd.Timestamp.today().normalize()
+    forwards = pd.DataFrame([[4.16, 4.94, 4.60], [4.01, 4.64, 4.41]], columns=[1, 12, 60],
+                            index=[today - pd.offsets.BDay(12), today - pd.offsets.BDay(9)])
+    ui.sonia_forwards(forwards, pd.Series([3.98]), 230, key="x")
+    low, high = drawn[0].layout.yaxis.range
+    assert low <= 3.98 - 0.5 and high >= 4.94 + 0.5
+    assert "working days old" in ui.sonia_forwards_note(forwards)
+    fresh = forwards.set_axis([today - pd.offsets.BDay(3), today - pd.offsets.BDay(1)])
+    assert "old" not in ui.sonia_forwards_note(fresh)

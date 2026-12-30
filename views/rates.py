@@ -62,6 +62,7 @@ with right:
         ui.section("What swaps price for SONIA", "Overnight forwards, %. Longer dates include a risk premium, so this is a price and "
                                                  "not a pure forecast.")
         ui.sonia_forwards(forwards, sonia, 230, key="forwards")
+        ui.source(ui.sonia_forwards_note(forwards))
 
 ui.section("History")
 choice, years = st.columns([3, 1])
