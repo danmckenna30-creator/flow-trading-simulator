@@ -8,6 +8,7 @@ from __future__ import annotations
 import io
 import json
 import logging
+import re
 import time
 import xml.etree.ElementTree as ET
 import zipfile
@@ -41,6 +42,7 @@ def yahoo(tickers: list[str], period: str = "2y", field: str = "Close") -> pd.Da
     frame = raw[field]
     frame = frame.to_frame(tickers[0]) if isinstance(frame, pd.Series) else frame
     frame.index = pd.to_datetime(frame.index).tz_localize(None).normalize()
+    frame = frame.where(frame != 0)                          # a zero is a gap in the data, not a price
     return frame.groupby(level=0).last().dropna(how="all").dropna(axis=1, how="all")
 
 
@@ -76,23 +78,96 @@ def find(text: str) -> list[tuple[str, str, str]]:
 
 
 def intraday(tickers: list[str], period: str, interval: str) -> dict[str, pd.DataFrame]:
-    """Open and close through the day for each ticker, by the UTC time each bar starts. Futures are about ten minutes behind."""
+    """Open and close through the day for each ticker, by the UTC time each bar starts. Futures can be over an hour behind.
+
+    Since December 2026 Yahoo sends nothing for most US futures if you ask for seven days or less, so ask for "10d" or more.
+    """
     import yfinance as yf
     raw = yf.download(tickers, period=period, interval=interval, auto_adjust=True, progress=False, threads=True, group_by="column")
     if raw is None or raw.empty:
         return {}
     raw.index = pd.to_datetime(raw.index, utc=True)
-    return {t: pd.DataFrame({"Open": raw["Open"][t], "Close": raw["Close"][t]}).dropna() for t in raw["Close"] if raw["Close"][t].notna().any()}
+    out = {t: pd.DataFrame({"Open": raw["Open"][t], "Close": raw["Close"][t]}).dropna() for t in raw["Close"]}
+    return {t: b for t, b in ((t, b[(b != 0).all(axis=1)]) for t, b in out.items()) if len(b)}
 
 
 def yahoo_bars(ticker: str, start: str) -> pd.DataFrame:
-    """Daily high, low and close since a date, for checking stops and targets."""
+    """Daily high, low and close since a date, for checking stops and targets.
+
+    Yahoo can send a high and low of zero for a futures day that isn't finished. That isn't a price, so the day is left out until
+    it's filled in. It also asks from two weeks earlier than needed, because a short request gets nothing for futures.
+    """
     import yfinance as yf
-    raw = yf.Ticker(ticker).history(start=start, auto_adjust=False)
+    start = pd.Timestamp(start)
+    early = min(start, pd.Timestamp.today().normalize()) - pd.DateOffset(days=14)
+    raw = yf.Ticker(ticker).history(start=early.date().isoformat(), auto_adjust=False)
     if raw is None or raw.empty:
         return pd.DataFrame()
     raw.index = pd.to_datetime(raw.index).tz_localize(None).normalize()
-    return raw[["High", "Low", "Close"]].dropna()
+    raw = raw.loc[raw.index >= start, ["High", "Low", "Close"]].dropna()
+    return raw[(raw != 0).all(axis=1)]
+
+
+# ── Futures contracts ──────────────────────────────────────────────────────
+# A ticker like NG=F is whichever delivery month is nearest. When Yahoo moves on to the next month, yesterday's close is one contract
+# and today's price is another. These find the move in one contract.
+
+MONTHS = dict(zip(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), "FGHJKMNQUVXZ"))
+
+
+def futures_day(tickers: list[str]) -> dict[str, dict]:
+    """The latest price of the contract each ticker is on now, that same contract's last close, and the days it could be dated."""
+    import yfinance as yf
+
+    def one(ticker):
+        try:
+            k = yf.Ticker(ticker)
+            k.history(period="1mo", auto_adjust=False)
+            m = k.history_metadata
+            price, change, at = float(m["regularMarketPrice"]), float(m["regularMarketChangePercent"]), m["regularMarketTime"]
+            at = pd.Timestamp(at) if not isinstance(at, (int, float)) else pd.Timestamp(at, unit="s", tz="UTC").tz_convert(m["exchangeTimezoneName"])
+            if not (np.isfinite(price) and np.isfinite(change)) or price <= 0 or change <= -100:
+                return None
+            days = {at.tz_localize(None).normalize(), (at + pd.Timedelta(hours=6)).tz_localize(None).normalize()}      # an evening trade belongs to the next day
+            return {"price": price, "before": price / (1 + change / 100), "days": sorted(days), "name": str(m.get("shortName") or ""), "exchange": str(m.get("exchangeName") or "")}
+        except Exception as e:
+            log.warning("No contract details for %s: %s", ticker, type(e).__name__)
+            return None
+
+    with ThreadPoolExecutor(8) as pool:
+        return {t: r for t, r in zip(tickers, pool.map(one, tickers)) if r}
+
+
+def close_before(last: float, day: pd.Timestamp, contract: dict | None) -> float | None:
+    """The same contract's close before this price. None if the details are for another day, or another price."""
+    if not contract or day not in contract["days"] or abs(last / contract["price"] - 1) > 0.02:
+        return None
+    return contract["before"]
+
+
+def contract_ticker(ticker: str, contract: dict, today: pd.Timestamp | None = None) -> str | None:
+    """The exact contract behind a ticker like NG=F, such as NGG27.NYM for natural gas in February 2027."""
+    found = re.search(r"\b(" + "|".join(MONTHS) + r")\b", contract["name"].lower())
+    if found and contract["exchange"] in ("NYM", "CMX", "CBT", "CME", "NYB"):
+        today = today or pd.Timestamp.today()
+        year = today.year + (list(MONTHS).index(found[1]) + 1 < today.month)
+        return f"{ticker[:-2]}{MONTHS[found[1]]}{year % 100:02d}.{contract['exchange']}"
+    import yfinance as yf
+    try:
+        return yf.Ticker(ticker).info.get("underlyingSymbol")      # Brent's name leaves the month out. Yahoo sometimes refuses this request
+    except Exception:
+        return None
+
+
+def contract_closes(ticker: str, contract: dict) -> tuple[str, pd.Series] | None:
+    """The exact contract's name and daily closes. None unless its price matches, so a wrong guess can't get through."""
+    exact = contract_ticker(ticker, contract)
+    if not exact:
+        return None
+    closes = yahoo([exact], "3mo")
+    if closes.empty or abs(closes.iloc[:, 0].dropna().iloc[-1] / contract["price"] - 1) > 0.005:
+        return None
+    return exact, closes.iloc[:, 0].dropna()
 
 
 def fred(series: list[str], start: str = "2005-01-01") -> pd.DataFrame:
@@ -137,12 +212,15 @@ def price_history(period: str = "2y") -> tuple[pd.DataFrame, dict[str, str]]:
     return frame[order].sort_index(), source
 
 
-def snapshot(prices: pd.DataFrame, today: date | None = None) -> pd.DataFrame:
+def snapshot(prices: pd.DataFrame, today: date | None = None, contracts: dict | None = None) -> pd.DataFrame:
     """Last price, daily move and how unusual that move is, per instrument.
 
     z is today's move divided by the standard deviation of the previous 60 daily
     moves, so 2 means twice a normal day whatever the market. If a day is missing,
     `days` says how many days the move covers and z allows for it.
+
+    contracts has what futures_day found for each future, or None where it found nothing. Their move is measured on one contract.
+    `switched` is True on the day Yahoo changed contract, and `unsure` when that couldn't be checked.
     """
     today = pd.Timestamp(today or date.today())
     rows = []
@@ -152,14 +230,21 @@ def snapshot(prices: pd.DataFrame, today: date | None = None) -> pd.DataFrame:
             continue
         moves = s.pct_change().dropna()
         usual = moves.iloc[-61:-1].std() if len(moves) > 20 else np.nan
-        change = moves.iloc[-1]
+        change, before, switched, unsure = moves.iloc[-1], s.iloc[-2], False, False
+        if contracts and name in contracts:
+            same = close_before(s.iloc[-1], s.index[-1], contracts[name])
+            unsure = same is None
+            if same:
+                switched = bool(abs(same / before - 1) > 0.0005)
+                change, before = s.iloc[-1] / same - 1, same
         age = len(pd.bdate_range(s.index[-1], today)) - 1
-        span = max(len(pd.bdate_range(s.index[-2], s.index[-1])) - 1, 1)  # more than 1 if a day is missing
+        span = 1 if switched else max(len(pd.bdate_range(s.index[-2], s.index[-1])) - 1, 1)  # more than 1 if a day is missing
         rows.append({"name": name, "last": s.iloc[-1], "change": change * 100,
                      "z": change / (usual * np.sqrt(span)) if usual and usual > 0 else np.nan,
-                     "days": span, "date": s.index[-1], "stale": age > 3})
+                     "days": span, "date": s.index[-1], "stale": age > 3, "before": before,
+                     "switched": switched, "unsure": unsure})
     return pd.DataFrame(rows).set_index("name") if rows else pd.DataFrame(
-        columns=["last", "change", "z", "days", "date", "stale"])
+        columns=["last", "change", "z", "days", "date", "stale", "before", "switched", "unsure"])
 
 
 # ── Yields ─────────────────────────────────────────────────────────────────

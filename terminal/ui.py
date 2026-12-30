@@ -252,14 +252,14 @@ def spark(values: list[float], w: int = 92, h: int = 18) -> str:
 
 def market_table(prices: pd.DataFrame, snap: pd.DataFrame, names: list[str], sources: dict, key: str = "markets"):
     """Every market on one row, grouped, with how unusual the move is. Tapping a row opens that market's page."""
-    names, body, group = [n for n in names if n in snap.index], "", None
+    wanted, names, body, group = names, [n for n in names if n in snap.index], "", None
     marks = set()
     for n in names:
         i, d = BY_NAME[n], snap.loc[n]
         if i.group != group:
             group = i.group
             body += f"<tr class='g'><td colspan='6'>{group}</td></tr>"
-        mark = f" ({d['date']:%d %b})" if d["stale"] else "*" if d["days"] > 1 else ""
+        mark = f" ({d['date']:%d %b})" if d["stale"] else "†" if d["switched"] else "‡" if d["unsure"] else "*" if d["days"] > 1 else ""
         marks.add(mark)
         change, z = round(d["change"], 2) + 0.0, round(d["z"], 1) + 0.0
         bold = " style='font-weight:600'" if abs(z) >= 2 else " class='quiet'"
@@ -274,7 +274,11 @@ def market_table(prices: pd.DataFrame, snap: pd.DataFrame, names: list[str], sou
         open_market(picked)
     source("Tap a market to open it. Std devs: the day's move divided by a normal day's move over the last 60. Bold is 2 or more."
            + (" * covers more than one day, because a close is missing." if "*" in marks else "")
+           + (" † moved on to its next delivery month, so the day's move compares that contract with itself. Yesterday's close was a different one." if "†" in marks else "")
+           + (" ‡ couldn't be checked for a change of contract, so its move may not be a real one." if "‡" in marks else "")
            + f" {' and '.join(sorted(set(sources.values())))}, delayed.")
+    if gone := [n for n in wanted if n not in snap.index]:
+        source(f"Not loading right now: {', '.join(gone)}.")
 
 
 def open_market(name: str):

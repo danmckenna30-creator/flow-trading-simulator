@@ -629,13 +629,15 @@ Sell half and take profit, Dan's ideas, 25 December 2026, practice game only:
   been about half the pot.
 - Costs: the fee he picks on every order, 0.05% each way, and 3% a year of the position's size for holding it. The 3% is a guess.
 - It trades in real time, because Dan wanted it like real life. An order goes through at the first price published after it, from 5-minute
-  bars. The feed is about ten minutes behind, so an order waits for the feed to reach it and nobody can use a price already gone. If the
+  bars. The feed is about ten minutes behind for shares and can be over an hour behind for US futures, so an order waits for the feed to reach it and nobody can use a price already gone. If the
   market is shut it goes through when it opens.
 - The signal and the take profit are still judged on daily closes, like the practice game. Their orders go in at 11pm UTC that day.
-- Order prices are saved once known, because 5-minute prices only go back 5 days and hourly ones 60. If nobody opens the page for longer
+- Order prices are saved once known, because the 5-minute prices it loads only go back 10 days and hourly ones 60. If nobody opens the page for longer
   than that, the next daily close is used. Everything else is worked out again from published prices.
 - Known problem: the jump when Yahoo moves to the next futures contract counts as profit or loss here. Both accounts get it. Real contracts
   also come in fixed sizes, often far bigger than these.
+- A take profit in a future also has to be there on the prices through the day, not just the daily close (30 December 2026). The two can
+  be different delivery months for a few days, which could close a losing trade as if it had hit its target. Exits already made stay.
 
 Equities and bonds, Dan's idea, 27 December 2026. Written before seeing any result:
 

@@ -75,6 +75,8 @@ def show():
     if paper.locked(account):
         running(account, markets, now)
     else:
+        if gone := sorted(set(paper.tickers(draft())) - set(markets)):
+            ui.source(f"Not loading right now: {', '.join(gone)}.")
         setup(markets)
     scroll()
 
@@ -317,9 +319,7 @@ def overview(account: dict, r: dict, markets: dict, readings: dict):
     ui.strip([("The rule", gain(made)[0], "as it is", ui.tone(round(made, 2))), ("With the recheck", gain(r["checked"])[0], f"{r['stopped']} trade{'' if r['stopped'] == 1 else 's'} left or skipped", ui.tone(round(r["checked"], 2)))])
     if r["stopped"] < ENOUGH_STOPPED:
         ui.source(f"Too early to tell. It needs to have changed at least {ENOUGH_STOPPED} trades before this means much.")
-    newest = max(x.marks().index[-1] for x in markets.values())
-    ui.source(f"Newest price: {newest.tz_convert('Europe/London'):%A %d %B, %H:%M}. " + ("Updates every minute while this page is open, about ten minutes behind the market."
-              if clock() - newest < pd.Timedelta(hours=1) else "The markets look shut right now. Most open late on Sunday evening and close on Friday evening, UK time."))
+    ui.source(price_times(markets, clock()))
 
     past()
     target = account["target"]
@@ -467,7 +467,8 @@ def market_page(ticker: str, account: dict, r: dict | None, markets: dict, readi
     in_index = listed["index"] if listed else ""
     price = market.marks()
     last, before = float(price.iloc[-1]), market.daily[market.daily.index < price.index[-1].tz_localize(None).normalize()]
-    day = (last / float(before.iloc[-1]) - 1) * 100
+    same = live.close_before(ticker, last, price.index[-1])                     # so a new delivery month isn't compared with the old one
+    day = (last / (same or float(before.iloc[-1])) - 1) * 100
     ui.title(name, ONE[paper.kind_of(name)] if ticker.endswith("=F") else ticker + (f", in the {in_index}" if in_index else ""), f"{last:,.2f}", f"{day:+.2f}% on the day", ui.tone(round(day, 2)))
     company = not (ticker in paper.MARKETS.values() and not listed)                 # indexes, funds and futures don't have profit forecasts
     forecast = (listed.get("forecast") if listed else live.forecast(ticker)) if company else None
@@ -518,6 +519,22 @@ def summary(r: dict, backed: str | None) -> tuple[str, bool]:
     return f"The rule says {way}, and the move is still going strong" + (", and analysts back it." if backed == analysts.BACKED else "."), True
 
 
+def price_times(markets: dict, now: pd.Timestamp) -> str:
+    """How old the prices are, for each kind, because futures arrive much later than shares."""
+    groups = {}
+    for name, x in markets.items():
+        kind = "US futures" if paper.MARKETS.get(name, "").endswith("=F") else "shares and funds"
+        groups.setdefault(kind, []).append(x.marks().index[-1])
+    def said(at):
+        at, today = at.tz_convert("Europe/London"), now.tz_convert("Europe/London")
+        return f"{at:%H:%M}" if at.date() == today.date() else f"{at:%A %d %B at %H:%M}"
+
+    text = "Newest prices, UK time: " + ", ".join(f"{kind} {said(max(at))}" for kind, at in groups.items()) + ". "
+    if now - max(max(at) for at in groups.values()) > pd.Timedelta(hours=3):          # futures can be over an hour late, and stop for an hour a day
+        return text + "The markets look shut right now. Most open late on Sunday evening and close on Friday evening, UK time."
+    return text + "This page checks every minute. Shares are usually about ten minutes behind, but Yahoo can be over an hour late with futures. Each market's own page shows its time."
+
+
 def price_chart(market: paper.Market, signals: list[dict], mine: list[dict]):
     spans = {"3 months": 63, "1 year": 252, "5 years": 1260, "All": len(market.daily)}
     if "paper_span" not in S and "paper_span_kept" not in S:
@@ -537,6 +554,7 @@ def price_chart(market: paper.Market, signals: list[dict], mine: list[dict]):
         if points:
             fig.add_scatter(x=[local(p[0]) for p in points], y=[p[1] for p in points], name=label, mode="markers", marker=dict(symbol=shape, size=10, color=ui.BLUE), hovertemplate="%{x|%d %b %Y}")
     ui.chart(fig, 270, legend=len(fig.data) > 1, key="paper_price")
+    ui.source(f"Newest price: {now.index[-1].tz_convert('Europe/London'):%A %d %B, %H:%M}, UK time.")
 
 
 def ago(days: int) -> str:

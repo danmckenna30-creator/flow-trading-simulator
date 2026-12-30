@@ -6,7 +6,7 @@ import streamlit as st
 from terminal import feeds, live, signals, store, ui
 
 prices, _ = live.prices()
-snap = feeds.snapshot(prices)
+snap = live.snapshot(prices)
 score, parts = signals.risk_score(snap)
 if snap.empty or pd.isna(score):
     ui.page("Risk")

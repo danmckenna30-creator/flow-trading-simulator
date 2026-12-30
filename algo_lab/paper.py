@@ -163,6 +163,22 @@ def value(times: pd.DatetimeIndex, price: np.ndarray, way: float, size: float, f
     return made - costs, costs
 
 
+def could_get(name: str, market: Market, fills: Fills, times: pd.DatetimeIndex, way: float, size: float, fee: float, into: tuple, first: tuple | None, target: float) -> np.ndarray:
+    """Whether a take profit was really there to take at each close. Only futures can fail this.
+
+    Their daily close and their prices through the day can be two different delivery months for a while, and trades are filled
+    from the second. So the profit has to be there on both. One that has already gone through stays as it was.
+    """
+    fine = np.ones(len(times), bool)
+    if not MARKETS.get(name, "").endswith("=F") or market.bars.empty:
+        return fine
+    k = market.bars.index.searchsorted(times) - 1                    # the last price before each close
+    near = (k >= 0) & (times - market.bars.index[np.maximum(k, 0)] < pd.Timedelta(days=1)) & (market.bars.index[np.maximum(k, 0)] >= into[0])
+    made, _ = value(times, market.bars["Close"].to_numpy()[np.maximum(k, 0)], way, size, fee, into, [(1.0, None)] if first is None else [(.5, first), (.5, None)])
+    kept = np.array([f"{name}|{t.isoformat()}" in fills.kept for t in times])
+    return ~near | (made >= target) | kept
+
+
 def trade(name: str, market: Market, fills: Fills, account: dict, way: float, made: pd.Timestamp, leave: pd.Timestamp | None, half: pd.Timestamp | None = None,
           target: float = 0, times: float = 1.0) -> dict:
     """A trade from the order to now. times is how many normal sizes it is. leave is when the order to get out was made, and half when half was sold."""
@@ -182,7 +198,7 @@ def trade(name: str, market: Market, fills: Fills, account: dict, way: float, ma
         closes = closes[closes.index > into[0]]
         if len(closes):
             so_far, _ = value(closes.index, closes.to_numpy(), way, size, fee, into, [(1.0, None)] if first is None else [(.5, first), (.5, None)])
-            hit = np.flatnonzero(so_far >= target)
+            hit = np.flatnonzero((so_far >= target) & could_get(name, market, fills, closes.index, way, size, fee, into, first, target))
             if len(hit) and (leave is None or closes.index[hit[0]] < leave):
                 leave = closes.index[hit[0]]
                 if half is not None and half >= leave:

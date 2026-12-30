@@ -1,6 +1,6 @@
 import streamlit as st
 
-from terminal import feeds, live, signals, ui
+from terminal import live, signals, ui
 from terminal.config import COMMODITIES
 
 prices, source = live.prices()
@@ -9,8 +9,9 @@ if not names:
     ui.page("Commodities")
     st.error("Commodity prices aren't loading from Yahoo Finance. Try again in a few minutes.")
     st.stop()
-snap = feeds.snapshot(prices[names])
-top = snap["z"].abs().idxmax()
+snap = live.snapshot(prices[names])
+sure = snap if snap["unsure"].all() else snap[~snap["unsure"]]
+top = sure["z"].abs().idxmax()
 quarter = prices[names].dropna().tail(63)
 perf = (quarter.iloc[-1] / quarter.iloc[0] - 1) * 100
 ui.page("Commodities", f"{snap['date'].max():%d %B %Y}")
@@ -19,7 +20,7 @@ ui.read(f"The most unusual move is {top.lower()}, {snap.loc[top, 'change']:+.1f}
         f"({perf.min():+.0f}%).")
 left, right = st.columns([11, 9], gap="large")
 with left:
-    ui.market_table(prices, snap, names, {n: source[n] for n in names})
+    ui.market_table(prices, snap, COMMODITIES, {n: source[n] for n in names})
 with right:
     ui.section("Volatility", "Annualised, last 60 trading days")
     vol = prices[names].pct_change(fill_method=None).tail(60).std() * 252 ** 0.5 * 100

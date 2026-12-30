@@ -1,4 +1,5 @@
 """Cached versions of the feeds, shared by every page and visitor."""
+import functools
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import astuple
@@ -7,12 +8,97 @@ import pandas as pd
 import streamlit as st
 
 from . import feeds, flow, flow_lab
-from .config import SECTORS
+from .config import INSTRUMENTS, SECTORS
+
+
+# ── When a download fails ──────────────────────────────────────────────────
+
+@st.cache_resource
+def _last_good() -> dict:
+    return {}
+
+
+@st.cache_resource
+def _failed_at() -> dict:
+    return {}
+
+
+def _or_last_good(kind: str, tickers: list[str], get) -> dict:
+    """What get sends for each ticker. Any it leaves out keep the last data that did arrive, which still carries its true times."""
+    try:
+        got = get()
+        got = {t: got[t].dropna() for t in got if len(got[t].dropna())}
+    except Exception:
+        got = {}
+    kept = _last_good()
+    kept.update({(kind, t): x for t, x in got.items()})
+    kept["failed"] = (kept.get("failed", set()) | {(kind, t) for t in tickers}) - {(kind, t) for t in got}
+    return {t: kept[kind, t] for t in tickers if (kind, t) in kept}
+
+
+def _all_arrived(kind: str, tickers: list[str]) -> bool:
+    """Whether the last try for these got every one, so nothing is running on older data."""
+    return not {(kind, t) for t in tickers} & _last_good().get("failed", set())
+
+
+def _again(good, wait: int = 300):
+    """Keep a good answer for as long as usual, but ask again after a few minutes if it came back with something missing."""
+    def wrap(cached):
+        @functools.wraps(cached)
+        def run(*args):
+            got, key, tried = cached(*args), (cached.__name__, repr(args)), _failed_at()
+            if good(got, *args):
+                tried.pop(key, None)
+            elif time.time() - tried.setdefault(key, time.time()) > wait:
+                cached.clear(*args)
+                got, tried[key] = cached(*args), time.time()
+            return got
+        run.clear = cached.clear
+        return run
+    return wrap
+
+
+# ── Prices and rates ───────────────────────────────────────────────────────
+
+EARLIER = "an earlier download"
 
 
 @st.cache_data(ttl=600, show_spinner=False)
 def _prices():
-    return feeds.price_history()
+    """Every front page market. One that didn't arrive this time keeps its last good prices, and its source says so."""
+    frame, source = feeds.price_history()
+    kept, wanted = _last_good(), [i.name for i in INSTRUMENTS]
+    kept.update({("front", n): frame[n].dropna() for n in frame if frame[n].notna().any()})
+    old = {n: kept["front", n] for n in wanted if ("front", n) in kept and (n not in frame or frame[n].isna().all())}
+    if old:
+        frame = pd.concat([frame.drop(columns=[n for n in old if n in frame]), pd.DataFrame(old)], axis=1).sort_index()
+        frame, source = frame[[n for n in wanted if n in frame]], source | {n: EARLIER for n in old}
+    return frame, source
+
+
+@_again(lambda got, tickers: len(got) == len(tickers), 120)
+@st.cache_data(ttl=600, show_spinner=False)
+def futures_day(tickers: list[str]) -> dict:
+    return feeds.futures_day(tickers)
+
+
+def contracts() -> dict:
+    """The contract behind each future on the front page, by market name. None where it couldn't be found."""
+    futures = {i.name: i.ticker for i in INSTRUMENTS if i.ticker.endswith("=F")}
+    found = futures_day(list(futures.values()))
+    return {name: found.get(t) for name, t in futures.items()}
+
+
+def close_before(ticker: str, last: float, at: pd.Timestamp) -> float | None:
+    """The close before this price in the same contract. None if it isn't a future or can't be checked."""
+    if not ticker.endswith("=F"):
+        return None
+    return feeds.close_before(last, at.tz_convert("America/New_York").tz_localize(None).normalize(), futures_day([ticker]).get(ticker))
+
+
+def snapshot(prices: pd.DataFrame) -> pd.DataFrame:
+    """feeds.snapshot, with each future's move measured on one contract."""
+    return feeds.snapshot(prices, contracts=contracts())
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
@@ -52,16 +138,18 @@ def auction_inputs():
     return feeds.fed_funds(latest=True), feeds.auction_calendar()["date"]
 
 
+@_again(lambda got, markets: len(got) == len(markets) and _all_arrived("daily", [t for _, t in markets.values()]))
 @st.cache_data(ttl=6 * 3600, show_spinner="Loading commodity prices and fund positions")
 def commodity_history(markets: dict):
     """Every price and weekly fund position for each market. A market with either one missing is left out."""
     with ThreadPoolExecutor(8) as pool:
         frame = pool.submit(feeds.yahoo, [t for _, t in markets.values()], "max")
         funds = {m: pool.submit(feeds.speculators, code) for m, (code, _) in markets.items()}
-    prices = frame.result() if frame.exception() is None else {}
-    return {m: (prices[t].dropna(), funds[m].result()) for m, (_, t) in markets.items() if t in prices and funds[m].exception() is None}
+    prices = _or_last_good("daily", [t for _, t in markets.values()], frame.result)
+    return {m: (prices[t], funds[m].result()) for m, (_, t) in markets.items() if t in prices and funds[m].exception() is None}
 
 
+@_again(lambda got: "history" in got)
 @st.cache_resource(ttl=6 * 3600, show_spinner="Loading the lab")
 def lab_data() -> dict:
     """Everything the lab's backtests need. The commodity ideas are left out if their prices don't load."""
@@ -77,16 +165,20 @@ def lab_data() -> dict:
     return data
 
 
+def _all_typed(got) -> bool:
+    from algo_lab import ask
+    return {m.name for m in ask.MARKETS} <= set(got[0]) and _all_arrived("daily", [m.ticker for m in ask.MARKETS if m.ticker])
+
+
+@_again(_all_typed)
 @st.cache_resource(ttl=6 * 3600, show_spinner="Loading prices for the lab")
 def ask_data() -> tuple[dict, dict]:
     """Every market you can type into the lab, and the dates of everything on the calendar."""
     from algo_lab import ask, lab
     curves = {"treasuries": feeds.treasury_history(), "gilts": feeds.gilt_history()}
     series = {m.name: curves[m.curve[0]][m.curve[1]].dropna() for m in ask.MARKETS if m.bond}
-    try:
-        prices = feeds.yahoo([m.ticker for m in ask.MARKETS if m.ticker], "max")
-    except Exception:
-        prices = {}
+    wanted = [m.ticker for m in ask.MARKETS if m.ticker]
+    prices = _or_last_good("daily", wanted, lambda: feeds.yahoo(wanted, "max"))
     series |= {m.name: prices[m.ticker].where(lambda x: x > 0).dropna() for m in ask.MARKETS if m.ticker and m.ticker in prices}
     return series, ask.events_from(feeds.news_dates(), {b: feeds.us_auctions(b) for b in lab.BOND_YEARS})
 
@@ -98,6 +190,7 @@ def calendar() -> dict:
     return ask.events_from(feeds.news_dates(), {b: feeds.us_auctions(b) for b in lab.BOND_YEARS})
 
 
+@_again(lambda got, key: "missing" not in got)
 @st.cache_resource(ttl=6 * 3600, show_spinner="Running the backtests", max_entries=200)
 def adapted(key: str) -> dict:
     """A changed version of a test next to the original. missing names any prices that didn't load."""
@@ -142,30 +235,20 @@ def followed(idea: str, key: str, since: str) -> dict:
     return adapt_run.follow(version, data, series, dates, pd.Timestamp(since))
 
 
-@st.cache_resource
-def _last_good() -> dict:
-    return {}
-
-
-def _or_last_good(name: str, get):
-    """If a download fails, use the last one that worked. It still carries its true times."""
-    try:
-        got = get()
-    except Exception:
-        got = {}
-    if len(got):
-        _last_good()[name] = got
-    return _last_good().get(name, {})
-
-
+@_again(lambda got, tickers: _all_arrived("daily", tickers) and _all_arrived("hourly", tickers))
 @st.cache_data(ttl=3600, show_spinner="Loading prices")
 def _paper_history(tickers: list[str]):
-    return (_or_last_good(f"daily {tickers}", lambda: feeds.yahoo(tickers, "max")), _or_last_good(f"hourly {tickers}", lambda: feeds.intraday(tickers, "60d", "1h")))
+    return (_or_last_good("daily", tickers, lambda: feeds.yahoo(tickers, "max")), _or_last_good("hourly", tickers, lambda: feeds.intraday(tickers, "60d", "1h")))
 
 
 @st.cache_data(ttl=55, show_spinner=False)
 def _paper_now(tickers: list[str]):
-    return _or_last_good(f"minutes {tickers}", lambda: feeds.intraday(tickers, "5d", "5m"))
+    return _or_last_good("minutes", tickers, lambda: feeds.intraday(tickers, "10d", "5m"))      # five days gets nothing for US futures
+
+
+def _one_line(long: pd.DataFrame, short: pd.DataFrame) -> pd.DataFrame:
+    """Hourly prices, with five-minute ones wherever there are any. If the five-minute ones stopped arriving, the hourly ones carry on after them."""
+    return pd.concat([long[long.index < short.index[0]], short, long[long.index > short.index[-1]]]) if len(short) else long
 
 
 @st.cache_data(ttl=600, show_spinner=False)
@@ -222,8 +305,7 @@ def paper_markets(markets: dict, now: pd.Timestamp) -> dict:
         if t not in daily or daily[t].count() < 3:             # enough to show. paper.Market says if it's too new for the rule
             continue
         long, short = (x[t] if t in x else nothing for x in (hourly, minutes))
-        bars = pd.concat([long[long.index < short.index[0]], short]) if len(short) else long
-        out[name] = paper.Market.at(daily[t], bars, now)
+        out[name] = paper.Market.at(daily[t], _one_line(long, short), now)
     return out
 
 
@@ -262,8 +344,8 @@ def everything():
     """Prices and rates together, fetched side by side on a cold start."""
     from streamlit.runtime.scriptrunner import add_script_run_ctx, get_script_run_ctx
     ctx = get_script_run_ctx()
-    with st.spinner("Loading markets"), ThreadPoolExecutor(2, initializer=lambda: add_script_run_ctx(None, ctx)) as pool:
-        a, b = pool.submit(_prices), pool.submit(_fresh_rates)
+    with st.spinner("Loading markets"), ThreadPoolExecutor(3, initializer=lambda: add_script_run_ctx(None, ctx)) as pool:
+        a, b, _ = pool.submit(_prices), pool.submit(_fresh_rates), pool.submit(contracts)       # contracts is kept for the pages to use
         (frame, source), r = a.result(), b.result()
     return frame, source, r["gilt_curve"], r["us_curve"], r["sonia_forwards"], r["sonia"]
 
@@ -283,8 +365,21 @@ def market_history(ticker: str) -> pd.Series:
 
 @st.cache_data(ttl=120, show_spinner="Loading prices", max_entries=80)
 def _market_minutes(ticker: str, every: str) -> pd.Series:
-    # 7d and not 5d, because Yahoo sometimes sends nothing for futures when it's asked for five days
-    return feeds.intraday([ticker], "1mo" if every == "1h" else "7d", every)[ticker]["Close"]
+    return feeds.intraday([ticker], "1mo" if every == "1h" else "10d", every)[ticker]["Close"]
+
+
+@st.cache_data(ttl=3600, show_spinner=False, max_entries=40)
+def _exact_contract(ticker: str, name: str, _contract: dict):
+    return feeds.contract_closes(ticker, _contract)
+
+
+def exact_contract(ticker: str) -> tuple[str, pd.Series] | None:
+    """The delivery month a future is on now: its own ticker and its daily closes. None if it isn't a future or can't be matched."""
+    contract = futures_day([ticker]).get(ticker) if ticker.endswith("=F") else None
+    try:
+        return _exact_contract(ticker, contract["name"], contract) if contract else None
+    except Exception:
+        return None
 
 
 def market_minutes(ticker: str, every: str) -> pd.Series:
@@ -322,5 +417,5 @@ def bars(ticker: str, start: str):
 
 @st.cache_data(ttl=300, show_spinner=False)
 def last_price(ticker: str):
-    frame = feeds.yahoo([ticker], "5d")
+    frame = feeds.yahoo([ticker], "1mo")
     return None if frame.empty else float(frame.iloc[:, 0].dropna().iloc[-1])

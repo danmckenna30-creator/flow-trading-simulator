@@ -1,17 +1,17 @@
 import pandas as pd
 import streamlit as st
 
-from terminal import ai, feeds, live, news, signals, store, ui
+from terminal import ai, live, news, signals, store, ui
 from terminal.config import INSTRUMENTS
 
 prices, source, uk, us, forwards, sonia = live.everything()
-snap = feeds.snapshot(prices)
+snap = live.snapshot(prices)
 ui.page("Macro Finance Terminal", f"{pd.Timestamp.now(tz='Europe/London'):%A %d %B %Y}")
 
 # Today in plain words, built only from the data below it.
 said = []
 if not snap.empty:
-    big = snap[(snap["z"].abs() >= 1.5) & ~snap["stale"]].sort_values("z", key=abs, ascending=False).head(3)
+    big = snap[(snap["z"].abs() >= 1.5) & ~snap["stale"] & ~snap["unsure"]].sort_values("z", key=abs, ascending=False).head(3)
     if len(big):
         moves = [f"{n[0].lower() + n[1:] if n.split()[0] in ('Natural', 'Gold', 'Silver', 'Copper', 'Corn', 'Wheat') else n} "
                  f"({big.loc[n, 'change']:+.1f}%)" for n in big.index]

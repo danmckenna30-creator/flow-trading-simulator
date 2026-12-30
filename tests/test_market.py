@@ -105,7 +105,7 @@ def test_every_time_frame_works_with_and_without_prices_through_the_day(span, wo
 
 def test_a_market_that_wont_load_says_so_and_a_bad_address_opens_the_first(world):
     assert "S&amp;P 500" in text(visit("<script>"))
-    live._market_history.clear(), live._prices.clear()
+    live._market_history.clear(), live._prices.clear(), live._last_good.clear()        # nothing kept from before either
     world.patch.setattr(feeds, "yahoo", lambda *a: pd.DataFrame())
     world.patch.setattr(feeds, "price_history", lambda *a: (pd.DataFrame(), {}))
     app = visit("gold")
