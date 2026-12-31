@@ -55,7 +55,7 @@ def test_every_market_has_an_address_and_words():
     words = json.loads((ROOT / "data" / "markets.json").read_text(encoding="utf-8"))
     assert set(words) == set(BY_NAME) and len(BY_SLUG) == len(INSTRUMENTS) and BY_NAME["S&P 500"].slug == "s-and-p-500"
     assert all(re.fullmatch(r"[a-z0-9-]+", s) for s in BY_SLUG)
-    assert all(w["what"] and w["about"] and w["desk"] and len(w["drivers"]) == 3 and w["words"] for w in words.values())
+    assert all(w["what"] and w["about"] and w["desk"] and len(w["drivers"]) == 3 for w in words.values())
 
 
 @pytest.fixture

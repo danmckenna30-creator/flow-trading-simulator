@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-from terminal import detail, feeds, live, store, ui
+from terminal import detail, feeds, live, ui
 from terminal.config import BY_NAME, BY_SLUG, INSTRUMENTS
 
 S = st.session_state
@@ -133,9 +133,3 @@ with right:
         ui.chart(ui.lines((held[held.index >= held.index[-1] - pd.DateOffset(years=5)] * 100).to_frame("Speculators"), [ui.ORANGE], fmt="+.1f", suffix="%"), 220, legend=False, key="market_held")
         ui.source(f"US regulator (CFTC), positions on {held.index[-1]:%d %B %Y}. That's higher than {(held.tail(260) < held.iloc[-1]).mean():.0%} of weeks in five years. "
                   "When nearly everyone is on one side, there are fewer people left to push it further.")
-    else:
-        ui.section("Headlines")
-        ui.headlines(detail.headlines(store.load_news(), words["words"]).head(6))
-if held is not None:
-    ui.section("Headlines")
-    ui.headlines(detail.headlines(store.load_news(), words["words"]).head(6))

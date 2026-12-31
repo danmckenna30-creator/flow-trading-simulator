@@ -1,7 +1,7 @@
 import pandas as pd
 import streamlit as st
 
-from terminal import ai, live, news, signals, store, ui
+from terminal import live, morning_box, signals, ui
 from terminal.config import INSTRUMENTS
 
 prices, source, uk, us, forwards, sonia = live.everything()
@@ -39,31 +39,10 @@ with right:
     ui.chart(ui.lines(slopes, fmt=".0f", suffix="bp"), 230, key="slopes")
     ui.source(f"Bank of England, Federal Reserve. To {slopes.index[-1]:%d %B}, the last day both were published.")
 
-# Headlines
-if news.due():
-    with st.spinner("Checking for new headlines"):
-        news.refresh()
-frame, analysis = store.load_news(), store.load_analysis()
-left, right = st.columns([11, 9], gap="large")
-with left:
-    ui.section("Headlines", "Last 24 hours, macro and markets")
-    if frame.empty:
-        checked = store.last_checked()
-        ui.source(("No market headlines in the last 24 hours."
-                   + (f" Last checked {checked.tz_convert('Europe/London'):%d %b, %H:%M}." if checked is not None else ""))
-                  if store.available() else "Headlines need a Google Sheets key and a GNews key. The README explains how.")
-    else:
-        everything = st.toggle(f"Show all {len(frame)}", key="all_news") if len(frame) > 8 else False
-        ui.headlines(frame if everything else frame.head(8))
+# The news
+left, right = st.columns([11, 9], gap="large") if morning_box.signed_in() else (None, st.container())
+if left:
+    with left:
+        morning_box.show()
 with right:
-    fresh = analysis and pd.notna(analysis.get("saved_at")) and \
-        pd.Timestamp.now(tz="UTC") - analysis["saved_at"] < pd.Timedelta(hours=24)
-    ui.section("Brief", f"Written by AI from the headlines, {analysis['saved_at'].tz_convert('Europe/London'):%d %b, %H:%M}"
-               if fresh else "")
-    if fresh:
-        st.markdown(str(analysis.get("summary", "")).replace("$", "\\$"))
-        points = [str(x).replace("$", "\\$") for x in list(analysis.get("key_points") or [])[:4]]
-        st.markdown("\n".join(f"- {x}" for x in points))
-    else:
-        ui.source("There haven't been enough fresh headlines in the last 24 hours to write one."
-                  if store.available() and ai.ready() else "The brief needs an OpenAI key.")
+    morning_box.listen()

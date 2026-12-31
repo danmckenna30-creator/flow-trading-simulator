@@ -14,7 +14,6 @@ def test_headline_words_match_whole_words_only():
     assert signals.themes(["Minister said rain delayed the train to Ukraine"]) == {}
     assert "ai_hype" in signals.themes(["AI spending lifts chip stocks"])
     assert "inflation" not in signals.themes(["Federation confectionery sales"])
-    assert signals.topic("Fed holds rates") == "policy"
 
 
 def test_correlation_uses_returns_not_levels():

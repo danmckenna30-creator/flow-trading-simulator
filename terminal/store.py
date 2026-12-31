@@ -1,4 +1,4 @@
-"""Google Sheets storage: headlines, the latest AI read, and signed-in users' data.
+"""Google Sheets storage: the morning brief and signed-in users' data.
 
 Uses the same sheet and tabs as version 1, so saved ideas and scores carry over.
 Without credentials every function quietly does nothing, so the app runs locally.
@@ -9,17 +9,14 @@ import json
 import logging
 import os
 import tomllib
-from datetime import datetime, timedelta, timezone
 
 import pandas as pd
 import streamlit as st
 
-from . import signals
 
 log = logging.getLogger(__name__)
 SHEET = "MacroNewsData"
 SCOPES = ["https://www.googleapis.com/auth/spreadsheets", "https://www.googleapis.com/auth/drive"]
-NEWS_COLUMNS = ["id", "date", "source", "headline", "sentiment", "relevance", "topic", "escalate", "url"]
 
 
 def _key(text: str) -> dict | None:
@@ -74,88 +71,63 @@ def _safely(what: str, action, default=None):
         return default
 
 
-# ── Headlines ──────────────────────────────────────────────────────────────
-
-@st.cache_data(ttl=60, show_spinner=False)
-def load_news() -> pd.DataFrame:
-    """Market headlines from the last 24 hours. Anything off topic stays in the sheet but isn't shown."""
-    records = _safely("load news", lambda: _tab("news", NEWS_COLUMNS).get_all_records(), [])
-    frame = pd.DataFrame(records, columns=NEWS_COLUMNS if not records else None)
-    if frame.empty:
-        return frame
-    frame["date"] = pd.to_datetime(frame["date"], utc=True, errors="coerce")
-    frame["sentiment"] = pd.to_numeric(frame["sentiment"], errors="coerce")
-    frame["relevance"] = [signals.relevance(h) for h in frame["headline"]]
-    recent = frame["date"] >= datetime.now(timezone.utc) - timedelta(hours=24)
-    return frame[recent & (frame["relevance"] > 0)].sort_values("date", ascending=False).reset_index(drop=True)
-
-
-def save_news(rows: list[dict]) -> None:
-    """Add headlines, keep a permanent copy, and trim the live tab to 24 hours.
-
-    The archive is what makes a news strategy testable later: version 1 deleted
-    everything after a day.
-    """
-    def action():
-        tab = _tab("news", NEWS_COLUMNS)
-        records = tab.get_all_records()
-        known = {str(r["id"]) for r in records}
-        fresh = [[str(r.get(c, "")) for c in NEWS_COLUMNS] for r in rows if str(r["id"]) not in known]
-        if fresh:
-            _tab("news_archive", NEWS_COLUMNS).append_rows(fresh, value_input_option="RAW")
-        cutoff = pd.Timestamp.now(tz="UTC") - pd.Timedelta(hours=24)
-        keep = [[str(r.get(c, "")) for c in NEWS_COLUMNS] for r in records
-                if not pd.to_datetime(r["date"], utc=True, errors="coerce") < cutoff]
-        tab.clear()
-        tab.append_rows([NEWS_COLUMNS] + keep + fresh, value_input_option="RAW")
-        load_news.clear()
-    if rows:
-        _safely("save news", action)
-
-
 # ── Small key-value tabs ───────────────────────────────────────────────────
 
 def _read_pairs(name: str) -> dict:
     return _safely(f"read {name}", lambda: {r["key"]: r["value"] for r in _tab(name, ["key", "value"]).get_all_records()}, {})
 
 
+def _write_pair(name: str, key: str, value: str) -> bool:
+    def action():
+        tab = _tab(name, ["key", "value"])
+        for i, r in enumerate(tab.get_all_records(), start=2):
+            if r["key"] == key:
+                tab.update_cell(i, 2, value)
+                return True
+        tab.append_row([key, value])
+        return True
+    return _safely(f"write {name}", action, False)
+
+
+# ── The morning brief ──────────────────────────────────────────────────────
+
 @st.cache_data(ttl=60, show_spinner=False)
-def load_analysis() -> dict | None:
-    """The last AI read of the headlines, with when it was made."""
-    pairs = _read_pairs("gpt_analysis")
+def load_morning() -> dict | None:
     try:
-        return {**json.loads(pairs["gpt_analysis"]), "saved_at": pd.to_datetime(pairs.get("saved_at"), utc=True)}
+        return json.loads(_read_pairs("morning")["brief"])
     except Exception:
         return None
 
 
-def save_analysis(analysis: dict) -> None:
+def save_morning(brief: dict) -> bool:
+    """Save the latest, and keep every one with the time it was made, so it could be tested later. True if it was saved."""
+    text = json.dumps(brief)
+    done = _write_pair("morning", "brief", text)
+    _safely("keep the brief", lambda: _tab("morning_archive", ["day", "made", "brief"]).append_row([brief["day"], brief["made"], text]))
+    load_morning.clear()
+    return done
+
+
+def morning_tries(day: pd.Timestamp) -> int | None:
+    """How many times today's has been asked for. None if the sheet can't be read, so nothing is spent on a guess."""
     def action():
-        tab = _tab("gpt_analysis", ["key", "value"])
-        tab.clear()
-        tab.append_rows([["key", "value"], ["gpt_analysis", json.dumps(analysis)],
-                         ["saved_at", str(pd.Timestamp.now(tz="UTC"))]])
-        load_analysis.clear()
-    _safely("save analysis", action)
+        kept = {r["key"]: r["value"] for r in _tab("morning", ["key", "value"]).get_all_records()}
+        when, _, count = str(kept.get("tries", "")).partition("|")
+        return int(count) if when == day.date().isoformat() else 0
+    return _safely("read the tries", action)
 
 
-@st.cache_data(ttl=60, show_spinner=False)
-def last_checked() -> pd.Timestamp | None:
-    value = pd.to_datetime(_read_pairs("app_status").get("last_checked"), utc=True, errors="coerce")
-    return None if pd.isna(value) else value
+@st.cache_data(ttl=300, show_spinner=False)
+def tries_seen(day: pd.Timestamp) -> int:
+    """The same, kept for a few minutes, for deciding whether to show a button."""
+    tries = morning_tries(day)
+    return 99 if tries is None else tries
 
 
-def save_last_checked() -> None:
-    def action():
-        tab = _tab("app_status", ["key", "value"])
-        keys = [r["key"] for r in tab.get_all_records()]
-        now = str(pd.Timestamp.now(tz="UTC"))
-        if "last_checked" in keys:
-            tab.update_cell(keys.index("last_checked") + 2, 2, now)
-        else:
-            tab.append_row(["last_checked", now])
-        last_checked.clear()
-    _safely("save status", action)
+def count_morning_try(day: pd.Timestamp) -> bool:
+    tries = morning_tries(day)
+    tries_seen.clear()
+    return tries is not None and _write_pair("morning", "tries", f"{day.date().isoformat()}|{tries + 1}")
 
 
 # ── Signed-in users ────────────────────────────────────────────────────────

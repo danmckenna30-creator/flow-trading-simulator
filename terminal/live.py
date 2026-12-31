@@ -82,6 +82,16 @@ def futures_day(tickers: list[str]) -> dict:
     return feeds.futures_day(tickers)
 
 
+@_again(lambda got: len(got) == 3)
+@st.cache_data(ttl=1800, show_spinner=False)
+def podcasts() -> dict:
+    """The newest episode of each podcast. One that fails keeps the last one that loaded."""
+    from . import podcasts as shows
+    kept = _last_good()
+    kept["podcasts"] = kept.get("podcasts", {}) | shows.episodes()
+    return kept["podcasts"]
+
+
 def contracts() -> dict:
     """The contract behind each future on the front page, by market name. None where it couldn't be found."""
     futures = {i.name: i.ticker for i in INSTRUMENTS if i.ticker.endswith("=F")}

@@ -7,17 +7,7 @@
    "Company profits, especially from the largest technology names",
    "Growth and jobs data, and what they mean for the Fed"
   ],
-  "desk": "A desk watches how it moves against Treasury yields. When both fall together, the worry is growth. When shares fall and yields rise, the worry is rates.",
-  "words": [
-   "s&p",
-   "s&p 500",
-   "wall street",
-   "us stocks",
-   "stocks",
-   "fed",
-   "federal reserve",
-   "earnings"
-  ]
+  "desk": "A desk watches how it moves against Treasury yields. When both fall together, the worry is growth. When shares fall and yields rise, the worry is rates."
  },
  "NASDAQ 100": {
   "what": "100 of the biggest companies on the Nasdaq exchange, without banks",
@@ -27,17 +17,7 @@
    "Long-term yields, because much of the expected profit is years away",
    "Demand for chips and AI"
   ],
-  "desk": "The gap between this and the S&P 500 is a quick read on whether technology is leading or dragging.",
-  "words": [
-   "nasdaq",
-   "tech stocks",
-   "ai",
-   "chip",
-   "chips",
-   "semiconductor",
-   "semiconductors",
-   "nvidia"
-  ]
+  "desk": "The gap between this and the S&P 500 is a quick read on whether technology is leading or dragging."
  },
  "FTSE 100": {
   "what": "The 100 biggest companies listed in London",
@@ -47,14 +27,7 @@
    "Oil and metal prices, through the energy and mining companies",
    "Global interest rates, through the banks"
   ],
-  "desk": "Good UK news can push it down by lifting the pound. The FTSE 250 is a better read on the UK itself.",
-  "words": [
-   "ftse",
-   "uk stocks",
-   "london stocks",
-   "sterling",
-   "bank of england"
-  ]
+  "desk": "Good UK news can push it down by lifting the pound. The FTSE 250 is a better read on the UK itself."
  },
  "VIX": {
   "what": "How much movement S&P 500 options are pricing for the next 30 days",
@@ -64,13 +37,7 @@
    "Big scheduled events, like Fed meetings and elections",
    "How much shares have actually been moving lately"
   ],
-  "desk": "You can't buy the index itself. Traders use futures and options on it, and those usually cost more than the index when things are calm.",
-  "words": [
-   "vix",
-   "volatility",
-   "stocks",
-   "wall street"
-  ]
+  "desk": "You can't buy the index itself. Traders use futures and options on it, and those usually cost more than the index when things are calm."
  },
  "GBP/USD": {
   "what": "How many dollars one pound buys",
@@ -80,15 +47,7 @@
    "UK inflation, wages and growth data",
    "Mood: the pound tends to fall when investors get nervous"
   ],
-  "desk": "Watch it next to 2-year gilt and Treasury yields. When the pound falls while gilt yields rise, the market is worried about the UK, not pricing higher rates.",
-  "words": [
-   "sterling",
-   "pound",
-   "gbp",
-   "bank of england",
-   "boe",
-   "dollar"
-  ]
+  "desk": "Watch it next to 2-year gilt and Treasury yields. When the pound falls while gilt yields rise, the market is worried about the UK, not pricing higher rates."
  },
  "EUR/USD": {
   "what": "How many dollars one euro buys",
@@ -98,15 +57,7 @@
    "Eurozone growth, especially in Germany",
    "Energy prices, because Europe imports most of its gas and oil"
   ],
-  "desk": "The 2-year German to US yield gap is the first thing to put next to it.",
-  "words": [
-   "euro",
-   "eur",
-   "ecb",
-   "eurozone",
-   "dollar",
-   "germany"
-  ]
+  "desk": "The 2-year German to US yield gap is the first thing to put next to it."
  },
  "USD/JPY": {
   "what": "How many yen one dollar buys",
@@ -116,15 +67,7 @@
    "What the Bank of Japan does with rates",
    "Carry trades being closed in a panic, which sends the yen up fast"
   ],
-  "desk": "Japan's finance ministry has bought yen before when it fell quickly, so traders get wary when officials start talking about the speed of the move.",
-  "words": [
-   "yen",
-   "jpy",
-   "bank of japan",
-   "boj",
-   "japan",
-   "dollar"
-  ]
+  "desk": "Japan's finance ministry has bought yen before when it fell quickly, so traders get wary when officials start talking about the speed of the move."
  },
  "Brent crude": {
   "what": "The world benchmark for oil, in dollars a barrel",
@@ -134,16 +77,7 @@
    "Trouble in the Middle East or on shipping routes",
    "Demand from China and the wider world economy"
   ],
-  "desk": "Desks watch the gap between near and later contracts. Near ones costing more means oil is scarce right now.",
-  "words": [
-   "brent",
-   "oil",
-   "crude",
-   "opec",
-   "opec+",
-   "iran",
-   "hormuz"
-  ]
+  "desk": "Desks watch the gap between near and later contracts. Near ones costing more means oil is scarce right now."
  },
  "WTI crude": {
   "what": "The US benchmark for oil, in dollars a barrel",
@@ -153,15 +87,7 @@
    "How much US shale producers are pumping",
    "The same OPEC+ and demand stories that move Brent"
   ],
-  "desk": "The gap to Brent shows how easily US oil can get to the rest of the world.",
-  "words": [
-   "wti",
-   "oil",
-   "crude",
-   "opec",
-   "opec+",
-   "shale"
-  ]
+  "desk": "The gap to Brent shows how easily US oil can get to the rest of the world."
  },
  "Natural gas": {
   "what": "US gas at Henry Hub, in dollars per million British thermal units",
@@ -171,14 +97,7 @@
    "Weekly US storage figures, out on Thursdays",
    "How much is being shipped abroad as liquefied gas"
   ],
-  "desk": "European gas is a different price with its own drivers. Winter contracts normally cost more than summer ones, so part of any move is just the season.",
-  "words": [
-   "natural gas",
-   "gas prices",
-   "lng",
-   "henry hub",
-   "gas storage"
-  ]
+  "desk": "European gas is a different price with its own drivers. Winter contracts normally cost more than summer ones, so part of any move is just the season."
  },
  "Gold": {
   "what": "Gold futures in New York, in dollars an ounce",
@@ -188,12 +107,7 @@
    "The dollar, because gold is priced in it",
    "Central bank buying, and demand for safety"
   ],
-  "desk": "When gold rises along with real yields, something other than rates is driving it, often central banks or fear.",
-  "words": [
-   "gold",
-   "bullion",
-   "precious metals"
-  ]
+  "desk": "When gold rises along with real yields, something other than rates is driving it, often central banks or fear."
  },
  "Silver": {
   "what": "Silver futures in New York, in dollars an ounce",
@@ -203,12 +117,7 @@
    "Demand from industry, especially solar panels and electronics",
    "Its small market, where big flows push the price a long way"
   ],
-  "desk": "Traders divide the gold price by the silver price. A high number means silver is cheap next to gold.",
-  "words": [
-   "silver",
-   "bullion",
-   "precious metals"
-  ]
+  "desk": "Traders divide the gold price by the silver price. A high number means silver is cheap next to gold."
  },
  "Copper": {
   "what": "Copper futures in New York, in dollars a pound",
@@ -218,12 +127,7 @@
    "Mine problems in Chile and Peru",
    "Grids, data centres and electric cars"
   ],
-  "desk": "New York can trade away from London when tariffs are in play, so check both before reading it as a growth signal.",
-  "words": [
-   "copper",
-   "metals",
-   "china"
-  ]
+  "desk": "New York can trade away from London when tariffs are in play, so check both before reading it as a growth signal."
  },
  "Corn": {
   "what": "Corn futures in Chicago, in US cents a bushel",
@@ -233,16 +137,7 @@
    "The US Department of Agriculture's monthly crop report",
    "Harvests in Brazil and Argentina, and oil through ethanol"
   ],
-  "desk": "Prices often carry extra for weather risk in early summer, which drains away if the crop turns out fine.",
-  "words": [
-   "corn",
-   "grain",
-   "grains",
-   "crop",
-   "crops",
-   "harvest",
-   "drought"
-  ]
+  "desk": "Prices often carry extra for weather risk in early summer, which drains away if the crop turns out fine."
  },
  "Wheat": {
   "what": "Wheat futures in Chicago, in US cents a bushel",
@@ -252,16 +147,6 @@
    "Weather in the US, Europe and Australia",
    "Export bans, which countries bring in to protect their own food supply"
   ],
-  "desk": "It can jump on politics in a way corn usually doesn't, because so much of it is shipped through the Black Sea.",
-  "words": [
-   "wheat",
-   "grain",
-   "grains",
-   "crop",
-   "crops",
-   "harvest",
-   "drought",
-   "black sea"
-  ]
+  "desk": "It can jump on politics in a way corn usually doesn't, because so much of it is shipped through the Black Sea."
  }
 }

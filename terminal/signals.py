@@ -77,27 +77,6 @@ THEMES = {
     "ai_hype": ["ai", "artificial intelligence", "chip", "chips", "semiconductor", "semiconductors", "gpu", "nvidia",
                 "openai", "anthropic"],
 }
-RELEVANT = ["inflation", "rates", "fed", "federal reserve", "fomc", "earnings", "growth", "recession", "jobs", "cpi",
-            "gdp", "yields", "treasury", "treasuries", "payrolls", "retail sales", "bank of england", "boe", "gilt",
-            "gilts", "ftse", "sterling", "pound", "ecb", "eurozone", "bund", "dax", "oil", "opec", "gold", "copper",
-            "sanctions", "tariff", "tariffs", "stocks", "bonds", "dollar", "central bank", "unemployment"]
-# These also turn up in names and everyday stories, such as Sterling, Illinois. Alone they
-# don't make a headline relevant. They need another relevant word, or a word about a move beside them.
-AMBIGUOUS = ["sterling", "pound", "jobs", "growth", "rates", "copper"]
-MOVES = ["rise", "rises", "rose", "fall", "falls", "fell", "slip", "slips", "jump", "jumps", "climb", "climbs", "drop",
-         "drops", "gain", "gains", "slide", "slides", "rally", "rallies", "low", "high", "market", "markets", "traders",
-         "investors", "price", "prices", "economy", "forecast", "forecasts", "euro", "currency"]
-TOPICS = [
-    ("inflation", ["inflation", "cpi", "ppi", "rpi"]),
-    ("policy", ["fed", "fomc", "ecb", "bank of england", "boe", "interest rate", "interest rates", "rate cut",
-                "rate cuts", "rate hike", "rate hikes", "central bank"]),
-    ("geopolitics", ["war", "conflict", "sanctions", "ukraine", "middle east", "nato", "tariff", "tariffs"]),
-    ("energy", ["oil", "energy", "gas", "opec", "brent", "wti"]),
-    ("earnings", ["earnings", "profit", "profits", "revenue", "results", "outlook"]),
-    ("uk", ["uk", "ftse", "sterling", "pound", "gilt", "gilts", "chancellor", "budget"]),
-    ("europe", ["euro", "eurozone", "bund", "dax", "german", "germany", "france"]),
-    ("growth", ["china", "pmi", "manufacturing", "trade", "gdp"]),
-]
 
 
 def mentions(text: str, words: list[str]) -> int:
@@ -107,20 +86,6 @@ def mentions(text: str, words: list[str]) -> int:
     """
     text = str(text).lower()
     return sum(bool(re.search(rf"(?<![\w]){re.escape(w)}(?![\w])", text)) for w in words)
-
-
-def relevance(headline: str) -> int:
-    """How many market words a headline has. Zero means it isn't shown."""
-    count = mentions(headline, RELEVANT)
-    if count != 1 or not mentions(headline, AMBIGUOUS):
-        return count
-    # "Sterling falls" is about the pound. "Sterling, Rock Falls" is about two towns.
-    parts = re.split(r"[,;:]", str(headline))
-    return int(any(mentions(part, AMBIGUOUS) and mentions(part, MOVES) for part in parts))
-
-
-def topic(headline: str) -> str:
-    return next((name for name, words in TOPICS if mentions(headline, words)), "other")
 
 
 def themes(headlines: list[str]) -> dict[str, list[str]]:

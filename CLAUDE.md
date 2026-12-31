@@ -8,7 +8,9 @@ before editing.
   replaces the pages and code Streamlit keeps in memory.
 - `terminal/` holds the logic. `feeds.py`, `signals.py`, `flow.py`, `flow_lab.py` and `ideas.py` are plain Python and must never
   import Streamlit, so algos and tests can use them. `flow.py` is the rates desk you play. `flow_lab.py` runs it many times.
-- `terminal/live.py` caches the feeds for pages. `ui.py` is the shared look. `ai.py` is the only place that calls OpenAI.
+- `terminal/live.py` caches the feeds for pages. `ui.py` is the shared look. `ai.py` calls OpenAI for everything except the morning brief.
+- `morning.py` searches the news and writes the brief, at most twice a day, and `morning_box.py` shows it. It's only for people who are signed in: never show it, or anything from it, to a guest.
+  `podcasts.py` reads three podcast feeds. Nothing from a podcast goes to the AI.
 - `terminal/browser/` is the code that runs in the browser. `chart.js` draws every graph and handles touch, and only `ui.chart` uses it. `rows.js` makes table rows open a market.
 - `views/market.py` is one market's own page. `detail.py` does its maths and `data/markets.json` has its words.
 - `terminal/account.py` is the welcome screen, sign-in and "Remember me". `dashboard.py` shows it before anything else.

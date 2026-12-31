@@ -10,8 +10,8 @@ A macro dashboard for UK and US markets, with a gilt and swap market-making simu
 
 | Page | What you get |
 | --- | --- |
-| Overview | 15 markets with how unusual each move is, SONIA pricing, 2s10s, headlines and a short AI brief |
-| Any market | Tap a row on the overview or Commodities page. A chart from one day to all history, where the price sits in its year, how much it moves, what it moves with, each year's change, what drives it, speculators' positions for most commodities, and headlines |
+| Overview | 15 markets with how unusual each move is, SONIA pricing, 2s10s, the latest market podcasts, and a private AI morning brief when signed in |
+| Any market | Tap a row on the overview or Commodities page. A chart from one day to all history, where the price sits in its year, how much it moves, what it moves with, each year's change, what drives it, and speculators' positions for most commodities |
 | Every graph | Hold or hover to read it, pinch to zoom, double tap to go back |
 | Rates | Gilt and Treasury curves, 20 years of history, and what swaps price for SONIA |
 | Trading account | Fake money that runs with the real markets, in commodities, equities and bonds. Every night the rule checks about 1,200 companies for big movers, shows whether analysts back them up, and you can search for any of them. Tap any market to open its own page. Set it up, lock it in, and pick trades next to a rule that takes them all, or back your own ideas and see them scored separately |
@@ -88,8 +88,7 @@ streamlit run dashboard.py
 Prices, yields and the simulator work straight away. For the rest, add keys to `.streamlit/secrets.toml`:
 
 ```toml
-OPENAI_API_KEY = "..."      # AI brief and practice marking
-GNEWS_API_KEY = "..."       # headlines
+OPENAI_API_KEY = "..."      # the morning brief and practice marking
 
 [users]                     # sign-in, which saves your work and opens the practice pages. Guests can skip it
 yourname = "a-password"

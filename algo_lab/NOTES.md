@@ -761,6 +761,18 @@ Phone alerts, Dan's idea, 29 December 2026 (`alerts.py`):
   week counted together. If not, keep the label for information, or drop it.
 - **Then** pick the numbers on the signals saved so far, and test them on ones that come afterwards.
 
+## The morning brief, 31 December 2026
+
+It replaced the GNews headlines, which were 12 hours late and often off the subject. Dan would rather have a few good stories once a day.
+
+- **How:** the first time he opens Overview after 7:30am UK time on a weekday, the AI searches the news and writes up to 8 stories with links. Two tries a day at most.
+- **Checks:** a story is dropped if its link isn't a page the search returned, if it's older than the last brief, or if it's from a blocked site.
+- **Left out:** the FT, WSJ, MarketWatch, Barron's and Google News, because their terms rule out this kind of use or point that way. This is our reading, not legal advice.
+- **Private:** only shown when signed in. Visitors see the podcasts.
+- **Podcasts:** title, the start of the notes and a Spotify link. Bloomberg's feed bans computer analysis of it, so no podcast goes to the AI.
+- **Not used in any algo.** Every brief is kept in the `morning_archive` tab with the time it was made, so it can be tested on news that hadn't happened yet.
+  The AI may already know how old news turned out, so testing it on the past would flatter it.
+
 ## Later
 
 - Dan's idea: estimate fair value before the official number is known, and trade on the gap. The Bank's yield is a record of

@@ -93,10 +93,6 @@ def neighbours(prices: pd.DataFrame, name: str, days: int = 60) -> pd.Series:
     return links[name].drop(name).dropna().sort_values(key=abs, ascending=False) if name in links else pd.Series(dtype=float)
 
 
-def headlines(news: pd.DataFrame, words: list[str]) -> pd.DataFrame:
-    return news if news.empty else news[[signals.mentions(h, words) > 0 for h in news["headline"]]]
-
-
 def sentence(name: str, f: dict, z: float) -> str:
     """The state of the market in plain words."""
     where = "at its highest close in a year" if f["from_high"] > -0.005 else "at its lowest close in a year" if f["last"] <= f["low"] else \

@@ -3,7 +3,7 @@ import json
 import pandas as pd
 import streamlit as st
 
-from terminal import feeds, live, signals, store, ui
+from terminal import feeds, live, morning_box, signals, ui
 
 prices, _ = live.prices()
 snap = live.snapshot(prices)
@@ -39,19 +39,18 @@ ui.correlation(signals.return_correlation(frame, days), "risk_corr")
 ui.source("The further from zero, the better one hedges the other. London closes before New York, so the FTSE's figures read a "
           "little low.")
 
-ui.section("Themes in the headlines")
-news = store.load_news()
-active = signals.themes(news["headline"].tolist()) if not news.empty else {}
+saved = morning_box.brief()
+active = signals.themes([f"{x['headline']}. {x['what']}" for x in saved["stories"]]) if saved else {}
+if morning_box.signed_in():                                     # the brief is private, so its themes are too
+    ui.section("Themes in the morning brief", f"{pd.Timestamp(saved['day']):%A %d %B}" if saved else "")
 details = json.loads((feeds.DATA / "themes.json").read_text(encoding="utf-8"))
-if not active:
-    ui.source("No risk themes in the last 24 hours of headlines.")
+if morning_box.signed_in() and not active:
+    ui.source("No risk themes in the latest brief.")
 for name, hits in active.items():
     d = details[name]
     hits = list(dict.fromkeys(hits))
-    with st.expander(f"{d['label']} ({len(hits)} headline{'s' if len(hits) > 1 else ''})"):
-        for h in hits[:3]:
-            st.markdown("- " + h.replace("$", "\\$"))
+    with st.expander(f"{d['label']} ({len(hits)} {'stories' if len(hits) > 1 else 'story'})"):
         for title, field in (("Background", "what"), ("What a desk watches", "navigate"), ("How traders express it", "opportunity")):
             st.markdown(f"**{title}.** " + d[field].replace("$", "\\$"))
 if active:
-    ui.source("The headlines are live. The background is general teaching text, not a comment on today.")
+    ui.source("The stories are in the brief on the Overview page. The background is general teaching text, not a comment on today.")

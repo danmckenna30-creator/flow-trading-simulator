@@ -58,6 +58,7 @@ table.t {{ width: 100%; border-collapse: collapse; font-size: .9rem; margin: 0; 
 .result {{ font-size: .95rem; line-height: 1.45; }}
 .headline {{ padding: .4rem 0; border-bottom: 1px solid {LINE}; line-height: 1.4; }}
 .headline a {{ color: {INK} !important; text-decoration: none; }} .headline a:hover {{ text-decoration: underline; }}
+.headline b {{ font-weight: 600; }} .headline .why {{ color: {MUTED}; font-size: .92rem; }} .headline a.from {{ color: {BLUE} !important; text-decoration: underline; }}
 .headline .meta {{ color: {MUTED}; font-size: .8rem; }}
 button[kind="primary"], button[kind="primaryFormSubmit"] {{ background: {INK} !important; border-color: {INK} !important; }}
 button[kind="primary"] p, button[kind="primaryFormSubmit"] p {{ color: #000 !important; font-weight: 600; }}
@@ -302,19 +303,6 @@ def span_bar(low: float, high: float, place: float, price):
         return
     html(f"<div class='span'><div class='track'><i style='left:{min(max(place, 0), 1):.1%}'></i></div>"
          f"<div class='ends'><span>{escape(price(low))}</span><span>{place:.0%} of the way up</span><span>{escape(price(high))}</span></div></div>")
-
-
-def headlines(frame: pd.DataFrame):
-    """Headlines with their source, each linking to the story."""
-    if frame.empty:
-        source("Nothing about this in the last 24 hours of headlines.")
-        return
-    rows = ""
-    for row in frame.itertuples():
-        link, words = row.url if str(row.url).startswith(("https://", "http://")) else "", escape(str(row.headline))
-        rows += ("<div class='headline'>" + (f"<a href='{escape(link, quote=True)}' target='_blank' rel='noopener'>{words}</a>" if link else words)
-                 + f"<div class='meta'>{row.date.tz_convert('Europe/London'):%a %H:%M}, {escape(str(row.source))}</div></div>")
-    html(rows)
 
 
 def ladder(names: list[str], values: np.ndarray, footer: list[tuple]):
