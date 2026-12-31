@@ -10,7 +10,7 @@ A macro dashboard for UK and US markets, with a gilt and swap market-making simu
 
 | Page | What you get |
 | --- | --- |
-| Overview | 15 markets with how unusual each move is, SONIA pricing, 2s10s, the latest market podcasts, and a private AI morning brief when signed in |
+| Overview | 15 markets with how unusual each move is, SONIA pricing, a dropdown of rates and credit measures, the latest market podcasts, and a private AI morning brief when signed in |
 | Any market | Tap a row on the overview or Commodities page. A chart from one day to all history, where the price sits in its year, how much it moves, what it moves with, each year's change, what drives it, and speculators' positions for most commodities |
 | Every graph | Hold or hover to read it, pinch to zoom, double tap to go back |
 | Rates | Gilt and Treasury curves, 20 years of history, and what swaps price for SONIA |

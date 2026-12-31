@@ -348,6 +348,14 @@ def lines(frame: pd.DataFrame, colours=None, fmt: str = ".2f", suffix: str = "")
     return fig
 
 
+def own_dates(got: dict[str, pd.Series], fmt: str = ".2f", suffix: str = "") -> go.Figure:
+    """Lines that each keep their own dates, so one that's published late doesn't cut the others short."""
+    fig = go.Figure()
+    for (name, s), colour in zip(got.items(), SERIES):
+        fig.add_scatter(x=s.index, y=s, name=name, mode="lines", line=dict(color=colour, width=1.8), hovertemplate=f"%{{y:{fmt}}}{suffix}")
+    return fig
+
+
 def bars(values: pd.Series, fmt: str = "+.2f", suffix: str = "", height: int | None = None, key: str | None = None):
     """Horizontal bars around zero, largest at the top, each labelled."""
     values = values.sort_values()

@@ -1,7 +1,7 @@
 import pandas as pd
 import streamlit as st
 
-from terminal import live, morning_box, signals, ui
+from terminal import front_box, live, morning_box, signals, ui
 from terminal.config import INSTRUMENTS
 
 prices, source, uk, us, forwards, sonia = live.everything()
@@ -22,27 +22,23 @@ said.append(f"Ten-year gilts yielded {uk['10Y'].iloc[-1]:.2f}% on {uk.index[-1]:
             f"{signals.spread_bp(uk['10Y'], us['10Y']).iloc[-1]:+.0f}bp against Treasuries.")
 ui.read(" ".join(said))
 
+# On a phone these stack in the order they're written: markets, news, SONIA, the dropdown, podcasts.
 left, right = st.columns([11, 9], gap="large")
 with left:
     if snap.empty:
         st.error("Prices aren't loading from Yahoo Finance or FRED. Yields still work. Try again in a few minutes.")
     else:
         ui.market_table(prices, snap, [i.name for i in INSTRUMENTS], source)
-with right:
-    if len(forwards) and len(sonia):
-        now, ahead = sonia.iloc[-1], forwards.iloc[-1][12]
-        ui.section(f"Swaps put SONIA at {ahead:.2f}% in a year, from {now:.2f}%", "Overnight SONIA forwards, %")
-        ui.sonia_forwards(forwards, sonia, 230, key="forwards")
-        ui.source(ui.sonia_forwards_note(forwards))
-    slopes = pd.DataFrame({"UK": (uk["10Y"] - uk["2Y"]) * 100, "US": (us["10Y"] - us["2Y"]) * 100}).dropna().tail(500)
-    ui.section(f"2s10s: UK {slopes['UK'].iloc[-1]:.0f}bp, US {slopes['US'].iloc[-1]:.0f}bp", "10-year minus 2-year yield, bp, two years")
-    ui.chart(ui.lines(slopes, fmt=".0f", suffix="bp"), 230, key="slopes")
-    ui.source(f"Bank of England, Federal Reserve. To {slopes.index[-1]:%d %B}, the last day both were published.")
-
-# The news
-left, right = st.columns([11, 9], gap="large") if morning_box.signed_in() else (None, st.container())
-if left:
-    with left:
+if morning_box.signed_in():
+    with right:
         morning_box.show()
-with right:
-    morning_box.listen()
+    left, right = st.columns(2, gap="large")
+    with left:
+        front_box.sonia(forwards, sonia)
+    with right:
+        front_box.gauge(uk, us)
+else:                                                        # no brief, so the charts go beside the markets
+    with right:
+        front_box.sonia(forwards, sonia)
+        front_box.gauge(uk, us)
+morning_box.listen()

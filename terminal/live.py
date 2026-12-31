@@ -130,6 +130,14 @@ def _fresh_rates():
     return r
 
 
+@_again(lambda got, code: got is not None and _all_arrived("fred", [code]))
+@st.cache_data(ttl=3600, show_spinner="Loading")
+def fred_line(code: str) -> pd.Series | None:
+    """One series from FRED, for the front page dropdown. If it fails, the last one that loaded. None if there isn't one."""
+    since = (pd.Timestamp.today().normalize() - pd.DateOffset(years=3)).date().isoformat()
+    return _or_last_good("fred", [code], lambda: feeds.fred([code], since)).get(code)
+
+
 def prices():
     with st.spinner("Loading prices"):
         return _prices()

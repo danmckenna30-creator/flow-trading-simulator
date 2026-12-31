@@ -17,7 +17,7 @@ import streamlit as st
 from . import notify, store, ui
 
 S = st.session_state
-SAVED = ("trade_ideas", "prep_scores", "crowd_calls", "live_calls", "rule_calls", "paper", "paper_past", "rule_settings", "rule_tries", "lab_log", "adapt_log", "running", "alerts", "alerts_state")
+SAVED = ("trade_ideas", "prep_scores", "crowd_calls", "live_calls", "rule_calls", "paper", "paper_past", "rule_settings", "rule_tries", "lab_log", "adapt_log", "running", "alerts", "alerts_state", "front_gauge")
 PASSES, DAYS, MOST_DEVICES, MOST_TRIES = "remembered", 30, 10, 5
 DOWN = "Couldn't load your account just now, so you're not signed in. Nothing you've saved is lost. Try again in a minute."
 

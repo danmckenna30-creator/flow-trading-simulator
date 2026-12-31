@@ -12,6 +12,7 @@ before editing.
 - `morning.py` searches the news and writes the brief, at most twice a day, and `morning_box.py` shows it. It's only for people who are signed in: never show it, or anything from it, to a guest.
   `podcasts.py` reads three podcast feeds. Nothing from a podcast goes to the AI.
 - `terminal/browser/` is the code that runs in the browser. `chart.js` draws every graph and handles touch, and only `ui.chart` uses it. `rows.js` makes table rows open a market.
+- `gauges.py` is the short list in the front page dropdown, and `front_box.py` shows it and SONIA. Only add a series that's free to republish.
 - `views/market.py` is one market's own page. `detail.py` does its maths and `data/markets.json` has its words.
 - `terminal/account.py` is the welcome screen, sign-in and "Remember me". `dashboard.py` shows it before anything else.
 - `algo_lab/alerts.py` decides what's worth a phone message, and `scripts/send_alerts.py` sends it each morning through `terminal/notify.py`. Its log can be
