@@ -50,4 +50,4 @@ Answer: {answer}
 In under 150 words: a score out of 10, what was right, what was wrong or missing, and a model answer in three sentences.
 Judge only what they wrote.""", "quick_note")
     elif not ai.ready():
-        ui.source("Marking needs an OpenAI key.")
+        ui.source("Marking needs an AI key.")

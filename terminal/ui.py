@@ -430,7 +430,7 @@ def correlation(frame: pd.DataFrame, key: str):
 def commentary(label: str, prompt: str, key: str, max_tokens: int = 450):
     """A button that sends one prompt to the AI and shows the reply."""
     if st.button(label, key=f"{key}_btn", disabled=not ai.ready(),
-                 help=None if ai.ready() else "No OpenAI key is set, so this is off."):
+                 help=None if ai.ready() else "No AI key is set, so this is off."):
         with st.spinner("Writing"):
             try:
                 st.session_state[key] = ai.ask(prompt, max_tokens)

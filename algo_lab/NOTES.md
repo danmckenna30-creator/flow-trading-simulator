@@ -770,6 +770,7 @@ It replaced the GNews headlines, which were 12 hours late and often off the subj
 - **Left out:** the FT, WSJ, MarketWatch, Barron's and Google News, because their terms rule out this kind of use or point that way. This is our reading, not legal advice.
 - **Private:** only shown when signed in. Visitors see the podcasts.
 - **Podcasts:** title, the start of the notes and a Spotify link. Bloomberg's feed bans computer analysis of it, so no podcast goes to the AI.
+- **Moved to Claude, 31 December 2026:** Dan's choice. It uses OpenAI until a Claude key is added, and that code can go once Claude has worked for a few days.
 - **Not used in any algo.** Every brief is kept in the `morning_archive` tab with the time it was made, so it can be tested on news that hadn't happened yet.
   The AI may already know how old news turned out, so testing it on the past would flatter it.
 

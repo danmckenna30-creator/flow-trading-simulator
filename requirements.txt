@@ -7,5 +7,6 @@ yfinance>=0.2.65
 openpyxl>=3.1
 lxml>=5
 openai>=3
+anthropic>=2.25
 gspread>=6.1
 google-auth>=2.35

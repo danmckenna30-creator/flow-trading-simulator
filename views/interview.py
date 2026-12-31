@@ -46,7 +46,7 @@ if "round" in S:
             answer = st.text_area("Your answer", height=150, max_chars=3000)
             go = st.form_submit_button("Mark it", type="primary", disabled=not ai.ready())
         if not ai.ready():
-            ui.source("Marking needs an OpenAI key.")
+            ui.source("Marking needs an AI key.")
         if go and answer.strip():
             with st.spinner("Marking"):
                 try:

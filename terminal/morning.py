@@ -15,7 +15,9 @@ import pandas as pd
 from .config import BY_NAME
 
 log = logging.getLogger(__name__)
-MODEL = "gpt-5.4-mini"
+MODELS = {"claude": "claude-haiku-5-5", "openai": "gpt-5.4-mini"}
+CLAUDE_SEARCHES, PARTS = 8, 4                      # Claude is charged for reading every result, so fewer searches
+CLAUDE_PRICES = {"claude-haiku": (0.10, 0.50), "claude-sonnet": (2.0, 10.0)}     # dollars per million tokens in and out, on 31 December 2026
 READY = pd.Timedelta(hours=7, minutes=30)          # UK time: after the US close and the 7am UK data
 MOST, SEARCHES, TRIES = 8, 12, 2                   # stories, searches a brief, and briefs a day
 SEARCH_COST, PER_MILLION = 0.01, {"in": 0.75, "cached": 0.075, "out": 4.50}      # dollars, from OpenAI's price list on 29 December 2026
@@ -99,7 +101,7 @@ def refused(url: str) -> bool:
 
 
 def found(reply) -> set[str]:
-    """Every page the search came back with, or that the reply cites."""
+    """Every page OpenAI's search came back with, or that the reply cites."""
     out = set()
     for item in _get(reply, "output", []):
         action = _get(item, "action", {})
@@ -145,10 +147,67 @@ def stories(text: str, pages: set[str], day: pd.Timestamp) -> list[dict]:
     return out[:MOST]
 
 
-def write(day: pd.Timestamp, key: str, model: str = MODEL) -> dict:
-    """Search and write today's. One paid request, never repeated by itself."""
+# ── Asking for it ──────────────────────────────────────────────────────────
+
+def write(day: pd.Timestamp, key: str, model: str = "", service: str = "claude") -> dict:
+    """Search and write today's. A failed request is never repeated by itself, because each one costs money."""
+    model = model or MODELS[service]
+    text, pages, dollars = (_claude if service == "claude" else _openai)(prompt(day), key, model)
+    kept = stories(text, pages, day)
+    return {"day": day.date().isoformat(), "made": pd.Timestamp.now(tz="UTC").isoformat(), "model": model, "stories": kept, "cost": round(dollars, 4), "dropped": max(text.count('"headline"') - len(kept), 0)}
+
+
+def claude_cost(use, model: str) -> float:
+    """What one request cost in dollars, by Claude's price list. A long request to Haiku costs five times as much a word."""
+    new, wrote, again = (_get(use, k, 0) for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
+    into, out = CLAUDE_PRICES[next((m for m in CLAUDE_PRICES if model.startswith(m)), "claude-sonnet")]
+    if model.startswith("claude-haiku") and new + wrote + again > 100_000:
+        into, out = into * 5, out * 5
+    return _get(_get(use, "server_tool_use", {}), "web_search_requests", 0) * SEARCH_COST + (new * into + wrote * into * 1.25 + again * into * .1 + _get(use, "output_tokens", 0) * out) / 1e6
+
+
+def _claude(ask: str, key: str, model: str) -> tuple[str, set[str], float]:
+    """What Claude wrote, the pages its search returned, and the cost."""
+    import anthropic
+    desk = anthropic.Anthropic(api_key=key, timeout=240, max_retries=0)
+    tool = {"type": "web_search_20250305", "name": "web_search", "max_uses": CLAUDE_SEARCHES, "blocked_domains": NOT_FROM,
+            "user_location": {"type": "approximate", "city": "London", "country": "GB", "timezone": "Europe/London"}}
+    said, dollars = [], 0.0
+    try:
+        for _ in range(PARTS):
+            sofar = [{"role": "assistant", "content": said}] if said else []
+            reply = desk.messages.create(model=model, max_tokens=16_000, tools=[tool], messages=[{"role": "user", "content": ask}, *sofar])
+            said, dollars = [*said, *reply.content], dollars + claude_cost(reply.usage, model)
+            if reply.stop_reason != "pause_turn":            # Claude stops partway through a long search, and carries on when it's sent back
+                break
+    except anthropic.APIStatusError as e:
+        raise Failed(claude_problem(e.status_code, str(e.message), model)) from None
+    except anthropic.AnthropicError as e:
+        raise Failed(f"Claude didn't answer. Try again in a few minutes. ({type(e).__name__})") from None
+    pages = {page(_get(r, "url", "")) for block in said if _get(block, "type") == "web_search_tool_result" and isinstance(_get(block, "content"), list) for r in _get(block, "content")}
+    last = max((n for n, block in enumerate(said) if _get(block, "type") == "web_search_tool_result"), default=-1)
+    return "".join(_get(block, "text", "") for block in said[last + 1:] if _get(block, "type") == "text"), pages, dollars      # anything before the last search is Claude thinking aloud
+
+
+def claude_problem(status: int, message: str, model: str) -> str:
+    """What went wrong, and what to do about it."""
+    if status == 402 or "credit balance" in message.lower():
+        return "Your Claude API account is out of credit. Add some at platform.claude.com, under Billing, then press Try again."
+    if "usage limits" in message.lower() or "spend limit" in message.lower():
+        return "You've reached the spending limit set on your Claude API account. You can change it at platform.claude.com."
+    if status in (401, 403, 404):
+        return f"Claude wouldn't accept the key, or it can't use {model}. ({status})"
+    if status == 429:
+        return "Claude is limiting requests right now. Try again in a few minutes."
+    if status == 400:
+        return f"Claude didn't accept the request. Tell Claude what this says: {message[:200]}"
+    return f"Claude didn't answer. Try again in a few minutes. ({status})"
+
+
+def _openai(asking: str, key: str, model: str) -> tuple[str, set[str], float]:
+    """The same from OpenAI. Only used until a Claude key is added."""
     import openai
-    ask = {"model": model, "input": prompt(day), "max_tool_calls": SEARCHES, "tool_choice": "required", "max_output_tokens": 12_000, "include": ["web_search_call.action.sources"],
+    ask = {"model": model, "input": asking, "max_tool_calls": SEARCHES, "tool_choice": "required", "max_output_tokens": 12_000, "include": ["web_search_call.action.sources"],
            "reasoning": {"effort": "low"},
            "tools": [{"type": "web_search", "search_context_size": "low", "filters": {"blocked_domains": NOT_FROM}, "user_location": {"type": "approximate", "country": "GB", "city": "London"}}]}
     try:
@@ -164,7 +223,4 @@ def write(day: pd.Timestamp, key: str, model: str = MODEL) -> dict:
         raise Failed(f"OpenAI didn't accept the request ({getattr(e, 'param', None) or getattr(e, 'code', None) or 'no reason given'}). Tell Claude what this says.") from None
     except openai.OpenAIError as e:
         raise Failed(f"OpenAI didn't answer. Try again in a few minutes. ({type(e).__name__})") from None
-    text = _get(reply, "output_text", "")
-    kept = stories(text, found(reply), day)
-    return {"day": day.date().isoformat(), "made": pd.Timestamp.now(tz="UTC").isoformat(), "model": model, "stories": kept, "cost": round(cost(reply), 4), "dropped": max(text.count('"headline"') - len(kept), 0)}
-
+    return _get(reply, "output_text", ""), found(reply), cost(reply)

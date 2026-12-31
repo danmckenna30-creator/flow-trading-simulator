@@ -32,10 +32,10 @@ def brief() -> dict | None:
     return store.load_morning() if signed_in() else None
 
 
-def _work(day: pd.Timestamp, key: str, model: str):
+def _work(day: pd.Timestamp, key: str, model: str, service: str):
     job = _job()
     try:
-        made = morning.write(day, key, model)
+        made = morning.write(day, key, model, service)
         job["error"] = "" if store.save_morning(made) else "The brief was written but didn't save, so it can't be shown."
     except morning.Failed as e:
         job["error"] = str(e)
@@ -57,7 +57,9 @@ def start():
             job["error"] = job["error"] or ("That's both of today's tries used. It starts again tomorrow." if tries is not None and tries >= morning.TRIES else "Couldn't reach your Google Sheet, so nothing was written.")
             return
         job.update(running=True, error="", day=day)
-    threading.Thread(target=_work, args=(day, ai._secret("OPENAI_API_KEY"), ai._secret("OPENAI_BRIEF_MODEL", morning.MODEL)), daemon=True).start()
+    service, key = ai.service()
+    model = ai._secret("CLAUDE_BRIEF_MODEL" if service == "claude" else "OPENAI_BRIEF_MODEL")
+    threading.Thread(target=_work, args=(day, key, model, service), daemon=True).start()
 
 
 @st.fragment(run_every="4s")
@@ -81,7 +83,7 @@ def show():
     title = f"Morning brief, {pd.Timestamp(saved['day']):%A} {pd.Timestamp(saved['day']).day} {pd.Timestamp(saved['day']):%B}" if saved else "Morning brief"
     ui.section(title, "Written by AI from a news search. Only shown when signed in")
     if not (ai.ready() and store.available()):
-        ui.source("This needs an OpenAI key and the Google Sheet.")
+        ui.source("This needs a Claude API key and the Google Sheet.")
         return
     if job["running"]:
         _waiting()
@@ -92,7 +94,7 @@ def show():
         if not saved["stories"]:
             ui.source("Nothing passed the checks, so there's nothing to show.")
         made = pd.Timestamp(saved["made"]).tz_convert("Europe/London")
-        ui.source(f"Made at {made:%H:%M} for about {saved['cost'] * 100:.0f} US cents. Open the link before you rely on a number, because AI can get details wrong."
+        ui.source(f"Made at {made:%H:%M} by {'Claude' if saved['model'].startswith('claude') else 'OpenAI'} for about {saved['cost'] * 100:.0f} US cents. Open the link before you rely on a number, because AI can get details wrong."
                   + (f" {saved['dropped']} left out for having no good link or being old." if saved.get("dropped") else ""))
     elif not job["running"] and not job["error"] and not morning.is_due(now, saved):
         ui.source("The first one is written when you open this page after 7:30am on a weekday.")

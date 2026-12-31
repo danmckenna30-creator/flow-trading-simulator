@@ -88,7 +88,7 @@ streamlit run dashboard.py
 Prices, yields and the simulator work straight away. For the rest, add keys to `.streamlit/secrets.toml`:
 
 ```toml
-OPENAI_API_KEY = "..."      # the morning brief and practice marking
+ANTHROPIC_API_KEY = "..."   # Claude, for the morning brief and practice marking
 
 [users]                     # sign-in, which saves your work and opens the practice pages. Guests can skip it
 yourname = "a-password"
