@@ -11,6 +11,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from . import ai, compare, feeds
+from . import lessons
 from .config import BY_NAME, MARKET_PAGES
 from .rates import RATES
 from .releases import RELEASES
@@ -266,7 +267,7 @@ ALL_RELEASES = "All releases"
 
 
 def has_page(name: str) -> bool:
-    return name in MARKET_PAGES or name in RATES or name in RELEASES or name == ALL_RELEASES
+    return name in MARKET_PAGES or name in RATES or name in RELEASES or name == ALL_RELEASES or name in lessons.BY_NAME
 
 
 def open_page(name: str):
@@ -280,6 +281,8 @@ def open_page(name: str):
         st.switch_page("views/rate.py", query_params={"name": RATES[name].slug})
     elif name in RELEASES:
         st.switch_page("views/release.py", query_params={"name": RELEASES[name].slug})
+    elif name in lessons.BY_NAME:
+        st.switch_page("views/concept.py", query_params={"name": lessons.BY_NAME[name].slug})
     elif name == ALL_RELEASES:
         st.switch_page("views/releases.py")
 

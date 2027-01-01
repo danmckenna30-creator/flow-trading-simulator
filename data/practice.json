@@ -394,9 +394,9 @@
   {
    "name": "US Jobless Claims",
    "country": "US",
-   "when": "Weekly (Thursday)",
+   "when": "Weekly, on Thursday",
    "importance": "Medium",
-   "surprise": "Rising claims = labour market softening, dovish expectations build. Falling = hawkish pressure.",
+   "surprise": "More people claiming means the jobs market is softening, so yields and the dollar usually dip. Fewer does the reverse. One odd week rarely matters.",
    "assets": [
     "US 10Y",
     "S&P 500",
@@ -406,9 +406,9 @@
   {
    "name": "US ISM Manufacturing PMI",
    "country": "US",
-   "when": "Monthly, first business day",
+   "when": "Monthly, first working day",
    "importance": "Medium",
-   "surprise": "The gap to consensus is what moves markets. Above 50 means activity grew, below 50 means it shrank.",
+   "surprise": "A survey of factories. Above 50 means activity grew and below 50 means it shrank, but the gap to what was expected is what moves markets.",
    "assets": [
     "S&P 500",
     "Copper",
@@ -418,9 +418,9 @@
   {
    "name": "Eurozone CPI (Flash)",
    "country": "Euro area",
-   "when": "Monthly (end of month)",
+   "when": "Monthly, around month end",
    "importance": "Medium",
-   "surprise": "Hot = ECB hawkish expectations, EUR up. Cool = ECB cut expectations, EUR falls.",
+   "surprise": "The first look at euro area inflation. A high number makes ECB cuts less likely and usually lifts the euro. A low one does the reverse.",
    "assets": [
     "EUR/USD",
     "German Bunds"
@@ -431,7 +431,7 @@
    "country": "Euro area",
    "when": "Quarterly",
    "importance": "Medium",
-   "surprise": "Weak GDP increases ECB cut expectations, EUR falls. Strong = hawkish, EUR up.",
+   "surprise": "The first look at euro area growth. Weak growth makes ECB cuts more likely and usually weighs on the euro.",
    "assets": [
     "EUR/USD",
     "GBP/USD"
@@ -442,7 +442,7 @@
    "country": "Germany",
    "when": "Monthly",
    "importance": "Low",
-   "surprise": "Germany is Europe's largest economy. Weak IFO = European risk-off, EUR falls.",
+   "surprise": "A survey of German companies. Germany is Europe's largest economy, so a weak one can pull the euro down.",
    "assets": [
     "EUR/USD"
    ]
@@ -452,7 +452,7 @@
    "country": "China",
    "when": "Monthly, around month end",
    "importance": "Medium",
-   "surprise": "Strong China PMI = copper rallies, risk-on in Asia, global growth optimism.",
+   "surprise": "Two surveys of Chinese factories. A strong one usually helps copper and shares in Asia, because China buys so much metal.",
    "assets": [
     "Copper",
     "Brent Crude",
@@ -464,7 +464,7 @@
    "country": "China",
    "when": "Quarterly",
    "importance": "High",
-   "surprise": "Weak China GDP = global growth fears, commodities sell off, EM currencies fall.",
+   "surprise": "Weak growth in China raises worries about the whole world, and commodities usually fall on it.",
    "assets": [
     "Copper",
     "Brent Crude",
@@ -474,9 +474,9 @@
   {
    "name": "OPEC+ Meeting",
    "country": "Global",
-   "when": "Periodic",
+   "when": "Every month or two",
    "importance": "High",
-   "surprise": "Production cut = oil rallies. Production increase = oil falls. Key for energy sector.",
+   "surprise": "The big oil producers agree how much to pump. Less oil than expected lifts the price and more brings it down.",
    "assets": [
     "Brent Crude",
     "Natural Gas"
@@ -485,9 +485,9 @@
   {
    "name": "EIA Crude Oil Inventories",
    "country": "US",
-   "when": "Weekly (Wednesday)",
+   "when": "Weekly, on Wednesday",
    "importance": "Low",
-   "surprise": "Large inventory build = oil falls (oversupply). Large draw = oil rallies (demand strong).",
+   "surprise": "How much oil the US has in storage. A bigger rise than expected usually pushes oil down, and a bigger fall pushes it up.",
    "assets": [
     "Brent Crude",
     "Natural Gas"
@@ -498,7 +498,7 @@
    "country": "US",
    "when": "Monthly",
    "importance": "Medium",
-   "surprise": "Weak demand, seen as a tail: yields rise. Strong demand, where it stops through: yields fall.",
+   "surprise": "How keen buyers were. Weak demand, called a tail, usually pushes yields up. Strong demand, when it stops through, pushes them down.",
    "assets": [
     "US 10Y",
     "US 30Y",

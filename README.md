@@ -10,7 +10,7 @@ A macro dashboard for UK and US markets, with a gilt and swap market-making simu
 
 | Page | What you get |
 | --- | --- |
-| Overview | 15 markets with how unusual each move is, SONIA pricing, a dropdown of rates and credit measures, the latest market podcasts, and a private AI morning brief when signed in |
+| Overview | 15 markets with how unusual each move is, the big economic releases coming up, SONIA pricing, a dropdown of rates and credit measures, the latest market podcasts, and a private AI morning brief when signed in |
 | Any market | Tap a row on the overview or Commodities page. A chart from one day to all history, where the price sits in its year, how much it moves, what it moves with, each year's change, what drives it, and speculators' positions for most commodities |
 | Every graph | Hold or hover to read it, pinch to zoom, double tap to go back |
 | Rates | Gilt and Treasury curves, 20 years of history, and what swaps price for SONIA |
@@ -19,6 +19,7 @@ A macro dashboard for UK and US markets, with a gilt and swap market-making simu
 | Phone alerts | One message in the morning if a trade's momentum has gone, a trade has closed or there's a new signal. Turned on from the Account page |
 | Risk | A risk score that shows its working, VIX, and cross-asset correlations |
 | Compare | Up to five markets or yields on one chart, and how closely they move day to day |
+| Economic releases | 14 big US, UK and euro area releases with real dates from the official calendars. Each has its past results, how markets moved on the day, and how to read a surprise |
 | Yield pages | Every gilt and Treasury maturity, slopes and spreads, opened by tapping them |
 | Commodities, Equities | Performance, volatility, sector rotation and market breadth |
 | Flow simulator | Price gilt and swap trades against rival dealers, hedge the risk, and see where the P&L came from |
@@ -27,6 +28,8 @@ A macro dashboard for UK and US markets, with a gilt and swap market-making simu
 | Every test page | Has a box at the bottom to type a change, see it next to the original, and run it from today |
 | Crowd game | The computer finds shares small investors are piling into, you call it, and both get scored. 300 past cases to practise on, and live ones every week |
 | You vs the rule | A momentum rule says buy or sell on a moving chart, you take it or skip it, and both get scored. Past signals to practise on |
+| Concepts | 16 short quant lessons: a plain explanation, sliders to play with, today's numbers, and a button to use it in the app |
+| Test | Questions on the lessons, timed maths, interview questions marked by AI, and real market days to explain. It remembers what you get wrong and brings it back |
 | Finished experiments | The ideas that are done, what each one asked, why it failed and what it taught us. Each opens its full test |
 | · Trend algo | A noise filter on 10-year gilt yields, tested on data it had not seen. It failed, and the page shows why |
 | · Levels | Where trend funds would switch sides in 10-year gilts, checked against 20 years of reported positions. The map works. Trading on it did not |
@@ -92,7 +95,7 @@ Prices, yields and the simulator work straight away. For the rest, add keys to `
 ```toml
 ANTHROPIC_API_KEY = "..."   # Claude, for the morning brief and practice marking
 
-[users]                     # sign-in, which saves your work and opens the practice pages. Guests can skip it
+[users]                     # sign-in, which saves your work and opens the tests. Guests can skip it
 yourname = "a-password"
 
 [gcp_service_account]       # Google Sheets storage. Share a sheet called MacroNewsData with this account

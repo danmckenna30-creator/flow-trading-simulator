@@ -12,6 +12,10 @@ before editing.
 - `morning.py` searches the news and writes the brief, at most twice a day, and `morning_box.py` shows it. It's only for people who are signed in: never show it, or anything from it, to a guest.
   `podcasts.py` reads three podcast feeds. Nothing from a podcast goes to the AI.
 - `terminal/browser/` is the code that runs in the browser. `chart.js` draws every graph and handles touch, and only `ui.chart` uses it. `rows.js` makes table rows open a market.
+- `releases.py` has the big economic releases: dates, past results and how markets moved. The dates are in `data/release_dates.csv`, kept by `scripts/update_releases.py` each Monday. The BLS
+  refuses programs, so its dates were typed in from its website and need checking each December.
+- Learning: `lessons.py` has the 16 lessons and `quant.py` their sums. They're written once and tested, never written by AI. `learning.py` decides levels, what's due and what's next.
+  `drills.py` makes the timed maths and `bigdays.py` finds real market days. `learn_box.py` and `test_box.py` show them. AI only marks written answers.
 - `gauges.py` is the short list in the front page dropdown, and `front_box.py` shows it and SONIA. Only add a series that's free to republish.
 - `views/market.py` is one market's own page. `detail.py` does its maths and `data/markets.json` has its words. `views/rate.py` is the same for a yield or spread, and `rates.py` does its
   maths, in basis points. `config.MARKET_PAGES` and `rates.RATES` list everything that has a page.

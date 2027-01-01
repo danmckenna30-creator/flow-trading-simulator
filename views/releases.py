@@ -2,6 +2,7 @@
 import json
 from html import escape
 
+import pandas as pd
 import streamlit as st
 
 from terminal import feeds, front_box, live, releases, ui
@@ -17,7 +18,8 @@ if len(rows):
 else:
     ui.source("Nothing on the calendar.")
 check = releases.checked()
-ui.source(f"From the official calendars, last checked {check['checked'][:10]}."
+on = pd.Timestamp(check["checked"])
+ui.source(f"From the official calendars, last checked on {on.day} {on:%B %Y}."
           + (f" {' and '.join(check['no_answer'])} didn't answer, so those dates are the last ones we had." if check["no_answer"] else "") + " Dates can change, so check the source before you trade around one.")
 
 ui.section("Also worth knowing", "No free calendar for these, so there are no dates")

@@ -10,7 +10,7 @@ from . import gauges, live, releases, store, ui
 S = st.session_state
 
 
-MOST_COMING = 6
+MOST_COMING, AHEAD = 6, 21
 
 
 def clock() -> pd.Timestamp:
@@ -26,10 +26,10 @@ def release_rows(rows: pd.DataFrame, now: pd.Timestamp) -> tuple[list[dict], lis
 def coming_up():
     """The next big releases. Tapping one shows what it is and how markets took the last ones."""
     now = clock()
-    rows = releases.coming(live.release_dates(), now).head(MOST_COMING)
-    ui.section("Coming up", "Economic releases in the next two weeks")
+    rows = releases.coming(live.release_dates(), now, AHEAD).head(MOST_COMING)
+    ui.section("Coming up", "Economic releases in the next three weeks")
     if rows.empty:
-        ui.source("Nothing big in the next two weeks.")
+        ui.source("Nothing big in the next three weeks.")
     else:
         table, opens = release_rows(rows, now)
         ui.tap_table(table, opens, key="front_coming", left=("Day",))
