@@ -13,6 +13,7 @@ import streamlit as st
 from . import ai, compare, feeds
 from .config import BY_NAME, MARKET_PAGES
 from .rates import RATES
+from .releases import RELEASES
 
 # Chart colours, in order. They pass a colour-blindness check on black.
 BLUE, ORANGE, GREEN, YELLOW, PINK = SERIES = ["#4A9EF0", "#DF7F2B", "#2FB37A", "#BC9720", "#D9689B"]
@@ -261,8 +262,11 @@ def table(rows: list[dict], left: tuple = (), tones: tuple = (), hide: tuple = (
 
 # ── Things you can tap ─────────────────────────────────────────────────────
 
+ALL_RELEASES = "All releases"
+
+
 def has_page(name: str) -> bool:
-    return name in MARKET_PAGES or name in RATES
+    return name in MARKET_PAGES or name in RATES or name in RELEASES or name == ALL_RELEASES
 
 
 def open_page(name: str):
@@ -274,6 +278,10 @@ def open_page(name: str):
         st.switch_page("views/market.py", query_params={"name": MARKET_PAGES[name].slug})
     elif name in RATES:
         st.switch_page("views/rate.py", query_params={"name": RATES[name].slug})
+    elif name in RELEASES:
+        st.switch_page("views/release.py", query_params={"name": RELEASES[name].slug})
+    elif name == ALL_RELEASES:
+        st.switch_page("views/releases.py")
 
 
 def _opens(name: str | None, label: str = "") -> str:

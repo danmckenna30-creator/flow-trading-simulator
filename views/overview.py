@@ -22,13 +22,14 @@ said.append(f"Ten-year gilts yielded {uk['10Y'].iloc[-1]:.2f}% on {uk.index[-1]:
             f"{signals.spread_bp(uk['10Y'], us['10Y']).iloc[-1]:+.0f}bp against Treasuries.")
 ui.read(" ".join(said))
 
-# On a phone these stack in the order they're written: markets, news, SONIA, the dropdown, podcasts.
+# On a phone these stack in the order they're written: markets, releases, news, SONIA, the dropdown, podcasts.
 left, right = st.columns([11, 9], gap="large")
 with left:
     if snap.empty:
         st.error("Prices aren't loading from Yahoo Finance or FRED. Yields still work. Try again in a few minutes.")
     else:
         ui.market_table(prices, snap, [i.name for i in INSTRUMENTS], source)
+    front_box.coming_up()
 if morning_box.signed_in():
     with right:
         morning_box.show()

@@ -1,0 +1,32 @@
+name: Release dates
+# Checks the official calendars each Monday and saves the dates in data/release_dates.csv.
+# To stop it: Actions tab, Release dates, then "Disable workflow".
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [scripts/update_releases.py, .github/workflows/releases.yml]
+permissions:
+  contents: write
+concurrency: release-dates
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python scripts/update_releases.py
+      - name: Save them
+        run: |
+          git add data/release_dates.csv data/release_check.json
+          git diff --cached --quiet && exit 0
+          git -c user.name="Release dates" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Releases: dates from the official calendars"
+          git pull --rebase origin main
+          git push

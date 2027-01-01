@@ -9,6 +9,7 @@ import streamlit as st
 
 from . import detail, feeds, flow, flow_lab
 from . import rates as R
+from . import releases as X
 from .config import INSTRUMENTS, MARKET_PAGES, SECTORS
 
 
@@ -91,6 +92,30 @@ def podcasts() -> dict:
     kept = _last_good()
     kept["podcasts"] = kept.get("podcasts", {}) | shows.episodes()
     return kept["podcasts"]
+
+
+@_again(lambda got, key: len(got) == len(X.BY_KEY[key].numbers) and _all_arrived("release", list(got)))
+@st.cache_data(ttl=1800, show_spinner="Loading past results")
+def release_results(key: str) -> dict[str, pd.Series]:
+    """A release's past figures, by the source's code. One that fails keeps the last ones that loaded."""
+    numbers = X.BY_KEY[key].numbers
+
+    def each(n):
+        try:
+            return X.results(n)
+        except Exception:
+            return pd.Series(dtype=float)
+
+    def get():
+        with ThreadPoolExecutor(4) as pool:
+            return dict(zip([n.code for n in numbers], pool.map(each, numbers)))
+
+    return _or_last_good("release", [n.code for n in numbers], get)
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def release_dates() -> pd.DataFrame:
+    return X.dates()
 
 
 def contracts() -> dict:

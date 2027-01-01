@@ -392,58 +392,6 @@
  },
  "events": [
   {
-   "name": "US Non-Farm Payrolls (NFP)",
-   "country": "US",
-   "when": "Monthly, usually the first Friday",
-   "importance": "High",
-   "surprise": "Weak number: yields and the dollar fall, and shares can go either way. Strong number: yields and the dollar rise. Wages and revisions matter as much as the headline.",
-   "assets": [
-    "S&P 500",
-    "US 10Y",
-    "USD/JPY",
-    "Gold"
-   ]
-  },
-  {
-   "name": "US CPI (Inflation)",
-   "country": "US",
-   "when": "Monthly, mid-month",
-   "importance": "High",
-   "surprise": "Hot: yields and the dollar jump, shares fall. Cool: the reverse. Core matters more than headline.",
-   "assets": [
-    "US 10Y",
-    "S&P 500",
-    "Gold",
-    "EUR/USD"
-   ]
-  },
-  {
-   "name": "Federal Reserve Meeting (FOMC)",
-   "country": "US",
-   "when": "8x per year",
-   "importance": "High",
-   "surprise": "Hawkish surprise = rates up, equities down, USD up. Dovish pivot = equity rally, bonds rally.",
-   "assets": [
-    "US 10Y",
-    "S&P 500",
-    "Gold",
-    "USD/JPY",
-    "EUR/USD"
-   ]
-  },
-  {
-   "name": "US GDP (Advance)",
-   "country": "US",
-   "when": "Quarterly",
-   "importance": "Medium",
-   "surprise": "Strong GDP = risk-on, rates may rise. Weak GDP = recession fears, bonds rally, equities fall.",
-   "assets": [
-    "S&P 500",
-    "US 10Y",
-    "USD/JPY"
-   ]
-  },
-  {
    "name": "US Jobless Claims",
    "country": "US",
    "when": "Weekly (Thursday)",
@@ -465,40 +413,6 @@
     "S&P 500",
     "Copper",
     "USD/JPY"
-   ]
-  },
-  {
-   "name": "US Retail Sales",
-   "country": "US",
-   "when": "Monthly (mid-month)",
-   "importance": "Medium",
-   "surprise": "Strong = consumer resilient, hawkish. Weak = slowdown fears, dovish.",
-   "assets": [
-    "S&P 500",
-    "EUR/USD"
-   ]
-  },
-  {
-   "name": "US PPI (Producer Prices)",
-   "country": "US",
-   "when": "Monthly",
-   "importance": "Low",
-   "surprise": "Leading indicator for CPI. Hot PPI warns inflation pipeline is building.",
-   "assets": [
-    "US 10Y",
-    "Gold"
-   ]
-  },
-  {
-   "name": "ECB Interest Rate Decision",
-   "country": "Euro area",
-   "when": "8x per year",
-   "importance": "High",
-   "surprise": "Hawkish = EUR rallies, European bonds fall. Dovish = EUR falls, peripheral spreads tighten.",
-   "assets": [
-    "EUR/USD",
-    "German Bunds",
-    "Italian BTPs"
    ]
   },
   {
@@ -531,41 +445,6 @@
    "surprise": "Germany is Europe's largest economy. Weak IFO = European risk-off, EUR falls.",
    "assets": [
     "EUR/USD"
-   ]
-  },
-  {
-   "name": "Bank of England Meeting (MPC)",
-   "country": "UK",
-   "when": "8x per year",
-   "importance": "High",
-   "surprise": "Hawkish: the pound rises and gilts sell off, led by the front end. Dovish: the reverse. Watch the vote split.",
-   "assets": [
-    "GBP/USD",
-    "UK gilts",
-    "FTSE 100"
-   ]
-  },
-  {
-   "name": "UK CPI",
-   "country": "UK",
-   "when": "Monthly, usually a Wednesday",
-   "importance": "High",
-   "surprise": "Hot: markets price a higher Bank Rate, front-end gilts fall. Cool: the reverse. Services inflation gets the most attention.",
-   "assets": [
-    "GBP/USD",
-    "UK gilts"
-   ]
-  },
-  {
-   "name": "UK GDP",
-   "country": "UK",
-   "when": "Monthly",
-   "importance": "Low",
-   "surprise": "Weak GDP = recession fears, GBP falls. Strong = BoE stays hawkish, GBP up.",
-   "assets": [
-    "GBP/USD",
-    "UK gilts",
-    "FTSE 100"
    ]
   },
   {
@@ -627,29 +506,6 @@
    ]
   }
  ],
- "week": {
-  "Monday": [
-   "Euro area and UK PMIs, some months"
-  ],
-  "Tuesday": [
-   "UK jobs and pay",
-   "US JOLTS job openings, monthly"
-  ],
-  "Wednesday": [
-   "UK CPI, monthly",
-   "US ADP jobs, before payrolls",
-   "US oil inventories, weekly",
-   "FOMC decision or minutes"
-  ],
-  "Thursday": [
-   "US jobless claims, weekly",
-   "ECB decision",
-   "Bank of England decision"
-  ],
-  "Friday": [
-   "US payrolls, usually the first Friday"
-  ]
- },
  "quick_fire": [
   "NFP just came in at 280k vs 190k expected. Walk me through what happens to rates, equities, and the dollar.",
   "US CPI prints 3.8% vs 3.2% expected. What's your immediate trade?",

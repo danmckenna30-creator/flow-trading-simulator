@@ -3,9 +3,37 @@ from __future__ import annotations
 
 import streamlit as st
 
-from . import gauges, live, store, ui
+import pandas as pd
+
+from . import gauges, live, releases, store, ui
 
 S = st.session_state
+
+
+MOST_COMING = 6
+
+
+def clock() -> pd.Timestamp:
+    return pd.Timestamp.now(tz="UTC")
+
+
+def release_rows(rows: pd.DataFrame, now: pd.Timestamp) -> tuple[list[dict], list[str]]:
+    """Dated releases as a tappable table: the rows, and the page each one opens."""
+    found = [(releases.BY_KEY[x.key], x.at) for x in rows.itertuples()]
+    return [{"Release": r.short, "Day": releases.day(at, now), "UK time": releases.when(at), "Impact": r.impact} for r, at in found], [r.name for r, _ in found]
+
+
+def coming_up():
+    """The next big releases. Tapping one shows what it is and how markets took the last ones."""
+    now = clock()
+    rows = releases.coming(live.release_dates(), now).head(MOST_COMING)
+    ui.section("Coming up", "Economic releases in the next two weeks")
+    if rows.empty:
+        ui.source("Nothing big in the next two weeks.")
+    else:
+        table, opens = release_rows(rows, now)
+        ui.tap_table(table, opens, key="front_coming", left=("Day",))
+    ui.tags([ui.ALL_RELEASES], key="front_releases")
 
 
 def sonia(forwards, overnight):
