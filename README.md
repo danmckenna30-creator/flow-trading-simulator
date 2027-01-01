@@ -18,6 +18,8 @@ A macro dashboard for UK and US markets, with a gilt and swap market-making simu
 | Futures | Each trade follows one real contract and rolls to the next month on a set day. Between Yahoo's hourly updates, an estimate from a matching fund, always labelled as one |
 | Phone alerts | One message in the morning if a trade's momentum has gone, a trade has closed or there's a new signal. Turned on from the Account page |
 | Risk | A risk score that shows its working, VIX, and cross-asset correlations |
+| Compare | Up to five markets or yields on one chart, and how closely they move day to day |
+| Yield pages | Every gilt and Treasury maturity, slopes and spreads, opened by tapping them |
 | Commodities, Equities | Performance, volatility, sector rotation and market breadth |
 | Flow simulator | Price gilt and swap trades against rival dealers, hedge the risk, and see where the P&L came from |
 | Flow lab | Run thousands of client trades under different rules: when to hedge, what with, how many dealers, how to quote |

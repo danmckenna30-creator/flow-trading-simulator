@@ -34,7 +34,6 @@ INSTRUMENTS = [
     Instrument("Wheat", "ZW=F", "Agriculture", "", 0),
 ]
 BY_NAME = {i.name: i for i in INSTRUMENTS}
-BY_SLUG = {i.slug: i for i in INSTRUMENTS}
 COMMODITIES = [i.name for i in INSTRUMENTS if i.group in ("Energy", "Metals", "Agriculture")]
 
 SECTORS = {
@@ -51,6 +50,15 @@ IDEA_ASSETS = {
     "US 10Y Treasuries (IEF)": "IEF", "US 30Y Treasuries (TLT)": "TLT", "UK gilts (IGLT)": "IGLT.L",
     "NVIDIA": "NVDA", "Apple": "AAPL", "Microsoft": "MSFT", "Amazon": "AMZN",
 }
+# These have their own pages too, opened from Equities and Trade ideas. They aren't in the front page tables.
+MORE_MARKETS = [
+    Instrument("SPY", "SPY", "US sectors"),
+    *(Instrument(f"{name} sector", ticker, "US sectors") for ticker, name in SECTORS.items()),
+    *(Instrument(name, ticker, "Bond funds" if "(" in name else "Shares") for name, ticker in IDEA_ASSETS.items() if name not in BY_NAME),
+]
+MARKET_PAGES = BY_NAME | {i.name: i for i in MORE_MARKETS}
+MARKET_SLUGS = {i.slug: i for i in MARKET_PAGES.values()}
+
 # Names used by ideas saved in version 1 of the app.
 OLD_IDEA_NAMES = {
     "NASDAQ": "^IXIC", "Brent Crude": "BZ=F", "Natural Gas": "NG=F", "US 10Y (IEF)": "IEF",

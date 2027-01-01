@@ -1,5 +1,6 @@
 import json
 import random
+from html import escape
 
 import streamlit as st
 
@@ -8,6 +9,15 @@ from terminal import ai, feeds, ui
 content = json.loads((feeds.DATA / "practice.json").read_text(encoding="utf-8"))
 events = content["events"]
 S = st.session_state
+PAGE = {"Brent Crude": "Brent crude", "Natural Gas": "Natural gas", "UK gilts": "UK 10-year", "US 10Y": "US 10-year", "US 30Y": "US 30-year"}
+
+
+def watch(assets):
+    """What to watch. The ones with a page can be tapped."""
+    names = [PAGE.get(a, a) for a in assets]
+    rest = [n for n in names if not ui.has_page(n)]
+    return ui.tag_html([n for n in names if ui.has_page(n)]) + (f"<span class='meta'>Also {escape(', '.join(rest))}</span>" if rest else "")
+
 
 ui.page("Data releases")
 ui.read("What each release measures, when it lands and how markets usually take a surprise. Then practise your reaction.")
@@ -24,8 +34,7 @@ for level in ("High", "Medium", "Low"):
     group = [e for e in events if e["importance"] == level and country in ("All", e["country"])]
     if group:
         with st.expander(f"{level} impact ({len(group)})", expanded=level == "High"):
-            for e in group:
-                st.markdown(f"**{e['name']}**  \n{e['when']}. Watch {', '.join(e['assets'])}.  \n{e['surprise']}")
+            ui.tappable("".join(f"<div class='headline'><b>{escape(e['name'])}</b><div class='why'>{escape(e['when'])}</div><div>{escape(e['surprise'])}</div>{watch(e['assets'])}</div>" for e in group), key=f"events_{level}")
 
 ui.section("What would happen if")
 chosen = st.selectbox("Release", events, format_func=lambda e: e["name"])

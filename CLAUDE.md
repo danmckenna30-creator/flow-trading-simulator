@@ -13,7 +13,10 @@ before editing.
   `podcasts.py` reads three podcast feeds. Nothing from a podcast goes to the AI.
 - `terminal/browser/` is the code that runs in the browser. `chart.js` draws every graph and handles touch, and only `ui.chart` uses it. `rows.js` makes table rows open a market.
 - `gauges.py` is the short list in the front page dropdown, and `front_box.py` shows it and SONIA. Only add a series that's free to republish.
-- `views/market.py` is one market's own page. `detail.py` does its maths and `data/markets.json` has its words.
+- `views/market.py` is one market's own page. `detail.py` does its maths and `data/markets.json` has its words. `views/rate.py` is the same for a yield or spread, and `rates.py` does its
+  maths, in basis points. `config.MARKET_PAGES` and `rates.RATES` list everything that has a page.
+- Anything with a page should be tappable: use `ui.tap_table`, `ui.tap_bars` or `ui.tags`. They send the HTML straight to the browser, so escape everything in it.
+- `compare.py` puts different lines on one chart: prices as % change, yields at their level on a second scale. `compare_box.py` draws it, on the Compare page and under each page's chart.
 - `terminal/account.py` is the welcome screen, sign-in and "Remember me". `dashboard.py` shows it before anything else.
 - `algo_lab/alerts.py` decides what's worth a phone message, and `scripts/send_alerts.py` sends it each morning through `terminal/notify.py`. Its log can be
   public, so it never prints anything about an account. It never writes to the trading account.

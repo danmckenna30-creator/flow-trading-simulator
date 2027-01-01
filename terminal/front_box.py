@@ -14,6 +14,7 @@ def sonia(forwards, overnight):
         ui.section(f"Swaps put SONIA at {ahead:.2f}% in a year, from {now:.2f}%", "Overnight SONIA forwards, %")
         ui.sonia_forwards(forwards, overnight, 230, key="forwards")
         ui.source(ui.sonia_forwards_note(forwards))
+        ui.tags(["SONIA"], key="front_sonia", before="Open")
 
 
 def _picked():
@@ -36,3 +37,4 @@ def gauge(uk, us):
     ui.chart(ui.own_dates(got, ".0f" if g.unit == "bp" else ".2f", g.unit), 230, legend=len(got) > 1, key="gauge")
     ui.read(gauges.reading(got))
     ui.source(f"{g.means} {g.source}.")
+    ui.tags(gauges.pages(g), key="front_gauge_tags", before="Open")

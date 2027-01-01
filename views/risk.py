@@ -25,17 +25,20 @@ ui.read(f"The biggest driver of the score is {named}, {'pulling it down' if part
 left, right = st.columns(2, gap="large")
 with left:
     ui.section("What drives the score", "Each market's move in standard deviations, times its weight")
-    ui.bars(parts, key="drivers")
-    ui.source("Weights: S&P 500 30%, VIX 20% in reverse, copper 20%, USD/JPY 15%, Brent 15%. Above +0.4 is risk-on, below -0.4 "
+    ui.tap_bars(parts, key="drivers")
+    ui.source("Tap one to open it. Weights: S&P 500 30%, VIX 20% in reverse, copper 20%, USD/JPY 15%, Brent 15%. Above +0.4 is risk-on, below -0.4 "
               "risk-off. The weights are a judgement, not an estimate.")
 with right:
     ui.section("VIX", "Two years")
     ui.chart(ui.lines(history.to_frame("VIX"), fmt=".1f"), 220, legend=False, key="vix")
+    ui.tags(["VIX"], key="vix_tag", before="Open")
 
 ui.section("What moves together", "Correlation of daily returns")
 frame = prices[[c for c in ("S&P 500", "FTSE 100", "VIX", "GBP/USD", "USD/JPY", "Brent crude", "Gold", "Copper") if c in prices]]
 days = st.segmented_control("Trading days", [30, 60, 120, 250], default=60, key="corr_days") or 60
-ui.correlation(signals.return_correlation(frame, days), "risk_corr")
+table = signals.return_correlation(frame, days)
+ui.correlation(table, "risk_corr")
+ui.strongest(table, "risk_pairs")
 ui.source("The further from zero, the better one hedges the other. London closes before New York, so the FTSE's figures read a "
           "little low.")
 

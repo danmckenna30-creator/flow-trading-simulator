@@ -112,10 +112,9 @@ def show():
 def cards(stories: list[dict]):
     rows = ""
     for s in stories:
-        tags = ", ".join([x for x in (s["subject"], *s["markets"]) if x])
         rows += (f"<div class='headline'><b>{escape(s['headline'])}</b><div>{escape(s['what'])}</div><div class='why'>{escape(s['why'])}</div>"
-                 f"<div class='meta'><a class='from' href='{escape(s['url'], quote=True)}' target='_blank' rel='noopener noreferrer'>{escape(s['source'])}</a> · {escape(tags)}</div></div>")
-    ui.html(rows)
+                 f"<div class='meta'><a class='from' href='{escape(s['url'], quote=True)}' target='_blank' rel='noopener noreferrer'>{escape(s['source'])}</a> · {escape(s['subject'])}</div>{ui.tag_html(s['markets'])}</div>")
+    ui.tappable(rows, key="brief_cards")
 
 
 def listen():

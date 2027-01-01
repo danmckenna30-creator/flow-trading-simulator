@@ -79,10 +79,10 @@ class Chart {
   }
   measure() {
     const f = this.gd._fullLayout, xa = f.xaxis, ya = f.yaxis;
-    this.xa = xa; this.ya = ya;
+    this.xa = xa; this.ya = ya; this.ya2 = f.yaxis2;              // some charts have a second scale on the right
     const lin = (a) => a.range.map((v) => a.r2l(v));
     if (!this.first) {
-      this.first = { x: lin(xa), y: lin(ya) };
+      this.first = { x: lin(xa), y: lin(ya), y2: this.ya2 && lin(this.ya2) };
       const most = Math.max(...this.gd.calcdata.map((c) => c.length), 1), kinds = this.gd._fullData.map((t) => t.type);
       this.lines = this.gd._fullData.some((t) => t.type === 'scatter' && t.mode.includes('lines')) && this.how.read !== 'near';
       this.flat = this.gd._fullData.some((t) => t.orientation === 'h' && t.type === 'bar') || kinds.includes('heatmap');
@@ -103,10 +103,11 @@ class Chart {
   }
 
   // ── Reading ──
+  scale(t) { return t.yaxis === 'y2' && this.ya2 ? this.ya2 : this.ya; }
   points() {                                                    // every point that can be read, in pixels
-    const out = [], { xa, ya } = this;
+    const out = [], { xa } = this;
     this.gd.calcdata.forEach((cd, i) => {
-      const t = this.gd._fullData[i];
+      const t = this.gd._fullData[i], ya = this.scale(t);
       if (!cd.length || t.visible !== true) return;
       const name = this.gd.data[i].name || '', template = t.hovertemplate || '';
       const label = (a, v) => a.type === 'category' ? a._categories[Math.round(v)] : v;
@@ -222,21 +223,23 @@ class Chart {
     if (!this.zoomed) { x = first.x; y = first.y; }
     else if (!this.both) y = this.lines ? this.refit(x) : first.y;
     const back = (a, r) => r.map((v) => a.l2r(v));
-    await this.P.relayout(this.gd, { 'xaxis.range': back(xa, x), 'yaxis.range': back(ya, y) });
+    const ranges = { 'xaxis.range': back(xa, x), 'yaxis.range': back(ya, y) };
+    if (this.ya2) ranges['yaxis2.range'] = back(this.ya2, this.zoomed && this.lines ? this.refit(x, this.ya2, first.y2) : first.y2);
+    await this.P.relayout(this.gd, ranges);
     this.back.hidden = !this.zoomed; this.clear(); this.measure();
   }
-  refit([a, b]) {
+  refit([a, b], axis = this.ya, otherwise = this.first.y) {
     let low = Infinity, high = -Infinity;
     this.gd.calcdata.forEach((cd, i) => {
       const t = this.gd._fullData[i];
-      if (t.type !== 'scatter' || t.visible !== true) return;
+      if (t.type !== 'scatter' || t.visible !== true || this.scale(t) !== axis) return;
       cd.forEach((d, k) => {
         const near = cd[k + 1]?.x >= a && cd[k - 1]?.x <= b;    // one either side, so the line runs off the edge properly
         if (d.y === undefined || isNaN(d.y) || !((d.x >= a && d.x <= b) || near)) return;
-        const v = this.ya.c2l(d.y); low = Math.min(low, v); high = Math.max(high, v);
+        const v = axis.c2l(d.y); low = Math.min(low, v); high = Math.max(high, v);
       });
     });
-    if (low > high) return this.first.y;
+    if (low > high) return otherwise;
     const pad = (high - low || Math.abs(high) * 0.02 || 1) * 0.08;
     return [low - pad, high + pad];
   }

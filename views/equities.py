@@ -37,7 +37,8 @@ ui.strip(items)
 left, right = st.columns(2, gap="large")
 with left:
     ui.section("US sectors", "Latest day, %" if gap_days <= 1 else f"Since {before:%d %B}, %. A close is missing in between.")
-    ui.bars(today, suffix="%", key="sectors")
+    ui.tap_bars(today, suffix="%", key="sectors", opens=lambda name: f"{name} sector")
+    ui.source("Tap a sector to open it.")
 with right:
     if "RSP" in data:
         both = data[["RSP", "SPY"]].dropna().tail(252)
@@ -54,4 +55,5 @@ with right:
 ui.section("SPY", "Price with its 50 and 200-day averages, $")
 trend = pd.DataFrame({"SPY": spy, "50-day average": spy.rolling(50).mean(), "200-day average": spy.rolling(200).mean()}).tail(252)
 ui.chart(ui.lines(trend, fmt=",.1f"), 320, key="trend")
+ui.tags(["SPY", "S&P 500", "NASDAQ 100", "FTSE 100", "VIX"], key="share_tags", before="Open")
 ui.source(f"Yahoo Finance, {data.index[-1]:%d %b %Y}. Sectors use the SPDR sector funds.")

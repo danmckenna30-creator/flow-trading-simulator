@@ -10,7 +10,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from terminal import detail, feeds, live, ui
-from terminal.config import BY_NAME, BY_SLUG, INSTRUMENTS
+from terminal.config import BY_NAME, INSTRUMENTS, MARKET_PAGES, MARKET_SLUGS
 
 ROOT = Path(__file__).resolve().parents[1]
 CODE = [p for folder in ("terminal", "views", "algo_lab") for p in (ROOT / folder).glob("*.py")]
@@ -53,8 +53,8 @@ def test_facts_and_years_are_right():
 
 def test_every_market_has_an_address_and_words():
     words = json.loads((ROOT / "data" / "markets.json").read_text(encoding="utf-8"))
-    assert set(words) == set(BY_NAME) and len(BY_SLUG) == len(INSTRUMENTS) and BY_NAME["S&P 500"].slug == "s-and-p-500"
-    assert all(re.fullmatch(r"[a-z0-9-]+", s) for s in BY_SLUG)
+    assert set(words) == set(MARKET_PAGES) and len(MARKET_SLUGS) == len(MARKET_PAGES) and BY_NAME["S&P 500"].slug == "s-and-p-500"
+    assert all(re.fullmatch(r"[a-z0-9-]+", s) for s in MARKET_SLUGS)
     assert all(w["what"] and w["about"] and w["desk"] and len(w["drivers"]) == 3 for w in words.values())
 
 
@@ -86,7 +86,7 @@ def text(app):
     return " ".join(m.value for m in app.markdown)
 
 
-@pytest.mark.parametrize("market", INSTRUMENTS, ids=lambda i: i.slug)
+@pytest.mark.parametrize("market", MARKET_PAGES.values(), ids=lambda i: i.slug)
 def test_every_market_opens(market, world):
     app = visit(market.slug)
     assert not app.exception, app.exception[0].value

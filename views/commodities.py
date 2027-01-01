@@ -24,7 +24,7 @@ with left:
 with right:
     ui.section("Volatility", "Annualised, last 60 trading days")
     vol = prices[names].pct_change(fill_method=None).tail(60).std() * 252 ** 0.5 * 100
-    ui.bars(vol, fmt=".0f", suffix="%", key="vol")
+    ui.tap_bars(vol, fmt=".0f", suffix="%", key="vol")
     ui.source("For the same risk, halve the position when volatility doubles.")
 
 ui.section("Performance", "Start of the period = 100")
@@ -38,4 +38,6 @@ if picked:
     ui.source("Front-month futures, which can jump when the contract rolls.")
 
 ui.section("What moves together", "Correlation of daily returns, last 60 trading days")
-ui.correlation(signals.return_correlation(prices[names], 60), "comm_corr")
+table = signals.return_correlation(prices[names], 60)
+ui.correlation(table, "comm_corr")
+ui.strongest(table, "comm_pairs")

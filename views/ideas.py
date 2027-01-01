@@ -32,6 +32,11 @@ def name(idea):
     return f"{idea['direction'].title()} {idea['asset']}" + (f" ({word[:3]} {year[2:]})" if word else "")
 
 
+def page_for(idea):
+    """The market's own page, if it has one."""
+    return next((n for n, t in IDEA_ASSETS.items() if t == ticker(idea)), None)
+
+
 def level(x):
     """Two decimals for big prices and four figures for small ones, without spare zeros."""
     return f"{round(x, 2):,.10g}" if abs(x) >= 50 else f"{x:,.4g}"
@@ -125,11 +130,11 @@ if mistakes:
 open_ideas = [i for i in updated if i["status"] == "Open"]
 if open_ideas:
     ui.section("Open")
-    ui.table([{"Idea": name(i), "Now": (f"{i['pnl_pct']:+.2f}%", i["pnl_pct"]),
+    ui.tap_table([{"Idea": name(i), "Now": (f"{i['pnl_pct']:+.2f}%", i["pnl_pct"]),
                "Entry": level(i['entry_price']), "Last": level(i['current_price']) if i.get("current_price") else "",
                "Target": level(i['target']), "Stop": level(i['stop']), "Reward / risk": f"{i['risk_reward']:.1f}",
                "Added": i["date"][:10], "Horizon": i["horizon"] + (" (passed)" if I.past_horizon(i) else "")} for i in open_ideas],
-             tones=("Now",), left=("Horizon",), hide=("Reward / risk", "Added"))
+             [page_for(i) for i in open_ideas], key="ideas_open", tones=("Now",), left=("Horizon",), hide=("Reward / risk", "Added"))
     for i in open_ideas:
         if i.get("first"):
             was = i["first"]
@@ -174,9 +179,9 @@ with st.form("idea", clear_on_submit=False):
 closed = [i for i in updated if i["status"] != "Open"]
 if closed:
     ui.section("Closed")
-    ui.table([{"Idea": name(i), "Result": "Won" if "Won" in i["status"] else "Lost",
+    ui.tap_table([{"Idea": name(i), "Result": "Won" if "Won" in i["status"] else "Lost",
                "Return": (f"{i['pnl_pct']:+.2f}%", i["pnl_pct"]), "R": f"{i['risk_reward'] if 'Won' in i['status'] else -1.0:+.1f}",
-               "Added": i["date"][:10], "Closed": i.get("closed", "")} for i in reversed(closed)], tones=("Return",), left=("Result",))
+               "Added": i["date"][:10], "Closed": i.get("closed", "")} for i in reversed(closed)], [page_for(i) for i in reversed(closed)], key="ideas_closed", tones=("Return",), left=("Result",))
 
 if updated:
     ui.section("Review one")

@@ -211,6 +211,7 @@ def desk(monkeypatch):
     monkeypatch.setattr(morning_box.ai, "_secret", lambda name, default="": "key" if name == "ANTHROPIC_API_KEY" else default)
     monkeypatch.setattr(morning_box, "clock", lambda: utc("2027-01-05 08:00"))
     monkeypatch.setattr(live, "podcasts", lambda: {})
+    monkeypatch.setattr(morning_box.ui, "tappable", lambda text, key: morning_box.ui.html(text))                      # so the test can read it
     now = lambda target, args, daemon: SimpleNamespace(start=lambda: target(*args))               # straight away, not in the background
     monkeypatch.setattr(morning_box, "threading", SimpleNamespace(Thread=now, Lock=threading.Lock))
     monkeypatch.setattr(morning, "write", lambda day, key, model, service: wrote.append((day, service)) or {"day": day.date().isoformat(), "made": "2027-01-05T08:01:00+00:00", "model": morning.MODELS[service], "cost": .17, "dropped": 0,
@@ -241,7 +242,7 @@ def test_signing_in_writes_it_once_and_keeps_it(desk):
     app, _ = visit("dan")
     for _ in range(3):
         app, text = visit("dan")
-    assert len(desk["wrote"]) == 1 and "&lt;b&gt;Fed&lt;/b&gt; holds" in text and "<b>Fed" not in text and "href='https://www.reuters.com/a/1" in text and "by Claude for about 17 US cents" in text
+    assert len(desk["wrote"]) == 1 and "&lt;b&gt;Fed&lt;/b&gt; holds" in text and "<b>Fed" not in text and "href='https://www.reuters.com/a/1" in text and "by Claude for about 17 US cents" in text and "data-open='Gold'" in text
     assert len(desk["tabs"]["morning_archive"].rows) == 2
     app.button(key="morning_again").click().run()
     app, _ = visit("dan")

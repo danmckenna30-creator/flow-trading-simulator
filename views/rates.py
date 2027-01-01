@@ -35,18 +35,23 @@ def curve_rows(frame):
         past = frame[label] if label in frame else frame[dict([("2s10s", "10Y"), ("10s30s", "30Y")])[label]] - frame[
             dict([("2s10s", "2Y"), ("10s30s", "10Y")])[label]]
         year = past.tail(250)
-        rows.append({"": label, "Last": value, "Month, bp": f"{change:+.0f}",
+        rows.append({"": f"{label[:-1]}-year" if label in frame else label, "Last": value, "Month, bp": f"{change:+.0f}",
                      "Year range": f"{(year <= year.iloc[-1]).mean():.0%}"})
     return rows
+
+
+def curve(country, frame):
+    rows = curve_rows(frame)
+    ui.tap_table(rows, [f"{country} {row['']}" for row in rows], key=f"curve_{country}")
 
 
 left, right = st.columns([9, 11], gap="large")
 with left:
     ui.section("Gilts")
-    ui.table(curve_rows(uk))
+    curve("UK", uk)
     ui.section("Treasuries")
-    ui.table(curve_rows(us))
-    ui.source("Year range: the share of the last 250 days at or below today's level.")
+    curve("US", us)
+    ui.source("Tap one to open it. Year range: the share of the last 250 days at or below today's level.")
 with right:
     ui.section("Curves today", "Yield by maturity, %")
     fig = go.Figure()
@@ -63,6 +68,7 @@ with right:
                                                  "not a pure forecast.")
         ui.sonia_forwards(forwards, sonia, 230, key="forwards")
         ui.source(ui.sonia_forwards_note(forwards))
+    ui.tags(["SONIA", "UK minus US 10-year", "US real yield", "US expected inflation", "US credit conditions"], key="rate_tags", before="Open")
 
 ui.section("History")
 choice, years = st.columns([3, 1])

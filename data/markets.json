@@ -148,5 +148,195 @@
    "Export bans, which countries bring in to protect their own food supply"
   ],
   "desk": "It can jump on politics in a way corn usually doesn't, because so much of it is shipped through the Black Sea."
+ },
+ "SPY": {
+  "what": "A fund that holds the S&P 500, in dollars",
+  "about": "It's one of the most traded funds in the world. It pays dividends, so over years it beats the index figure on the news.",
+  "drivers": [
+   "US interest rates: higher yields make future profits worth less today",
+   "Company profits, especially from the largest technology names",
+   "Growth and jobs data, and what they mean for the Fed"
+  ],
+  "desk": "Its trading volume is a quick read on how busy the day is."
+ },
+ "Technology sector": {
+  "what": "The technology companies in the S&P 500, held in one fund (XLK)",
+  "about": "A few very large companies make up most of it, so it's really a bet on them.",
+  "drivers": [
+   "Spending on chips, software and AI",
+   "Long-term yields: most of the profit is years away",
+   "Trade rules on chips and China"
+  ],
+  "desk": "When yields jump, this is usually one of the first sectors a desk looks at."
+ },
+ "Financials sector": {
+  "what": "The bank, insurance and payment companies in the S&P 500, held in one fund (XLF)",
+  "about": "Banks borrow short and lend long, so the shape of the yield curve matters to them.",
+  "drivers": [
+   "The yield curve: a steeper one usually helps banks",
+   "Bad loans, and worries about them",
+   "Regulation, and how busy dealmaking and trading are"
+  ],
+  "desk": "Falling while yields rise can mean the market is worried about losses and not earnings."
+ },
+ "Health care sector": {
+  "what": "The drug, insurance and medical equipment companies in the S&P 500, held in one fund (XLV)",
+  "about": "People need treatment in good times and bad, so it usually falls less in a sell-off.",
+  "drivers": [
+   "US drug pricing and insurance policy",
+   "Trial results and patents at the big drug makers",
+   "How cautious investors feel"
+  ],
+  "desk": "It's a defensive sector, so leading the market higher is often a cautious sign."
+ },
+ "Consumer discretionary sector": {
+  "what": "The shops, cars and travel companies in the S&P 500, held in one fund (XLY)",
+  "about": "This is what people buy when they feel well off. Amazon and Tesla are a large part of it.",
+  "drivers": [
+   "Jobs and wages",
+   "Interest rates on cards, cars and homes",
+   "Petrol prices, which eat into spending"
+  ],
+  "desk": "A desk compares it with consumer staples to see how confident investors are about households."
+ },
+ "Consumer staples sector": {
+  "what": "The food, drink and household goods companies in the S&P 500, held in one fund (XLP)",
+  "about": "People keep buying toothpaste in a recession, so profits are steady and growth is slow.",
+  "drivers": [
+   "How cautious investors feel",
+   "The cost of ingredients, packaging and transport",
+   "Bond yields, because it's bought for its dividends"
+  ],
+  "desk": "When this leads, investors are usually playing it safe."
+ },
+ "Energy sector": {
+  "what": "The oil and gas companies in the S&P 500, held in one fund (XLE)",
+  "about": "Two giants, Exxon and Chevron, are a large part of it.",
+  "drivers": [
+   "Oil and gas prices",
+   "How much the companies spend on drilling against paying out",
+   "Supply news: OPEC+, sanctions and conflict"
+  ],
+  "desk": "If oil rises and this doesn't, equity investors don't believe the oil move will last."
+ },
+ "Industrials sector": {
+  "what": "The machinery, aerospace and transport companies in the S&P 500, held in one fund (XLI)",
+  "about": "Orders follow the economy, so it's a good read on what investors expect from growth.",
+  "drivers": [
+   "Factory surveys and orders",
+   "Government spending on defence and building",
+   "Tariffs and the dollar"
+  ],
+  "desk": "Watch it next to copper. Both falling is a stronger sign of a slowdown than either alone."
+ },
+ "Materials sector": {
+  "what": "The chemical, metal and packaging companies in the S&P 500, held in one fund (XLB)",
+  "about": "It's one of the smallest sectors, and it follows world growth more than most.",
+  "drivers": [
+   "Metal and chemical prices",
+   "Demand from China",
+   "The dollar"
+  ],
+  "desk": "A mining rally on a tariff headline is different from one on demand, so check the metal as well."
+ },
+ "Real estate sector": {
+  "what": "The property companies in the S&P 500, held in one fund (XLRE)",
+  "about": "These companies borrow a lot and pay out most of their income, so they behave a bit like bonds.",
+  "drivers": [
+   "Long-term yields and the cost of borrowing",
+   "Rents and empty space",
+   "Demand for data centres and warehouses"
+  ],
+  "desk": "It usually moves opposite to the 10-year Treasury yield."
+ },
+ "Utilities sector": {
+  "what": "The power and water companies in the S&P 500, held in one fund (XLU)",
+  "about": "Regulators set many of their prices, so profits are steady.",
+  "drivers": [
+   "Bond yields, because it's bought for its dividends",
+   "Demand for electricity, including from data centres",
+   "How cautious investors feel"
+  ],
+  "desk": "It used to be purely defensive. Demand for power from AI has made it jumpier."
+ },
+ "Communication services sector": {
+  "what": "The media, internet and telecoms companies in the S&P 500, held in one fund (XLC)",
+  "about": "Meta and Alphabet are a large part of it, so it behaves more like technology than telecoms.",
+  "drivers": [
+   "Advertising spending",
+   "AI spending and competition",
+   "Regulation of the big platforms"
+  ],
+  "desk": "Check whether the two giants or the rest are moving before reading anything into it."
+ },
+ "US 10Y Treasuries (IEF)": {
+  "what": "A fund of 7 to 10-year US government bonds, in dollars",
+  "about": "Its price goes up when yields fall. A 1 percentage point rise in yields costs it roughly 7%.",
+  "drivers": [
+   "What the Fed is expected to do",
+   "Inflation data",
+   "How much the US government has to borrow"
+  ],
+  "desk": "Use it for the trade and the 10-year yield for the story. They're mirror images."
+ },
+ "US 30Y Treasuries (TLT)": {
+  "what": "A fund of US government bonds lasting over 20 years, in dollars",
+  "about": "Long bonds move most when yields change. A 1 percentage point rise in yields costs it roughly 15%.",
+  "drivers": [
+   "Long-term inflation expectations",
+   "US government borrowing",
+   "Demand from pension funds and insurers"
+  ],
+  "desk": "It can swing as much as shares, so don't size it as if bonds were safe."
+ },
+ "UK gilts (IGLT)": {
+  "what": "A fund of UK government bonds of all lengths, in pounds",
+  "about": "Its price goes up when gilt yields fall.",
+  "drivers": [
+   "What the Bank of England is expected to do",
+   "UK inflation and wages",
+   "Budgets and how much the UK has to borrow"
+  ],
+  "desk": "Compare it with Treasuries. If only gilts are falling, the problem is in the UK."
+ },
+ "NVIDIA": {
+  "what": "The company behind most of the chips used for AI",
+  "about": "A handful of very large customers buy most of its chips, so their spending plans matter.",
+  "drivers": [
+   "AI spending by the big cloud companies",
+   "US rules on selling chips to China",
+   "Competition, including from its own customers"
+  ],
+  "desk": "It's large enough to move the whole S&P 500 on its results day."
+ },
+ "Apple": {
+  "what": "The maker of the iPhone, with a large services business",
+  "about": "The iPhone still brings in about half of its sales.",
+  "drivers": [
+   "iPhone demand, especially in China",
+   "Growth in services such as the App Store",
+   "Tariffs on goods made in Asia"
+  ],
+  "desk": "It holds a lot of cash and buys back its own shares, so it's often steadier than other technology names."
+ },
+ "Microsoft": {
+  "what": "Software, and the Azure cloud business",
+  "about": "Most of its income comes from subscriptions, so sales are steady.",
+  "drivers": [
+   "Growth at Azure",
+   "How much it spends on data centres, and what it earns from them",
+   "Business spending on software"
+  ],
+  "desk": "The Azure growth rate is usually the number that moves the shares on results day."
+ },
+ "Amazon": {
+  "what": "Online shopping, and the AWS cloud business",
+  "about": "Shopping brings in most of the sales, but AWS brings in much of the profit.",
+  "drivers": [
+   "Growth at AWS",
+   "Consumer spending",
+   "Spending on data centres and delivery"
+  ],
+  "desk": "Look at AWS first on results day, then at the profit margin in shopping."
  }
 }

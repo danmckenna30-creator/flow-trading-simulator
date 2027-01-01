@@ -5,20 +5,19 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-from terminal import detail, feeds, live, ui
-from terminal.config import BY_NAME, BY_SLUG, INSTRUMENTS
+from terminal import compare_box, detail, feeds, live, ui
+from terminal.config import BY_NAME, INSTRUMENTS, MARKET_PAGES, MARKET_SLUGS
 
 S = st.session_state
 SHORT = ("1D", "1W", "1M")
-i = BY_SLUG.get(st.query_params.get("name", ""), INSTRUMENTS[0])
+i = MARKET_SLUGS.get(st.query_params.get("name", ""), INSTRUMENTS[0])
 st.query_params["name"] = i.slug                                # so the address can be shared, and a refresh stays here
-other = st.selectbox("Market", list(BY_NAME), index=list(BY_NAME).index(i.name), label_visibility="collapsed", key=f"market_pick_{i.slug}", width=360)
+other = st.selectbox("Market", list(MARKET_PAGES), index=list(MARKET_PAGES).index(i.name), label_visibility="collapsed", key=f"market_pick_{i.slug}", width=360)
 if other != i.name:
-    ui.open_market(other)
+    ui.open_page(other)
 
 prices, source = live.prices()
-recent = prices[i.name].dropna() if i.name in prices else pd.Series(dtype=float)
-daily = detail.joined(live.market_history(i.ticker), recent)
+daily = live.line(i.name)
 words = json.loads((feeds.DATA / "markets.json").read_text(encoding="utf-8"))[i.name]
 if len(daily) < 30:
     ui.title(i.name, words["what"], "", "")
@@ -45,41 +44,56 @@ if S.get("market_open") != i.slug:                              # just arrived, 
     S.update(market_open=i.slug, market_start=S.get("market_span_kept", "6M"))
 span = st.segmented_control("Time frame", list(detail.SPANS), default=S["market_start"], key=f"market_span_{i.slug}", label_visibility="collapsed", required=True, width="stretch") or "6M"
 S["market_span_kept"] = span
-inside, note = pd.Series(dtype=float), ""
-if span in SHORT:
-    inside = detail.session(live.market_minutes(ticker, "1h" if span == "1M" else "5m"), span)
-    if len(inside) < 2:
-        note = f"Prices through the day aren't loading, so this is {'the last week of' if span == '1D' else 'daily'} closes. "
-if len(inside) > 1:
-    line = inside
-    moved = snap["change"] if span == "1D" else detail.change(pd.concat([detail.since(same, span).iloc[:1], inside.iloc[-1:]]))
-    note = f"{'Every hour' if span == '1M' else 'Every five minutes'}, London time, to {line.index[-1]:%d %B at %H:%M}. "
-else:
-    window = detail.since(same if span in SHORT else daily, "1W" if span == "1D" else span)
-    line, moved = window, snap["change"] if span == "1D" else detail.change(window)
-shown = {"Price": detail.thin(line)}
-if len(inside) < 2 and span not in (*SHORT, "All") and st.toggle("50 and 200-day averages", key="market_averages"):
-    shown |= {f"{n}-day average": detail.thin(daily.rolling(n).mean().loc[line.index[0]:]) for n in (50, 200)}
-heads = None
-if len(inside) > 1 and span != "1D":                            # nights and weekends are left out, so the line doesn't draw a slope while it's shut
-    heads = [f"{t:%a} {t.day} {t:%b, %H:%M}" for t in line.index]
-    shown = {"Price": line.reset_index(drop=True)}
-fig = ui.lines(pd.DataFrame(shown), [ui.INK, ui.BLUE, ui.ORANGE], fmt=f",.{i.decimals}f")
-if span == "1D" and len(inside) > 1 and snap["days"] == 1 and inside.index[-1].normalize() == daily.index[-1]:
-    fig.add_hline(y=snap["before"], line=dict(color=ui.RULE, width=1, dash="dash"), annotation=dict(text="Last close", font=dict(color=ui.MUTED)), annotation_position="top left")
-if heads:
-    at, named = detail.day_marks(line)
-    fig.update_xaxes(tickvals=at, ticktext=named, tickangle=0)
-steep = span == "All" and line.min() > 0 and line.max() / line.min() > 20
-if steep:
-    fig.update_yaxes(type="log", dtick=1)
-grown = f"{1 + moved / 100:,.0f} times what it was" if moved >= 1000 else f"{moved:+.1f}%"
-ui.section(f"{grown} {'when' if moved >= 1000 else detail.WORDS[span]}{' the data starts' if moved >= 1000 else ''}" if pd.notna(moved) else detail.WORDS[span].capitalize())
-ui.chart(fig, 320, legend=len(shown) > 1, key="market_price", heads=heads)
-ui.source(note + ("Each step up the side is ten times the one below, so equal % moves look equal. " if steep else "")
-          + (f"Prices start in {line.index[0]:%B %Y}. " if span == "All" else "")
-          + ("" if not i.ticker.endswith("=F") else "This follows one delivery month. " if exact and span in SHORT else
-             "Nearest delivery month, which can jump when Yahoo moves on to the next one. ") + f"{source.get(i.name, 'Yahoo Finance')}, delayed.")
+
+
+def price_chart():
+    """The price on its own, with prices through the day on the short time frames."""
+    inside, note = pd.Series(dtype=float), ""
+    if span in SHORT:
+        inside = detail.session(live.market_minutes(ticker, "1h" if span == "1M" else "5m"), span)
+        if len(inside) < 2:
+            note = f"Prices through the day aren't loading, so this is {'the last week of' if span == '1D' else 'daily'} closes. "
+    if len(inside) > 1:
+        line = inside
+        moved = snap["change"] if span == "1D" else detail.change(pd.concat([detail.since(same, span).iloc[:1], inside.iloc[-1:]]))
+        note = f"{'Every hour' if span == '1M' else 'Every five minutes'}, London time, to {line.index[-1]:%d %B at %H:%M}. "
+    else:
+        window = detail.since(same if span in SHORT else daily, "1W" if span == "1D" else span)
+        line, moved = window, snap["change"] if span == "1D" else detail.change(window)
+    shown = {"Price": detail.thin(line)}
+    if len(inside) < 2 and span not in (*SHORT, "All") and st.toggle("50 and 200-day averages", key="market_averages"):
+        shown |= {f"{n}-day average": detail.thin(daily.rolling(n).mean().loc[line.index[0]:]) for n in (50, 200)}
+    heads = None
+    if len(inside) > 1 and span != "1D":                            # nights and weekends are left out, so the line doesn't draw a slope while it's shut
+        heads = [f"{t:%a} {t.day} {t:%b, %H:%M}" for t in line.index]
+        shown = {"Price": line.reset_index(drop=True)}
+    fig = ui.lines(pd.DataFrame(shown), [ui.INK, ui.BLUE, ui.ORANGE], fmt=f",.{i.decimals}f")
+    if span == "1D" and len(inside) > 1 and snap["days"] == 1 and inside.index[-1].normalize() == daily.index[-1]:
+        fig.add_hline(y=snap["before"], line=dict(color=ui.RULE, width=1, dash="dash"), annotation=dict(text="Last close", font=dict(color=ui.MUTED)), annotation_position="top left")
+    if heads:
+        at, named = detail.day_marks(line)
+        fig.update_xaxes(tickvals=at, ticktext=named, tickangle=0)
+    steep = span == "All" and line.min() > 0 and line.max() / line.min() > 20
+    if steep:
+        fig.update_yaxes(type="log", dtick=1)
+    grown = f"{1 + moved / 100:,.0f} times what it was" if moved >= 1000 else f"{moved:+.1f}%"
+    ui.section(f"{grown} {'when' if moved >= 1000 else detail.WORDS[span]}{' the data starts' if moved >= 1000 else ''}" if pd.notna(moved) else detail.WORDS[span].capitalize())
+    ui.chart(fig, 320, legend=len(shown) > 1, key="market_price", heads=heads)
+    ui.source(note + ("Each step up the side is ten times the one below, so equal % moves look equal. " if steep else "")
+              + (f"Prices start in {line.index[0]:%B %Y}. " if span == "All" else "")
+              + ("" if not i.ticker.endswith("=F") else "This follows one delivery month. " if exact and span in SHORT else
+                 "Nearest delivery month, which can jump when Yahoo moves on to the next one. ") + f"{'' if i.name in BY_NAME or span in SHORT else 'Past prices are adjusted for dividends. '}{source.get(i.name, 'Yahoo Finance')}, delayed.")
+
+
+spot = st.container()
+others = compare_box.pick(i.name, f"overlay_{i.slug}")
+with spot:
+    if others:
+        compare_box.draw([i.name, *others], "1W" if span == "1D" else span, key="market_price")
+        if span == "1D":
+            ui.source("Overlaid lines use one price a day, so this shows a week.")
+    else:
+        price_chart()
 
 moves = [(label, detail.change(detail.since(same if s in SHORT else daily, s))) for label, s in (("1 week", "1W"), ("1 month", "1M"), ("3 months", "3M"), ("This year", "YTD"), ("1 year", "1Y"), ("5 years", "5Y"))]
 ui.strip([(label, f"{round(x, 1) + 0.0:+.1f}%", "", ui.tone(round(x, 1))) for label, x in moves if pd.notna(x)], tight=True)
@@ -111,11 +125,11 @@ with left:
     ui.chart(ui.lines(detail.volatility(daily).to_frame("Volatility"), fmt=".0f", suffix="%"), 220, legend=False, key="market_vol")
     ui.source(f"Over the last 60 days it's {facts['vol']:.0f}% a year, against {facts['usual_vol']:.0f}% for the last year.")
 with right:
-    links = detail.neighbours(prices, i.name).head(8)
+    links = detail.neighbours(prices if i.name in prices else prices.join(daily.rename(i.name)), i.name).head(8)
     ui.section("What it moves with", "Correlation of daily returns, last 60 trading days")
     if len(links):
-        ui.bars(links, key="market_links")
-        ui.source("1 means they always move together, -1 means always opposite, 0 means no link. These are the eight strongest.")
+        ui.tap_bars(links, key="market_links")
+        ui.source("1 means they always move together, -1 means always opposite, 0 means no link. These are the eight strongest. Tap one to open it.")
     else:
         ui.source("There aren't enough prices for the other markets right now.")
 

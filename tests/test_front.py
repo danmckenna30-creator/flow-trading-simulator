@@ -49,7 +49,7 @@ def test_nothing_that_cant_be_republished():
 
 def test_a_failed_line_keeps_the_last_good_one(monkeypatch):
     st.cache_data.clear(), st.cache_resource.clear()
-    monkeypatch.setattr(feeds, "fred", lambda ids, since: pd.DataFrame({ids[0]: [1.0, 2.0]}, DAYS[-2:]))
+    monkeypatch.setattr(feeds, "fred", lambda ids, *a: pd.DataFrame({ids[0]: [1.0, 2.0]}, DAYS[-2:]))
     assert live.fred_line("T10YIE").iloc[-1] == 2
     monkeypatch.setattr(feeds, "fred", lambda *a: 1 / 0)
     st.cache_data.clear()

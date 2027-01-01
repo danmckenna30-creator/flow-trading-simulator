@@ -83,3 +83,8 @@ def reading(got: dict[str, pd.Series]) -> str:
         s = next(iter(got.values()))
         return f"On {day(s)} it was {place(s)}."
     return " ".join(f"The {k} is {place(s)} ({day(s)})." for k, s in got.items())
+
+
+def pages(g: Gauge) -> list[str]:
+    """The lines in it that have their own page."""
+    return {"10-year yields": ["UK 10-year", "US 10-year"], "2s10s": ["UK 2s10s", "US 2s10s"], "10s30s": ["UK 10s30s", "US 10s30s"]}.get(g.name, [g.name])

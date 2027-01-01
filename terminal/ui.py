@@ -10,8 +10,9 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from . import ai, feeds
-from .config import BY_NAME
+from . import ai, compare, feeds
+from .config import BY_NAME, MARKET_PAGES
+from .rates import RATES
 
 # Chart colours, in order. They pass a colour-blindness check on black.
 BLUE, ORANGE, GREEN, YELLOW, PINK = SERIES = ["#4A9EF0", "#DF7F2B", "#2FB37A", "#BC9720", "#D9689B"]
@@ -97,10 +98,22 @@ button[kind="primary"] p, button[kind="primaryFormSubmit"] p {{ color: #000 !imp
 [class*="st-key-market_span"] [role="radiogroup"], [class*="st-key-market_span"] [data-baseweb="button-group"] {{ flex-wrap: nowrap; width: 100%; }}
 [class*="st-key-market_span"] button {{ flex: 1 1 0; min-width: 0 !important; padding: 0 !important; }} [class*="st-key-market_span"] button * {{ overflow: visible !important; }} [class*="st-key-market_span"] button p {{ font-size: .84rem; }}
 .mt-sorry {{ color: {MUTED}; font-size: .9rem; }}
-.mt-rows tr[data-open] {{ cursor: pointer; -webkit-tap-highlight-color: transparent; }}
+.mt-rows [data-open] {{ cursor: pointer; -webkit-tap-highlight-color: transparent; }}
 .mt-rows tr[data-open]:hover td, .mt-rows tr.going td {{ background: #141414; }}
-.mt-rows tr[data-open]:focus-visible {{ outline: 2px solid {BLUE}; outline-offset: -2px; }}
+.mt-rows [data-open]:focus-visible {{ outline: 2px solid {BLUE}; outline-offset: -2px; }}
 .mt-rows td.go, .mt-rows th.go {{ width: 1rem; padding-left: .45rem; color: {MUTED}; font-size: 1.1rem; line-height: 1; }}
+.mt-rows .tag {{ display: inline-block; border: 1px solid {RULE}; color: {INK}; padding: .1rem .55rem .15rem; margin: .2rem .35rem .1rem 0; font-size: .84rem; white-space: nowrap; }}
+.mt-rows .tag::after {{ content: "›"; color: {MUTED}; margin-left: .35rem; }} .mt-rows .tag:hover, .mt-rows .tag.going {{ background: #1C1C1C; }}
+.mt-rows td.bar {{ width: 45%; }} .mt-rows .track {{ display: block; position: relative; height: .8rem; }}
+.mt-rows .track i {{ position: absolute; top: 0; bottom: 0; }} .mt-rows .track u {{ position: absolute; top: -2px; bottom: -2px; width: 1px; background: {RULE}; }}
+[data-testid="stSidebarNavItems"] [data-testid="stSidebarNavLink"] p {{ font-size: 1.02rem; }}
+[data-testid="stSidebarNavItems"] > div {{ border-top: 1px solid {RULE}; margin-top: .8rem; padding-top: .5rem; }}
+[data-testid="stNavSectionHeader"] {{ padding-top: .2rem !important; padding-bottom: .2rem !important; }}
+[data-testid="stNavSectionHeader"] p {{ font-size: 1.3rem !important; font-weight: 600 !important; color: {AMBER} !important; line-height: 1.3; }}
+[data-testid="stSidebarNavItems"] > div [data-testid="stSidebarNavLink"] {{ margin-left: .9rem; }}
+[data-testid="stSidebarNavItems"] > div [data-testid="stSidebarNavLink"] p {{ font-size: .95rem; color: #C4C4C4; }}
+[data-testid="stTopNavSection"] p {{ font-size: 1.08rem !important; font-weight: 600 !important; color: {AMBER} !important; }}
+[data-testid="stTopNavDropdownLink"] p {{ font-size: .95rem; }}
 @media (max-width: 640px) {{ .mt-rows tr[data-open] td {{ padding-top: .42rem; padding-bottom: .42rem; }} }}
 .heads, [class*="st-key-rows"] button p {{ display: grid !important; column-gap: .6rem; align-items: center; width: 100%; }}
 [class*="st-key-rows1"] .heads, [class*="st-key-rows1"] button p {{ grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }}
@@ -216,29 +229,97 @@ def short(x: float) -> str:
 
 # ── Tables ─────────────────────────────────────────────────────────────────
 
-def table(rows: list[dict], left: tuple = (), tones: tuple = (), hide: tuple = (), total: bool = False):
-    """A plain table. The first column and any in `left` are words. The rest are figures.
-
-    Give a figure as text, or as (text, number) to colour it by sign when its column is in
-    `tones`. Columns in `hide` drop out on a phone. `total` rules off the last row.
-    """
-    if not rows:
-        return
+def _table(rows: list[dict], left: tuple = (), tones: tuple = (), hide: tuple = (), total: bool = False, opens: list[str] | None = None) -> str:
     columns = list(rows[0])
     words = {columns[0], *left}
 
     def cls(c, *extra):
         return " ".join([*("l" if c in words else "n",), *(["hide"] if c in hide else []), *[e for e in extra if e]])
 
-    head = "".join(f"<th class='{cls(c)}'>{escape(c)}</th>" for c in columns)
+    head = "".join(f"<th class='{cls(c)}'>{escape(c)}</th>" for c in columns) + ("<th class='go'></th>" if opens else "")
     body = ""
     for k, row in enumerate(rows):
         cells = ""
         for c in columns:
             text, number = row[c] if isinstance(row[c], tuple) else (row[c], np.nan)
             cells += f"<td class='{cls(c, tone(number) if c in tones else '')}'>{escape(str(text))}</td>"
-        body += f"<tr class='{'total' if total and k == len(rows) - 1 else ''}'>{cells}</tr>"
-    html(f"<div class='wide'><table class='t'><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>")
+        if opens:
+            cells += f"<td class='go'>{'›' if opens[k] else ''}</td>"
+        body += f"<tr class='{'total' if total and k == len(rows) - 1 else ''}'{_opens(opens[k]) if opens else ''}>{cells}</tr>"
+    return f"<div class='wide'><table class='t'><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>"
+
+
+def table(rows: list[dict], left: tuple = (), tones: tuple = (), hide: tuple = (), total: bool = False):
+    """A plain table. The first column and any in `left` are words. The rest are figures.
+
+    Give a figure as text, or as (text, number) to colour it by sign when its column is in
+    `tones`. Columns in `hide` drop out on a phone. `total` rules off the last row.
+    """
+    if rows:
+        html(_table(rows, left, tones, hide, total))
+
+
+# ── Things you can tap ─────────────────────────────────────────────────────
+
+def has_page(name: str) -> bool:
+    return name in MARKET_PAGES or name in RATES
+
+
+def open_page(name: str):
+    """Go to a market's or a yield's own page. Two names with a | between them open on one chart."""
+    if "|" in name:
+        both = [n for n in name.split("|") if has_page(n)]
+        st.switch_page("views/compare.py", query_params={"lines": ",".join((MARKET_PAGES.get(n) or RATES[n]).slug for n in both)})
+    elif name in MARKET_PAGES:
+        st.switch_page("views/market.py", query_params={"name": MARKET_PAGES[name].slug})
+    elif name in RATES:
+        st.switch_page("views/rate.py", query_params={"name": RATES[name].slug})
+
+
+def _opens(name: str | None, label: str = "") -> str:
+    """What makes one bit of our HTML tappable."""
+    if not name:
+        return ""
+    return f" data-open='{escape(name, quote=True)}' tabindex='0' role='link' aria-label='Open {escape(label or name.replace('|', ' and '), quote=True)}'"
+
+
+def tappable(text: str, key: str):
+    """Our own HTML, where anything marked with _opens goes to its page. Everything from outside has to be escaped already."""
+    picked = _rows(key=key, on_open_change=lambda: None, data={"html": text}).open
+    if picked:
+        open_page(picked)
+
+
+def tap_table(rows: list[dict], opens: list[str | None], key: str, **how):
+    """A table whose rows open a page. opens has a name for each row, or None for a row with nowhere to go."""
+    if rows:
+        tappable(_table(rows, opens=opens, **how), key)
+
+
+def tap_bars(values: pd.Series, key: str, fmt: str = "+.2f", suffix: str = "", opens=lambda name: name):
+    """Bars either side of zero, largest first. Tapping one opens its page."""
+    values = values.dropna().sort_values(ascending=False)
+    if values.empty:
+        return
+    low, high = min(values.min(), 0), max(values.max(), 0)
+    at, body = lambda v: (v - low) / (high - low or 1) * 100, ""
+    for name, v in values.items():
+        to = opens(name) if has_page(opens(name)) else None
+        bar = f"<i style='left:{at(min(v, 0)):.1f}%;width:{abs(at(v) - at(0)):.1f}%;background:{BLUE if v >= 0 else ORANGE}'></i>"
+        body += (f"<tr{_opens(to)}><td class='l'>{escape(str(name))}</td><td class='bar'><span class='track'><u style='left:{at(0):.1f}%'></u>{bar}</span></td>"
+                 f"<td class='n'>{v:{fmt}}{suffix}</td><td class='go'>{'›' if to else ''}</td></tr>")
+    tappable(f"<table class='t'><tbody>{body}</tbody></table>", key)
+
+
+def tags(names: list[str], key: str, before: str = ""):
+    """Small buttons, each opening a page."""
+    names = [n for n in names if has_page(n)]
+    if names:
+        tappable((f"<span class='quiet' style='font-size:.84rem;margin-right:.5rem'>{escape(before)}</span>" if before else "") + tag_html(names), key)
+
+
+def tag_html(names: list[str]) -> str:
+    return "".join(f"<span class='tag'{_opens(n)}>{escape(n)}</span>" for n in names)
 
 
 def strip(items: list[tuple], tight: bool = False):
@@ -275,15 +356,12 @@ def market_table(prices: pd.DataFrame, snap: pd.DataFrame, names: list[str], sou
         marks.add(mark)
         change, z = round(d["change"], 2) + 0.0, round(d["z"], 1) + 0.0
         bold = " style='font-weight:600'" if abs(z) >= 2 else " class='quiet'"
-        body += (f"<tr data-open='{escape(n, quote=True)}' tabindex='0' role='link' aria-label='Open {escape(n, quote=True)}'><td class='l'>{escape(n)}{mark}</td><td class='n'>{d['last']:,.{i.decimals}f}</td>"
+        body += (f"<tr{_opens(n)}><td class='l'>{escape(n)}{mark}</td><td class='n'>{d['last']:,.{i.decimals}f}</td>"
                  f"<td class='n {tone(change)}'>{change:+.2f}</td>"
                  f"<td class='n'><span{bold}>{'' if pd.isna(z) else f'{z:+.1f}'}</span></td>"
                  f"<td>{spark(prices[n].dropna().tail(63).tolist())}</td><td class='go'>›</td></tr>")
-    picked = _rows(key=key, on_open_change=lambda: None, data={"html":
-                   "<table class='t'><thead><tr><th class='l'></th><th>Last</th><th>Day %</th><th>Std devs</th><th>3 months</th><th class='go'></th></tr>"
-                   f"</thead><tbody>{body}</tbody></table>"}).open
-    if picked in BY_NAME:
-        open_market(picked)
+    tappable("<table class='t'><thead><tr><th class='l'></th><th>Last</th><th>Day %</th><th>Std devs</th><th>3 months</th><th class='go'></th></tr>"
+             f"</thead><tbody>{body}</tbody></table>", key)
     source("Tap a market to open it. Std devs: the day's move divided by a normal day's move over the last 60. Bold is 2 or more."
            + (" * covers more than one day, because a close is missing." if "*" in marks else "")
            + (" † moved on to its next delivery month, so the day's move compares that contract with itself. Yesterday's close was a different one." if "†" in marks else "")
@@ -291,10 +369,6 @@ def market_table(prices: pd.DataFrame, snap: pd.DataFrame, names: list[str], sou
            + f" {' and '.join(sorted(set(sources.values())))}, delayed.")
     if gone := [n for n in wanted if n not in snap.index]:
         source(f"Not loading right now: {', '.join(gone)}.")
-
-
-def open_market(name: str):
-    st.switch_page("views/market.py", query_params={"name": BY_NAME[name].slug})
 
 
 def span_bar(low: float, high: float, place: float, price):
@@ -337,6 +411,8 @@ def chart(fig: go.Figure, height: int = 300, legend: bool = True, key: str | Non
         legend=dict(orientation="h", yanchor="bottom", y=1.0, x=0, font=dict(color=INK)))
     fig.update_xaxes(showgrid=False, linecolor=RULE, zeroline=False, automargin=True, title_font_size=13)
     fig.update_yaxes(showgrid=grid, gridcolor=LINE, zerolinecolor=RULE, automargin=True, title_font_size=13)
+    if "yaxis2" in fig.layout:                                # one set of grid lines is enough
+        fig.update_layout(yaxis2_showgrid=False)
     _chart(key=key, height=height, data={"fig": fig.to_json(), "height": height, "read": "near" if hover == "closest" else "x", "x": x, "heads": heads})
 
 
@@ -371,9 +447,9 @@ def bars(values: pd.Series, fmt: str = "+.2f", suffix: str = "", height: int | N
     chart(fig, height or 30 + 26 * len(values), legend=False, key=key, grid=False)
 
 
-def year_bars(values: pd.Series, key: str, height: int = 220):
+def year_bars(values: pd.Series, key: str, height: int = 220, fmt: str = "+.1f", suffix: str = "%"):
     """One bar a year, blue for up and orange for down."""
-    fig = go.Figure(go.Bar(x=[str(y) for y in values.index], y=values, marker_color=[BLUE if v >= 0 else ORANGE for v in values], hovertemplate="%{y:+.1f}%<extra></extra>"))
+    fig = go.Figure(go.Bar(x=[str(y) for y in values.index], y=values, marker_color=[BLUE if v >= 0 else ORANGE for v in values], hovertemplate=f"%{{y:{fmt}}}{suffix}<extra></extra>"))
     fig.update_xaxes(type="category", tickangle=0, tickvals=[str(y) for y in values.index], ticktext=[f"’{y % 100:02d}" for y in values.index])
     fig.update_layout(bargap=0.35)
     fig.add_hline(y=0, line=dict(color=RULE, width=1))
@@ -431,6 +507,13 @@ def correlation(frame: pd.DataFrame, key: str):
         hovertemplate="%{y} and %{x}: %{z:.2f}<extra></extra>"))
     fig.update_yaxes(autorange="reversed")
     chart(fig, 50 + 32 * len(frame), legend=False, key=key, hover="closest", grid=False)
+
+
+def strongest(table: pd.DataFrame, key: str):
+    """The closest links in a correlation table. Tapping one overlays the two."""
+    found = compare.pairs(table)
+    tap_table([{"Strongest links": f"{a} and {b}", "": f"{r:+.2f}", "They move": compare.words(r)} for a, b, r in found], [f"{a}|{b}" for a, b, _ in found], key=key, left=("They move",))
+    source("Tap a pair to see both on one chart.")
 
 
 # ── AI ─────────────────────────────────────────────────────────────────────

@@ -7,8 +7,9 @@ from dataclasses import astuple
 import pandas as pd
 import streamlit as st
 
-from . import feeds, flow, flow_lab
-from .config import INSTRUMENTS, SECTORS
+from . import detail, feeds, flow, flow_lab
+from . import rates as R
+from .config import INSTRUMENTS, MARKET_PAGES, SECTORS
 
 
 # ── When a download fails ──────────────────────────────────────────────────
@@ -133,9 +134,8 @@ def _fresh_rates():
 @_again(lambda got, code: got is not None and _all_arrived("fred", [code]))
 @st.cache_data(ttl=3600, show_spinner="Loading")
 def fred_line(code: str) -> pd.Series | None:
-    """One series from FRED, for the front page dropdown. If it fails, the last one that loaded. None if there isn't one."""
-    since = (pd.Timestamp.today().normalize() - pd.DateOffset(years=3)).date().isoformat()
-    return _or_last_good("fred", [code], lambda: feeds.fred([code], since)).get(code)
+    """One series from FRED, since 2005. If it fails, the last one that loaded. None if there isn't one."""
+    return _or_last_good("fred", [code], lambda: feeds.fred([code])).get(code)
 
 
 def prices():
@@ -423,7 +423,7 @@ def everything():
     return frame, source, r["gilt_curve"], r["us_curve"], r["sonia_forwards"], r["sonia"]
 
 
-@st.cache_data(ttl=3600, show_spinner="Loading its history", max_entries=40)
+@st.cache_data(ttl=3600, show_spinner="Loading its history", max_entries=80)
 def _market_history(ticker: str) -> pd.Series:
     return feeds.yahoo([ticker], "max")[ticker].dropna()
 
@@ -434,6 +434,29 @@ def market_history(ticker: str) -> pd.Series:
         return _market_history(ticker)
     except Exception:
         return pd.Series(dtype=float, index=pd.DatetimeIndex([]))
+
+
+@st.cache_data(ttl=600, show_spinner=False, max_entries=60)
+def _newest(ticker: str) -> pd.Series:
+    return feeds.yahoo([ticker], "5d")[ticker].dropna()
+
+
+def newest_closes(name: str) -> pd.Series:
+    """The last few closes, newer than the long history. From the front page's prices if it's there, so the two agree."""
+    try:
+        front = _prices()[0]
+        return front[name].dropna() if name in front else _newest(MARKET_PAGES[name].ticker)
+    except Exception:
+        return pd.Series(dtype=float, index=pd.DatetimeIndex([]))
+
+
+def line(name: str) -> pd.Series:
+    """Every day there is for anything that has a page: closes for a market, or the level of a yield. Empty if it isn't loading."""
+    if name in MARKET_PAGES:
+        return detail.joined(market_history(MARKET_PAGES[name].ticker), newest_closes(name))
+    r = R.RATES[name]
+    uk, us, _, _ = rates() if not r.fred else (None,) * 4
+    return R.series(r, uk, us, fred_line(r.fred) if r.fred else None)
 
 
 @st.cache_data(ttl=120, show_spinner="Loading prices", max_entries=80)
