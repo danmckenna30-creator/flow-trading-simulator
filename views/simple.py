@@ -220,5 +220,5 @@ else:
              tones=tuple(f"Line {x:g}" for x in simple.TRY_LINES))
     ui.source("All of them made money, which is encouraging, but none of the others was checked against luck. Picking the best one afterwards would be "
               "fooling ourselves, so the rule keeps the settings we wrote down first: a year, and a line of 0.5.")
-    ui.source("It failed the first years, so 2015 onwards wasn't tested. Yahoo joins one futures contract to the next without adjusting for the gap, "
+    ui.source("It failed on these years, and again on 2015 to 2026. Safety limit, under Finished experiments, has that test. Yahoo joins one futures contract to the next without adjusting for the gap, "
               "so some of this profit wouldn't be real. That matters most for natural gas and live cattle.")

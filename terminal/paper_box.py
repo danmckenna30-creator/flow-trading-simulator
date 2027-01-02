@@ -360,7 +360,7 @@ def overview(account: dict, r: dict, markets: dict, readings: dict):
         ui.source("You and the rule started together with the same pot. It takes every trade in its markets, and you take the ones you want. You can also trade your own ideas, which are scored apart.")
         ui.source("This is practice money, and nothing here places a real trade. Prices are from Yahoo Finance and can jump when one futures contract moves to the next. Real "
                   "contracts come in fixed sizes that are often far bigger than these. FTSE 100, DAX, UK gilts and company bonds are funds that follow them. Changes in the exchange rate aren't counted.")
-        ui.source("The rule was only ever tested on commodities, and it failed. We haven't tested it on equities or bonds, so treat those as an experiment.")
+        ui.source("The rule failed its final test. On 48 markets from 2015 to 2026 it lost a little money, and random versions often did better. We haven't tested it on single companies.")
     end(account, r)
 
 
@@ -749,7 +749,7 @@ def past_signals(signals: list[dict], year_ago: pd.Timestamp, secret: bool):
     ui.table([{"Rule said": ("BUY" if x["side"] > 0 else "SELL", x["side"]), "From": when(x), "Until": nb(f"{x['until']:%d %b %y}") if x["until"] is not None else "Now"}
               | ({} if secret else {"Result": (f"{x['made']:+.1f}%", x["made"]) if x["made"] is not None else "–"}) for x in reversed(shown[-MOST_PAST:])], left=("From", "Until"), tones=("Rule said", "Result"))
     if secret:
-        ui.source("How commodity signals have turned out since 2015 is kept hidden, because those years are being saved for a fair final test of the rule.")
+        ui.source("How commodity signals turned out since 2015 isn't shown here. Across all of them, the rule lost money in its final test.")
         return
     over = [x for x in shown if x["until"] is not None and x["made"] is not None]
     if over:

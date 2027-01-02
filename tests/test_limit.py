@@ -107,3 +107,12 @@ def test_the_final_years_start_with_the_first_signal_it_can_read():
     assert limit.months({"a": cut})[0] == pd.Period("2015-01")
     found = limit.trades(cut, simple.side(cut))
     assert found and all(cut.index[t["enter"]] > limit.FINAL_START for t in found)
+
+
+def test_the_final_result_matches_its_prices():
+    a, f = json.loads((feeds.DATA / "final_test.json").read_text()), pd.read_parquet(feeds.DATA / "final_prices.parquet")
+    assert len(f.columns) == a["count"] == 48 and f.index[-1] <= limit.FINAL_END and not a["works"] and not a["better"]
+    for name, most in (("old", None), ("limit", limit.MOST)):
+        now = limit.summary({m: f[m].dropna() for m in f}, most=most)
+        assert [now[k] for k in ("total", "fall", "sharpe", "cuts")] == pytest.approx([a[name][k] for k in ("total", "fall", "sharpe", "cuts")])
+    assert a["works"] == limit.works(a) and a["better"] == limit.better(a["old"], a["limit"])

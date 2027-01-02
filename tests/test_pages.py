@@ -471,7 +471,7 @@ def test_what_a_markets_page_says(monkeypatch):
     from test_paper import account
     trading(monkeypatch, None, [pd.Timestamp("2026-12-29T14:01Z")])
     app = opened(run("trading.py", username="dan", paper=account()), "GC=F")
-    assert not app.exception and "being saved for a fair final test" in said(app) and "Result</th>" not in said(app)       # commodity results since 2015 stay hidden
+    assert not app.exception and "the rule lost money in its final test" in said(app) and "Result</th>" not in said(app)       # commodity results since 2015 stay hidden
     app = opened(run("trading.py", username="dan", paper=account()), "ZN=F")
     assert not app.exception and "Past signals" in said(app) and "Result</th>" in said(app) and "Is it still moving?" in said(app)
     for span in ("3 months", "5 years", "All"):
@@ -791,3 +791,4 @@ def test_the_safety_limit_page():
     app = run("limit.py")
     text = " ".join(m.value for m in app.markdown)
     assert not app.exception and "Passed." in text and "£232,643" in text and "99%" in text and "27% smaller" in text and "110%" in text and "£413" in text and "£166" in text and "one big event" in text
+    assert "Failed." in text and "-£25k" in text and "£8.2k" in text and "50% of random versions" in text

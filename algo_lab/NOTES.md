@@ -1082,6 +1082,29 @@ Known before running:
 - **Not all of it is unseen.** Market pages in the app show past signals since 2015 for shares and bonds, and anyone knows roughly how markets went. Neither was used to pick the rule or the limit. The results for the
   13 commodities were kept hidden for this, so they're the cleanest part.
 
+Result, run once on 2 January 2027 (all 48 markets, none left out, 12 years): **failed both questions.**
+
+| Version | Sharpe | Made | Worst fall | Trades | Cuts | Beats | Luck |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Old rule | -0.03 | -25,149 | 330,464 | 506 | 0 | 24% | 54% |
+| Safety limit | 0.01 | 8,178 | 337,442 | 506 | 91 | 50% | 48% |
+
+- **Question 1:** the limit made almost nothing and did about as well as random dates. If the rule were still as good as it was before 2015, a result this bad would come up less than 1 time in 100. If it
+  were half as good, about 1 time in 9.
+- **Question 2:** the worst fall was slightly bigger. This one was a slow loss over 2016 to 2020, mostly lots of ordinary trades going wrong, and a limit on big winners can't help with that.
+- **What changed:** 30% of trades won, against 43% before, and the average winner was smaller (5,107 against 6,551). Losers were about the same size. Trends were shorter and turned round more.
+- **By kind (old, limit):** commodities -14,393 and 35,547, shares -16,610 and -25,116, bonds 64,982 and 56,994, currencies -59,127 and -59,247. Bonds were helped by 2022.
+- **The 13 commodities kept hidden for this:** -59,795 and -15,800. So the cleanest part failed too.
+- Buying made 189,857 and 231,354, and selling lost 215,006 and 223,176.
+- With the dear holding cost both lost over 500,000. So daily spread bets would have been far worse.
+- With interest and rough dividends counted: 15,132 and 48,281 (Sharpe 0.02 and 0.06). Still nowhere near passing.
+- Leaving out any one market never took the limit's Sharpe ratio above 0.05.
+- Worked out afterwards: buying all 48 markets once and holding made 581,740, with a Sharpe ratio of 0.42 before interest. So the rule was worse than doing nothing clever.
+- A second version of the sums matched both totals to within 10 pounds, and the worst falls and cuts exactly.
+
+**What happens now, as decided beforehand:** the limit doesn't go in the app, and the pages say the rule failed. The trading account carries on as practice. 2015 to 2026 is used up, so any change to this rule
+needs prices from after today. Selling has lost money in every test, but dropping it now would be picking after seeing the answer, and would mostly be a bet that prices go up.
+
 ## The morning brief, 31 December 2026
 
 It replaced the GNews headlines, which were 12 hours late and often off the subject. Dan would rather have a few good stories once a day.

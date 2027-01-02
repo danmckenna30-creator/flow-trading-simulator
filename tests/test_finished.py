@@ -39,7 +39,7 @@ def test_the_list_opens_each_one(monkeypatch):
     went = []
     monkeypatch.setattr(st, "switch_page", went.append)
     app = AppTest.from_file(str(ROOT / "views" / "finished.py"), default_timeout=60).run()
-    assert not app.exception and said(app).count("Failed.") == 7 and said(app).count("Passed.") == 1 and "Still being tracked" in said(app) and "15% chance" in said(app)
+    assert not app.exception and said(app).count("Failed.") == 8 and "Passed." not in said(app) and "Still being tracked" in said(app) and "lost £25,149" in said(app)
     for e in finished.experiments():
         next(b for b in app.button if b.key == f"open_{e.path}").click().run()
         assert went[-1] == f"views/{e.page}" and (ROOT / went[-1]).exists()

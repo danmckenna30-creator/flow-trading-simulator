@@ -21,7 +21,7 @@ for e in done:
         if st.button("See the full test", key=f"open_{e.path}"):
             st.switch_page(f"views/{e.page}")
 
-rule = json.loads((feeds.DATA / "simple_test.json").read_text())["build"]
-ui.section("Not finished: the momentum rule", "The one in your trading account and You vs the rule")
-ui.read(f"It missed a pass mark too. It beat {rule['beats']:.0%} of random versions, which is enough, but there was still a {rule['chance_of_nothing']:.0%} chance its profit wasn't real, "
-        "and that had to be under 5%. The trading account is its next test, on prices nobody has seen yet.")
+final = json.loads((feeds.DATA / "final_test.json").read_text())["old"]
+ui.section("The momentum rule itself", "The one in your trading account and You vs the rule")
+ui.read(f"It failed its final test too. On 48 markets from 2015 to 2026 it lost £{abs(final['total']):,.0f} at £1,000 a trade, and beat {final['beats']:.0%} of random versions when it needed 95%. "
+        "So use your trading account to practise, and don't expect the rule to make money.")
