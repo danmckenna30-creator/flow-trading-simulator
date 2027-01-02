@@ -1105,6 +1105,36 @@ Result, run once on 2 January 2027 (all 48 markets, none left out, 12 years): **
 **What happens now, as decided beforehand:** the limit doesn't go in the app, and the pages say the rule failed. The trading account carries on as practice. 2015 to 2026 is used up, so any change to this rule
 needs prices from after today. Selling has lost money in every test, but dropping it now would be picking after seeing the answer, and would mostly be a bet that prices go up.
 
+## 15. Getting in earlier, with the safety limit and a volatility check
+
+Dan's idea, 2 January 2027, and the last test of this rule: get in much earlier, accept lots more trades, keep the safety limit, and use volatility. `early.py` has it, `scripts/run_early.py` runs it.
+
+**The problem with testing it:** 2000 to 2026 is used up. Any version that looks good there could be the best of many lucky ones. So those years are practice, the marks allow for having 12 goes, and a winner still
+has to pass on prices none of our rules have seen. Those are from before 2000.
+
+Rules, written before running any of it:
+
+- **Six ways in,** each on the same strength measure: the old rule (252 days, line at 0.5), a lower line (252 days, 0.25), no line (252 days, 0, so it's always in), six months (126, 0.5), three months (63, 0.5)
+  and one month (21, 0.5). Each one gets out or turns round when its own signal points the other way.
+- **The volatility check, on or off:** if the last month is at least 1.5 times as volatile as the last year, don't open anything. Wait, and open it once it's calm if the signal still stands. A trade already on is
+  kept, and still closed if its signal turns. That's 12 versions.
+- **All 12 have the safety limit** of 3, and section 13's sizes and costs: 0.05% each way and 0.2% a year to hold. All start once a market has 252 days of moves.
+- **Practice years:** the same 48 markets, 2000 to 2026, each market's two stored pieces joined at the end of 2014.
+- **The winner** is the best Sharpe ratio over all those years. To go further it has to do all four:
+  1. Make money from 2000 to 2014.
+  2. Have a Sharpe ratio of at least 0.3 from 2015 to 2026. Only working before 2015 is what we already have.
+  3. Beat 95% of 1,000 random sets, where each set also keeps its own best of 12.
+  4. Have under a 5% chance of being luck, where each resample also keeps its own best of 12.
+- **If it passes,** the clean test is opened: currencies, bonds and share indexes before 2000, with its markets and marks written here before getting a price. Trends are known to have been strong back then, so passing
+  would only earn it a place as practice money in the app, next to the old rule, from today on.
+- **If it fails,** that's the end for this rule. The prices from before 2000 stay shut for some other idea.
+- **For information only:** every version in both halves, which one you'd have picked at the end of 2014 and how it then did, each kind of market, dealing costs of 0.02% and 0.1%, the dear holding cost, and how
+  many trades and how much they made on average.
+
+Known before running: section 9 ran all six ways in but one on 13 commodities to 2014, without the limit. At a line of 0.5 the Sharpe ratios were 0.28 for a year, 0.22 for six months,
+0.26 for three and 0.11 for one. A year at 0.25 had 0.33. `stage.py` still never opens, closes or sizes
+a trade. This test has its own copy of the 1.5 times check.
+
 ## The morning brief, 31 December 2026
 
 It replaced the GNews headlines, which were 12 hours late and often off the subject. Dan would rather have a few good stories once a day.
