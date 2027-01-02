@@ -1011,7 +1011,11 @@ Rules, written before getting any of the new prices:
   the limit has the smaller worst fall and the better Sharpe ratio.
 - **What happens next:** 2015 onwards stays closed whatever the answer, until Dan decides to open it.
 
-Known problems, before running: these 20 move partly with the 33 already used, and cover the same years, so they're a weaker test than section 12's. Dan and I already know that 2008 had big trends and
+**A change to the markets, made on 2 January 2027 before running anything on them.** Five are left out for bad prices: petrol, palladium, soybean meal, lean hogs and oats. The cut-off is more than five
+daily moves over 12%, a gap of over 30 days, or the same close more than ten days running. Most of the jumps are on the day one contract replaces the next, where the new one is a different season's price, so
+nobody could have made or lost that money. That leaves 15 markets: four commodities, nine share indexes and two currencies. Sweden's index only starts in November 2008.
+
+Known problems, before running: these 15 move partly with the 33 already used, and cover the same years, so they're a weaker test than section 12's. Dan and I already know that 2008 had big trends and
 a big fall, which is just what a limit helps with.
 
 ## The morning brief, 31 December 2026
