@@ -1170,6 +1170,46 @@ Pounds made, with the Sharpe ratio after it:
 
 What this means: the speed, the limit, the sizes and the volatility check have all been tried now, and the problem is the signal. Since 2015, a past move in these markets hasn't said enough about the next one.
 
+## 16. Dips with the trend
+
+Dan's choice, 2 January 2027: join mean reversion and momentum into one rule. Buy a share that's been strong all year but has just fallen behind its sector with no news. Sell one that's been weak all year
+but has just jumped ahead with no news. `dips.py` has it, `scripts/collect_dips.py` gets the data and `scripts/run_dips.py` runs it.
+
+**Why it might pay:** someone in a hurry to sell can push a price too far, and whoever takes the other side gets paid when it comes back. The year is there to help pick which dips to buy, not to make money by itself.
+**Why it might not:** after costs there may be nothing left, and everyone knows about it.
+
+Rules, written before getting any prices for it:
+
+- **Companies:** the S&P 500 (big) and S&P 400 (smaller) as the lists stood each July from 2010, from `share_lists.csv`. So it only uses companies that were in the index at the time. Ones we can't match to
+  filings are left out.
+- **Once a week,** at the last close of the week. **The gap** is the share's move over the last five trading days less the average of its sector's members. It counts when it's at least 1.5 normal weeks,
+  where a normal week comes from the 60 days of gaps before those five.
+- **No news:** no 8-K, 10-Q or 10-K filed from the day before those five to the last of them, and no single day in the five that was over 3 normal days. A filing can come up to four days after the news, so some
+  will slip through.
+- **The year:** simple.strength at the close before the five days, so the dip itself isn't counted. At least +0.5 to buy and at most -0.5 to sell, the same line as the old rule.
+- **The trade:** in at the next day's open, out at the open after the following week's last close. Always out after a week, win or lose, which stands in for the safety limit. Each trade is set against the same
+  amount of its sector's average, so a fall in the whole market doesn't matter much.
+- **Size:** a normal month for the gap is worth 1,000 pounds. In a week with more than 30 trades they're all scaled down to add up to 30.
+- **Costs each way,** as in section 5: 0.1% for big companies, 0.2% for smaller ones, 0.02% for the sector side, and 0.5% or 2% a year to borrow shares to sell.
+- **Plain mean reversion** is the same without the year. It's run alongside to see what the year adds.
+- **First years:** July 2010 to the end of 2019. **Locked years:** 2020 to 2026. Prices after 2019 are cut off when they're saved.
+- **Counts first:** the number of trades is looked at before any profit. If the joined rule has under 1,000 trades in the first years, the 1.5 comes down to 1.0, once, and then nothing changes.
+- **To pass the first years,** the joined rule has to do all four:
+  1. Make money after costs.
+  2. Beat 95% of 1,000 random versions by Sharpe ratio. Each random version swaps every trade for a random company in the same sector and week that also had no news and the same kind of year. So it tests the dip itself.
+  3. Have under a 5% chance of being luck, resampling whole quarters.
+  4. Have a higher Sharpe ratio than plain mean reversion.
+- **If it passes,** the same four marks on the locked years, once. If it passes those too, it runs with practice money from then on. **If it fails,** the locked years stay shut.
+- If only plain mean reversion looks good, it needs 97.5% and 2.5% on marks 2 and 3, because it's a second go, and then gets its own locked test.
+- **For information:** before costs, each year, buys and sells, big and smaller, wild and calm markets, dips with news, and a spread bettor's holding cost of 3.4% a year.
+
+Known before running:
+
+- Section 5 already looked at betting against month-long climbs with a crowd in them, 2010 to 2019. It lost 0.27% a trade after costs and made about nothing before them.
+- Section 11 found that after a big news day a share drifts slightly the other way over three months. That was on today's companies, 2017 to 2026.
+- **Missing companies.** Yahoo has no prices for most companies that were bought or went bust. In 2016 that was about a quarter to a third of the list. A share that fell and then went bust is missing,
+  which makes buying dips look better than it was. We'll count how many are missing.
+
 ## The morning brief, 31 December 2026
 
 It replaced the GNews headlines, which were 12 hours late and often off the subject. Dan would rather have a few good stories once a day.
