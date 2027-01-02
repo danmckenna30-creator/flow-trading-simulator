@@ -881,6 +881,45 @@ What came out, 2 January 2027:
 - On 31 December, 428 of the 1,231 companies were jumpy over the last year and 1.3% were wild.
 - data/movers.json was filled in by hand once with the new columns, from the same closes. The nightly job does it from now on, and measures news speed again every 30 days.
 
+## 12. Steady risk, a new exit and more markets
+
+Agreed with Dan on 2 January 2027. `steady.py` has the rules, `scripts/run_steady.py` the test.
+
+**Why:** section 9's rule sizes a trade when it gets in and never again. A normal month was meant to be worth 1,000 pounds. On the commodities before 2015, copper bought in October
+2002 was worth 19,219 a normal month by July 2006. The whole account had the most at stake in April 2008, a month after its profits peaked, and then had its worst fall. It was also in trades with the
+year against them on 11% of days, which lost 18,086 altogether. Those came from looking at years we'd already used, so they're reasons to test and not results.
+
+Rules, written before running anything on the new markets:
+
+- **Signals** are section 9's: strength over 252 trading days, a line of 0.5, seen at one close and traded at the next.
+- **Two changes, each on or off,** which makes four versions: Old rule, Steady risk, New exit, Both.
+  - **Steady risk:** at the last close of each calendar month, work out the size a new trade would get (1,000 pounds over a normal month's move from the last 60 days). If what the
+    trade is worth at that close is more than 25% away from it, change to that size at the next close. Not if the trade is closing then anyway. Pay 0.05% of the pounds bought or sold.
+    The last close in the data doesn't count as a month end.
+  - **New exit:** once the last year is flat or against the trade, get out at the next close. Stay out until strength is past the line again, on either side.
+- **Everything else is section 9's:** the first size, 0.05% each way, and the last trade closed at the final price.
+- **Markets:** 20 this rule has never been run on before 2015.
+  - Currencies against the dollar (futures): euro, pound, yen, Australian dollar, Canadian dollar, Swiss franc, New Zealand dollar, Mexican peso.
+  - US government bonds (futures): 2, 5, 10 and 30 year.
+  - Shares: S&P 500 and Nasdaq 100 (futures), and the Nikkei 225, FTSE 100, DAX, CAC 40, Hang Seng and Russell 2000 (the indexes themselves).
+- **Years:** January 2000, or when its prices start, to the end of 2014. Nothing later is downloaded into the stored prices. Starting in 2000 keeps the indexes near the futures' years.
+- **Bad prices** are dropped with movers.tidy. Nothing else is changed by hand. Anything odd is written down here.
+- **The winner** is the version with the best Sharpe ratio on the 20 markets added together (monthly pounds, average over standard deviation, times the square root of 12).
+- **To pass, the winner needs all three:**
+  1. To make money after costs.
+  2. To beat 95% of 5,000 random versions, by Sharpe ratio. Each random version moves every market's sides to random dates, the way section 9 does, runs all four versions on them, and
+     keeps its own best. So picking the winner is allowed for. A market's four versions are all moved by the same number of days.
+  3. Under a 5% chance of being luck. Resample whole quarters 10,000 times, all four versions and all markets together, after taking each version's own average off. It's the share of
+     times the best of the four gets a quarterly average over standard deviation as good as the real winner's.
+- **For information only:** each version on its own, by kind of market, how much each change added to the Sharpe ratio with a 95% range, and the four versions on section 9's commodities and
+  on all 33 markets. The commodities have been used too much to count.
+- **If it passes,** it gets one go at 2015 onwards on all 33 markets, and only when Dan says so. **If it fails,** 2015 onwards stays closed and the rule stays as it is.
+- **Checking:** the code is written twice from these rules, by two agents who don't see each other's. They have to agree to the pound before the result counts.
+
+Known problems, before running: the four bonds move almost as one, and so do some of the share indexes, so this is far fewer than 20 separate bets. Yahoo joins futures without
+adjusting for the gap, which leaves out some of what a real bond or currency trade would earn or pay. The indexes leave out dividends and the cost of borrowing (the DAX includes dividends).
+0.05% is far more than it costs to trade a 2-year bond future, so that one is penalised.
+
 ## The morning brief, 31 December 2026
 
 It replaced the GNews headlines, which were 12 hours late and often off the subject. Dan would rather have a few good stories once a day.
