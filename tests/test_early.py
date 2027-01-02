@@ -1,9 +1,13 @@
 """Getting in earlier: the fast sums match the slow ones, nothing sees the future, and waiting works."""
+import json
+
 import numpy as np
 import pandas as pd
 import pytest
 
 from algo_lab import early, limit, simple, steady
+from scripts.run_early import prices
+from terminal import feeds
 
 
 def walk(days=1800, seed=0, drift=0.0, size=None):
@@ -74,3 +78,12 @@ def test_the_marks():
     ok = {"winner": "a", "versions": {"a": {"before": {"total": 1}, "since": {"sharpe": .3}}}, "beats": .95, "luck": .049}
     assert early.passed(ok) and not early.passed(ok | {"beats": .94}) and not early.passed(ok | {"luck": .05})
     assert not early.passed(ok | {"versions": {"a": {"before": {"total": 1}, "since": {"sharpe": .29}}}}) and steady.sharpe(np.zeros(3)) == 0
+
+
+def test_the_stored_result_matches_its_prices():
+    a, data = json.loads((feeds.DATA / "early_test.json").read_text()), prices()
+    months = limit.months(data)
+    made = sum(early.by_month(p, early.side(p, *early.VERSIONS[a["winner"]])[None], months)[0] for p in data.values())
+    now, then = early.halves(pd.Series(made, months)), a["versions"][a["winner"]]
+    assert all(now[k][x] == pytest.approx(then[k][x]) for k in now for x in now[k]) and a["passed"] == early.passed(a) and len(data) == a["count"] == 48
+    assert a["winner"] == max(a["versions"], key=lambda v: a["versions"][v]["all"]["sharpe"])

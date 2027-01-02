@@ -792,3 +792,9 @@ def test_the_safety_limit_page():
     text = " ".join(m.value for m in app.markdown)
     assert not app.exception and "Passed." in text and "£232,643" in text and "99%" in text and "27% smaller" in text and "110%" in text and "£413" in text and "£166" in text and "one big event" in text
     assert "Failed." in text and "-£25k" in text and "£8.2k" in text and "50% of random versions" in text
+
+
+def test_the_getting_in_earlier_page():
+    app = run("early.py")
+    text = " ".join(m.value for m in app.markdown)
+    assert not app.exception and "Failed." in text and "0.13" in text and "93.7%" in text and "2.3%" in text and "-£351k" in text and "-£419k" not in text and "£419k" in text

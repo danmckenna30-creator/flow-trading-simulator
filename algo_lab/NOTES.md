@@ -1135,6 +1135,40 @@ Known before running: section 9 ran all six ways in but one on 13 commodities to
 0.26 for three and 0.11 for one. A year at 0.25 had 0.33. `stage.py` still never opens, closes or sizes
 a trade. This test has its own copy of the 1.5 times check.
 
+Checked before running: on 80 sets of made-up markets with no trends (16 of the 48), all four marks together pass 2.5% of the time.
+
+Result, run once on 2 January 2027: **failed two of the four marks.** So the prices from before 2000 stay shut, and that's the end for this rule.
+
+The winner was the lower line with the volatility check, with a Sharpe ratio of 0.45 over all the years:
+
+1. Before 2015 it made 759,683. Passed.
+2. Since 2015 its Sharpe ratio was 0.13 (104,299 pounds). It needed 0.3, so it failed.
+3. It beat 93.7% of random sets that also kept their best of 12. It needed 95%, so it failed, narrowly.
+4. A 2.3% chance of being luck. Passed.
+
+Pounds made, with the Sharpe ratio after it:
+
+| Way in | Trades | All years | Before 2015 | Since 2015 | Since 2015, wait if wild |
+| --- | --- | --- | --- | --- | --- |
+| Old rule | 903 | 0.39 | 758,270 (0.66) | 27,889 (0.03) | 75,607 (0.09) |
+| Lower line | 1,516 | 0.43 | 771,173 (0.68) | 70,968 (0.09) | 104,299 (0.13) |
+| No line | 7,476 | 0.40 | 756,619 (0.65) | 46,504 (0.06) | 72,478 (0.09) |
+| Six months | 1,776 | 0.24 | 506,164 (0.48) | -55,922 (-0.07) | -1,569 (-0.00) |
+| Three months | 3,428 | 0.12 | 456,088 (0.43) | -229,819 (-0.31) | -201,461 (-0.28) |
+| One month | 9,417 | -0.13 | 134,982 (0.14) | -351,149 (-0.49) | -344,769 (-0.51) |
+
+- **Much earlier is worse,** and steadily so: a year, six months, three months and one month go 0.39, 0.24, 0.12 and -0.13. The one month version made 9,417 trades and lost 23 pounds on an average one.
+  It isn't only costs. With free dealing, the three and one month versions still lose money since 2015.
+- **A little earlier is slightly better.** The lower line beat the old rule before and since 2015, by too little to mean much.
+- **Waiting for calm helped all six ways in since 2015,** by 6,000 to 54,000 pounds. For four of them about half of that was 2020, and in 2008 it cost the same four 9,000 to 16,000 each. Small, and a few events.
+- **The winners shrank.** For the best version, 37% of trades won before 2015 and 32% since. The average winner went from 5,068 to 3,173, and the average loser stayed at about 1,300.
+- Picking on the years to 2014 would have chosen the lower line, which then made 71,154 (0.09). So no way of choosing beforehand would have found something good.
+- With the dear holding cost every version lost at least 419,000 since 2015.
+- By kind since 2015, only bonds were above 0.3 (six months 0.50, three months 0.43), and the same versions made about nothing in bonds before. That's four markets that move almost as one.
+- A second version of the sums, written separately, matched four of the versions to the pound.
+
+What this means: the speed, the limit, the sizes and the volatility check have all been tried now, and the problem is the signal. Since 2015, a past move in these markets hasn't said enough about the next one.
+
 ## The morning brief, 31 December 2026
 
 It replaced the GNews headlines, which were 12 hours late and often off the subject. Dan would rather have a few good stories once a day.

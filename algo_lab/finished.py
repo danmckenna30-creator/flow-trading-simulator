@@ -40,7 +40,12 @@ def experiments() -> list[Experiment]:
     steadier = _stored("steady_test")
     won = steadier["build"]["versions"][steadier["build"]["winner"]]
     cap, final = _stored("limit_test"), _stored("final_test")
+    sooner = _stored("early_test")
+    first = sooner["versions"][sooner["winner"]]
     return [
+        Experiment("Getting in earlier", "early.py", "getting-in-earlier", "Does the momentum rule work if it gets in much earlier, takes more trades and waits when markets go wild?",
+                   sooner["passed"], f"The best of {len(sooner['versions'])} versions beat {sooner['beats']:.0%} of random versions and needed 95%. Since 2015 its Sharpe ratio was {first['since']['sharpe']:.2f}, and it needed 0.30.",
+                   "Getting in much earlier made it worse, because short moves turn round before they pay. Waiting for calm helped a little every time, but not enough to matter."),
         Experiment("Safety limit", "limit.py", "safety-limit", "Is the momentum rule better if a trade gets cut back once it's 3 times riskier than when it started?",
                    bool(final["works"] and final["better"]), f"It passed before 2015, where its worst fall was {1 - cap['limit']['fall'] / cap['old']['fall']:.0%} smaller. Then on 2015 to 2026 it beat only {final['beats']:.0%} of random versions, "
                    f"and the worst fall wasn't any smaller.",
