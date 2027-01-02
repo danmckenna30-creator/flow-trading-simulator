@@ -785,3 +785,9 @@ def test_the_steady_risk_page():
     app = run("steady.py")
     text = " ".join(m.value for m in app.markdown)
     assert not app.exception and "Failed." in text and "Both (best)" in text and "90%" in text and "£263,618" in text and "+0.05" in text and "-0.18 to +0.28" in text
+
+
+def test_the_safety_limit_page():
+    app = run("limit.py")
+    text = " ".join(m.value for m in app.markdown)
+    assert not app.exception and "Passed." in text and "£232,643" in text and "99%" in text and "27% smaller" in text and "110%" in text and "£413" in text and "£166" in text and "one big event" in text

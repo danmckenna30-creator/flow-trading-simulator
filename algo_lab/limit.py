@@ -115,3 +115,8 @@ def works(result: dict) -> bool:
 
 def better(old: dict, new: dict) -> bool:
     return bool(new["fall"] >= .9 * old["fall"] and new["total"] >= .9 * old["total"] and new["sharpe"] >= old["sharpe"])
+
+
+def on_a_pot(pounds: float, years: float = 1.0, pot: float = 10_000) -> float:
+    """What a total would have been, a year, on a pot this size, at the trading account's normal size of 0.25% a trade."""
+    return pounds * pot * .0025 / simple.WORTH / years

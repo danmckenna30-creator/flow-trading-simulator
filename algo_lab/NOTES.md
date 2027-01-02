@@ -1018,6 +1018,41 @@ nobody could have made or lost that money. That leaves 15 markets: four commodit
 Known problems, before running: these 15 move partly with the 33 already used, and cover the same years, so they're a weaker test than section 12's. Dan and I already know that 2008 had big trends and
 a big fall, which is just what a limit helps with.
 
+Checked before running: on 160 sets of made-up markets with no trends, which move together like the real ones, question 1 passes 2.5% of the time and question 2 passes 8%.
+
+Result, run once on 2 January 2027 (15 new markets, 14 years to the end of 2014): **passed both.**
+
+| Version | Sharpe | Made | Worst fall | Trades | Cuts |
+| --- | --- | --- | --- | --- | --- |
+| Old rule | 0.48 | 211,374 | 125,512 | 137 | 0 |
+| **Safety limit** | 0.57 | 232,643 | 91,886 | 137 | 29 |
+
+- **Question 1:** it beat 99.1% of random versions, with a 1.7% chance of being luck. Worked out afterwards, the old rule would have passed this too (98.2% and 3.8%).
+- **Question 2:** the worst fall was 27% smaller, it made 110% of the profit, and the Sharpe ratio was higher.
+- **The big catch is that it's one event.** All 29 cuts were on nine trades, opened in 2003 to 2005, and made between 2004 and 2008. Without 2008 it made 233,291 against 238,938, so slightly less.
+- **All the profit came before 2008.** From 2008 to 2014 the old rule lost 27,901 and the limit lost 986. On all 53 markets those were +27,103 and +136,326.
+- The details don't matter much. Limits of 2, 4 and 5 had Sharpe ratios of 0.65, 0.53 and 0.51, and all had a smaller worst fall. Checking 5, 10 or 15 trading days earlier gave 0.57, 0.57 and 0.58.
+  It was ahead whichever market was left out. 2 looks best, but we said we wouldn't switch, and it's closer to the steady risk version that failed.
+- In the 2,000 made-up histories it had the smaller worst fall 85% of the time and the better Sharpe ratio 94%. They reuse the same boom, so they can't tell us about a different one.
+- On all 53 markets: 757,404 against 672,808, a worst fall of 183,477 against 296,859, and 0.66 against 0.53. Most of those gave us the idea.
+- Selling lost money again: -15,713, against +248,356 from buying.
+- **Interest and dividends, worked out afterwards.** These index and currency prices leave them out, and a real bet wouldn't. With 3-month interest rates by country, and rough guesses at dividends, the limit makes
+  204,331 (Sharpe 0.51, beats 97.6%, 3.3% luck) and the old rule 183,576 (0.42). It still passes both, by less.
+- A second version of the sums, written separately, matched the totals, worst falls, Sharpe ratios and number of cuts.
+
+**On a 10,000 pound pot, a year, worked out afterwards.** Same 15 markets, at the trading account's normal size:
+
+| How it's held | Old rule | Safety limit |
+| --- | --- | --- |
+| Dated bets or futures (0.2%) | 375, worst fall 3,138 | 413, worst fall 2,297 |
+| Daily spread bets (3.4%, or 1.5% for currencies) | 121, worst fall 4,441 | 166, worst fall 3,546 |
+
+- **The snag is size.** The rule would want about 560 pounds of the FTSE, and the smallest dated bet is about 5,000. That needs a pot of about 90,000 for one normal trade, and about 160,000 for the S&P 500.
+  So a small pot is stuck with the dear way, which takes more than half the profit.
+- The trading account keeps its 3% for now, because changing it would rewrite the results of the one that's running.
+
+What this means: the limit is the first change that passed, and it costs almost nothing. It hasn't been put in the trading account. The next real test is 2015 onwards, once, when Dan decides.
+
 ## The morning brief, 31 December 2026
 
 It replaced the GNews headlines, which were 12 hours late and often off the subject. Dan would rather have a few good stories once a day.

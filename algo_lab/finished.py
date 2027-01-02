@@ -39,7 +39,13 @@ def experiments() -> list[Experiment]:
     look = auction_trade.LOOK_BACK
     steadier = _stored("steady_test")
     won = steadier["build"]["versions"][steadier["build"]["winner"]]
+    cap = _stored("limit_test")
     return [
+        Experiment("Safety limit", "limit.py", "safety-limit", "Is the momentum rule better if a trade gets cut back once it's 3 times riskier than when it started?",
+                   cap["works"] and cap["better"], f"On {len(cap['limit']['markets'])} new markets it made {_pounds(cap['limit']['total'])} against {_pounds(cap['old']['total'])} for the old rule, and its worst fall was "
+                   f"{1 - cap['limit']['fall'] / cap['old']['fall']:.0%} smaller.",
+                   "Leave winners alone until they get dangerous. But every cut came from one boom, before and during 2008, so it's insurance and not proof of more profit.",
+                   "Next is 2015 onwards, which is still unseen."),
         Experiment("Steady risk", "steady.py", "steady-risk", "Does the momentum rule do better if trades are kept the right size, and it gets out when the year turns?",
                    steadier["passed"], f"On 20 new markets the best version made {_pounds(won['total'])}, but it beat {steadier['build']['beats']:.0%} of random versions and needed 95%.",
                    "Close, but not enough. The changes made the ride much smoother without clearly making it more profitable. Trading more kinds of market helped more than either of them."),

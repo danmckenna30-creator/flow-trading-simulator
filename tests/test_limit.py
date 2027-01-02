@@ -1,9 +1,12 @@
 """The safety limit: it only ever cuts, only when a trade is really big, and the money adds up."""
+import json
+
 import numpy as np
 import pandas as pd
 import pytest
 
-from algo_lab import limit, simple, steady
+from algo_lab import limit, momentum, simple, steady
+from terminal import feeds
 
 
 def walk(days=1800, seed=0, drift=0.0, size=.01):
@@ -84,3 +87,14 @@ def test_made_up_histories():
     h = limit.histories(prices, 200)
     assert h["smaller_fall"] > .6 and 0 < h["kept"] < 1.01 and limit.histories(prices, 50, 2) == limit.histories(prices, 50, 2)
     assert limit.fall([5, -3, -4, 10]) == -7 and limit.fall([-2, 1]) == -2 and steady.sharpe(np.zeros(5)) == 0
+
+
+def test_the_stored_result_matches_the_rules():
+    a, f = json.loads((feeds.DATA / "limit_test.json").read_text()), pd.read_parquet(feeds.DATA / "limit_prices.parquet")
+    prices = {m: f[m].dropna() for ms in limit.KINDS.values() for m in ms}
+    assert set(prices) == set(f) and f.index[-1] <= momentum.BUILD_END
+    for name, most in (("old", None), ("limit", limit.MOST)):
+        now = limit.summary(prices, most=most)
+        assert [now[k] for k in ("total", "fall", "sharpe", "cuts")] == pytest.approx([a[name][k] for k in ("total", "fall", "sharpe", "cuts")])
+    assert a["works"] == limit.works(a) and a["better"] == limit.better(a["old"], a["limit"])
+    assert limit.on_a_pot(a["limit"]["total"], a["years"]) == pytest.approx(413, abs=1)
