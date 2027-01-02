@@ -31,8 +31,12 @@ def strength(price: pd.Series, lookback: int = LOOKBACK) -> pd.Series:
 
 def side(price: pd.Series, lookback: int = LOOKBACK, line: float = LINE) -> pd.Series:
     """+1 bought, -1 sold, 0 before the first signal. Decided at each close using nothing after it."""
-    s = strength(price, lookback)
-    call = pd.Series(np.where(s >= line, 1.0, np.where(s <= -line, -1.0, np.nan)), price.index)
+    return hold(strength(price, lookback), line)
+
+
+def hold(s: pd.Series, line: float = LINE) -> pd.Series:
+    """Which side a strength puts you on: change at the line, and keep what you have in between."""
+    call = pd.Series(np.where(s >= line, 1.0, np.where(s <= -line, -1.0, np.nan)), s.index)
     return call.ffill().fillna(0.0)
 
 
@@ -110,12 +114,15 @@ def chance_of_nothing(pounds: pd.Series, runs: int = 10_000, seed: int = 1) -> f
     return float((by[np.random.default_rng(seed).integers(len(by), size=(runs, len(by)))].sum(axis=1) <= 0).mean())
 
 
-def run(prices: dict[str, pd.Series], lookback: int = LOOKBACK, line: float = LINE, sets: int = 1000, seed: int = 1) -> dict:
-    """The rule on every market. prices must already stop where the stretch being tested stops."""
+def run(prices: dict[str, pd.Series], lookback: int = LOOKBACK, line: float = LINE, sets: int = 1000, seed: int = 1, decide=None) -> dict:
+    """The rule on every market. prices must already stop where the stretch being tested stops.
+
+    decide gives the side for a price, for a rule that isn't this one.
+    """
     rng, found, pounds, fakes, holding = np.random.default_rng(seed), [], [], np.zeros(sets), 0.0
     by_market = {}
     for market, price in prices.items():
-        sides = side(price, lookback, line).to_numpy()
+        sides = (decide(price) if decide else side(price, lookback, line)).to_numpy()
         t = trades(price, sides)
         found += t
         pounds.append(daily(price, t))
