@@ -1213,6 +1213,9 @@ Known before running:
 Counts, looked at before any profit: 4,190 trades for the joined rule (3,307 buys and 883 sells) and 13,380 for the plain one, July 2010 to December 2019. That's over 1,000, so the 1.5 stays. About 552
 companies can be used in a normal week. Yahoo has prices for 70% of the 2010 list, rising to 81% of the 2019 one, so 19% to 30% are missing.
 
+**A change to mark 2, made before looking at any profit.** With the signals lined up against the wrong weeks, so there's nothing to find, mark 2 passed 21% of the time instead of about 5%. A share that has just dipped
+is wilder, so its trade is smaller and costs less than a random one. Mark 2 now compares both before costs. The other marks still count costs.
+
 ## The morning brief, 31 December 2026
 
 It replaced the GNews headlines, which were 12 hours late and often off the subject. Dan would rather have a few good stories once a day.

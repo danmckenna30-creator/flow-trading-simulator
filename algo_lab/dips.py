@@ -93,10 +93,10 @@ def weekly(w: dict, side: np.ndarray, **how) -> np.ndarray:
     return made.sum(axis=1) * np.minimum(1, MOST / np.maximum((side != 0).sum(axis=1), 1))
 
 
-def random_ones(w: dict, side: np.ndarray, joined: bool = True, sets: int = 1000, seed: int = 1) -> np.ndarray:
+def random_ones(w: dict, side: np.ndarray, joined: bool = True, sets: int = 1000, seed: int = 1, costs: float = 1.0) -> np.ndarray:
     """Pounds a week with every trade swapped for a random company: same week, sector and side, no news, and the same kind of year if joined. One row a set."""
     rng, out = np.random.default_rng(seed), np.zeros((sets, len(side)))
-    values = worth(w)
+    values = worth(w, costs)
     for k, row in enumerate(side):
         scale = min(1, MOST / max((row != 0).sum(), 1))
         for way, value in ((1, values[0][k]), (-1, values[1][k])):
@@ -127,9 +127,9 @@ def summary(w: dict, side: np.ndarray, **how) -> dict:
 
 def test(w: dict, joined: bool, line: float = GAP, sets: int = 1000, draws: int = 10_000) -> dict:
     side = sides(w, joined, line)
-    random = sharpe(random_ones(w, side, joined, sets))
-    got = summary(w, side)
-    return got | {"before_costs": summary(w, side, costs=0.0)["average"], "beats": float((random < got["sharpe"]).mean()), "fake": float(np.median(random)), "luck": luck(weekly(w, side), w["day"], draws)}
+    random = sharpe(random_ones(w, side, joined, sets, costs=0.0))           # dips come in shares that just got wilder, so their trades are smaller and would win on costs alone
+    got, free = summary(w, side), summary(w, side, costs=0.0)
+    return got | {"before_costs": free["average"], "sharpe_before": free["sharpe"], "beats": float((random < free["sharpe"]).mean()), "fake": float(np.median(random)), "luck": luck(weekly(w, side), w["day"], draws)}
 
 
 def passed(joined: dict, plain: dict) -> bool:
