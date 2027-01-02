@@ -962,6 +962,19 @@ Result, run once on 2 January 2027 (20 new markets, 14 years to the end of 2014)
 - A test was failing when this was run, because it still drew its dates the old way. Only the test was wrong. It's been fixed, and the result doesn't change.
 - The bonds worked out from yields made about 0.3 to 0.6 percentage points a year more than real bond funds, partly because funds charge fees. Small, but it helps buyers of bonds.
 
+**On a 10,000 pound pot, worked out afterwards.** The same 20 markets at the trading account's normal size, a year, from February 2001 to 2014:
+
+| Costs | Old rule | Both |
+| --- | --- | --- |
+| As tested | 543 | 476 |
+| And 2 pounds an order | 494 | 330 |
+| And 1% a year to hold positions | 288 | 142 |
+| And 3% a year, the trading account's guess | -125 | -234 |
+
+- So "Both" isn't offered in the trading account. It places 73 orders a year against 24, and on a small pot the fees cost more than the smoother ride is worth.
+- Resizing took 48,000 pounds off the 81 winning trades and saved 3,000 on the 91 losing ones. The new exit made no difference overall, and 116 of its 268 exits went back in the same way.
+- The cost of holding decides whether this could ever be real money. The old rule breaks even at about 2.4% a year. **To do:** find what a small account really pays, and replace the 3% guess.
+
 What this means for later: having more kinds of market helped more than any change to the rule has. The next honest evidence has to come from new prices, which is what the trading account collects.
 
 ## The morning brief, 31 December 2026
