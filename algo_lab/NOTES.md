@@ -761,6 +761,58 @@ Phone alerts, Dan's idea, 29 December 2026 (`alerts.py`):
   week counted together. If not, keep the label for information, or drop it.
 - **Then** pick the numbers on the signals saved so far, and test them on ones that come afterwards.
 
+## 10. New momentum weights
+
+Dan's idea, 2 January 2027. He wanted each day in the year weighted differently, with less on the newest days, and the weights chosen without
+overfitting. `weights.py` is the rule, `scripts/run_weights.py` the test, `views/weights.py` the page. The old rule in section 9 doesn't change.
+
+**Why:** in section 9 every day of the last year counts the same and then drops to nothing. So an old day leaving can cause a signal. That mattered more
+than the new day in 73 of the 128 signals in the practice game. One huge day can also look like a trend.
+
+Rules, written before running anything:
+
+- **Weights:** a day's weight is a slow fade minus a quick one. The slow one halves every 87 trading days and the quick one every 10. So today counts for
+  nothing, the weight peaks about 35 trading days back, and then it fades with no edge to fall off.
+- **Cap:** a day counts as at most four normal days. A normal day is the standard deviation of the 252 daily moves before it (at least 60 of them).
+- **Strength:** the weighted sum of the capped moves, divided by a normal day and by the square root of the sum of the squared weights. So 1 still means a
+  normal move, whatever the market. Here a normal day is the standard deviation of the last 252 capped moves. It starts after 252 moves, like the old rule.
+- **Everything else is section 9's:** a line of 0.5, hold until the opposite signal, seen at one close and traded at the next, a normal month worth 1,000
+  pounds, 0.05% each way, the same 13 commodities and the same stored prices.
+- **Where the numbers come from:** 87 gives a plain fade the same average age and the same noise as an equal-weighted year. 10 plays down the last two
+  weeks or so, and is a judgement. With a cap of four, one day can add about 0.40 at most, which is under the line. None of them came from results.
+- **To pass the build years (to the end of 2014):** the same as section 9. Make money after costs, beat 95% of 1,000 versions with the same trades
+  shifted to random dates, and have under a 5% chance of no real profit, resampling whole quarters. One version, run once.
+- **For information only:** a slow fade of 60, 87 and 120 with a quick one of 5, 10 and 20. This is to see if the result depends on the exact numbers. We
+  don't switch to whichever did best.
+- **If it passes,** it gets one go at 2015 onwards, which is still closed, with its rules written here first. **If it fails,** 2015 onwards stays closed for
+  it, and the old rule stays as it is.
+
+What had been seen before writing this: these years have been used a lot. The old rule's results, 12 settings of it and the sliders are all known, and
+today we looked at how its strength behaved and at oil from 2007 to 2014. Nothing with the new weights had been run on real prices. So a pass here is weak
+evidence, and only earns the test on later years.
+
+The weights were tried on made-up markets first. Where trends halve in six months, a plain fade of 87 had a Sharpe ratio of 0.47, this one 0.46 and the old
+rule's weights 0.43. Picking the best fade on each made-up history looked like 0.54 and was really worth 0.42, which is why we aren't searching for one.
+
+### What comes after it
+
+Agreed with Dan on 2 January 2027, in this order. All of these are readings. None of them changes a trade.
+
+1. **Volatility warning.** The last month's volatility against the last year's. Wild is 1.5 times or more. "Careful" if the last three months are going the
+   trade's way, and "don't trade this one right now" if they're against it. Later, see if a hidden Markov model picks out bad signals any better.
+2. **Rule health.** A running tally (CUSUM) of how new signals do, with an early look after 5 days and an alarm only if the one-month results agree.
+   The idea is from Sanderink (2026), arXiv:2611.27992.
+3. **Steady or jumpy.** Whether a move came from lots of small days or a few big ones, after Da, Gurun and Warachka (2014). Jumpy probably means late.
+   Scores are kept by that and by how many analysts cover the company.
+4. **News speed.** How long a group of similar companies takes to price in news, nudged towards a company's own record as it builds up. Measured on
+   older years and checked on later ones.
+
+They feed one reading, "Where are we in the move?", with the pace and the backed label.
+
+- **Dropped: fair value.** Over the 90 days to 31 December 2026, changes in profit forecasts explained under 1% of how 1,081 companies moved against their market.
+  So the part forecasts don't explain is nearly all of the move, and calling that "stretch" would be momentum under another name.
+- **Parked:** forced selling (such as index changes) and GPU futures.
+
 ## The morning brief, 31 December 2026
 
 It replaced the GNews headlines, which were 12 hours late and often off the subject. Dan would rather have a few good stories once a day.
