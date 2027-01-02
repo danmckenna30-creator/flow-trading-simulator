@@ -1136,6 +1136,7 @@ Known before running: section 9 ran all six ways in but one on 13 commodities to
 a trade. This test has its own copy of the 1.5 times check.
 
 Checked before running: on 80 sets of made-up markets with no trends (16 of the 48), all four marks together pass 2.5% of the time.
+On 30 sets with trends built in that lasted most of a year, where the best version had a Sharpe ratio of about 0.7, it passes 80% of the time. That second check finished after the real run.
 
 Result, run once on 2 January 2027: **failed two of the four marks.** So the prices from before 2000 stay shut, and that's the end for this rule.
 
