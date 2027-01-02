@@ -826,6 +826,50 @@ They feed one reading, "Where are we in the move?", with the pace and the backed
   So the part forecasts don't explain is nearly all of the move, and calling that "stretch" would be momentum under another name.
 - **Parked:** forced selling (such as index changes) and GPU futures.
 
+## 11. Readings around the momentum rule
+
+Built 2 January 2027, after section 10 failed, from the running order at the end of it. `stage.py` reads one market, `speed.py` works out how fast news
+gets priced in, `health.py` watches the rule, and the Sharpe ratios are in `paper.py`. Written before seeing any of them on real prices, apart from how
+often volatility is 1.5 times normal, which was counted that morning.
+
+**None of these opens, closes or sizes a trade, and the rule's account ignores them.** They can't turn section 9's fail into a pass.
+
+- **Volatility warning.** The standard deviation of the last 21 daily moves against the last 252. Wild is 1.5 times or more. If the last three months are
+  going the signal's way it says careful. If they're flat or against it, it says not to trade this one right now.
+- **Steady or jumpy.** A jump is a day of more than three normal days, where normal is the 252 moves before it. Jumpy means jumps made half or more of the
+  last year's move in the signal's direction. Steady is anything less. It says nothing once the year is against the signal. The idea is from Da, Gurun and
+  Warachka (2014). Their measure ranks companies against each other, and this one works on a single market.
+- **News speed,** companies only:
+  - A big news day is a move of more than three normal days against the middle company in the same country. We don't have results dates for every company,
+    so news that didn't move the price is missed, and so is a slow drip.
+  - For each one: how far the company carried on in the same direction, against the same middle company, after 1, 5, 10, 20, 40 and 60 trading days.
+  - Companies are grouped by country, and by whether 10 or more analysts cover them today. Errors are worked out from whole months, because news bunches up.
+  - A group counts as slow only if it kept going over 60 days by at least two standard errors in the older half of the years, and by at least 1.65 in the
+    newer half. Otherwise its news counts as priced in on the day.
+  - A company's own record is blended in by n / (n + k), where n is its news days and k is how noisy one is next to how much companies really differ.
+    k is measured, and if companies can't be told apart they all get their group's.
+  - The time it takes is the first of those days when 90% of the average move is in.
+  - **Weak spots:** today's members and today's analyst counts are used for past years, so companies that shrank or failed are missing.
+- **Where are we in the move?** The first of these that fits:
+  1. **Over:** the last year is flat or against the signal (Gone or Flipped in section 9).
+  2. **Turning:** out of steam.
+  3. **Late:** the signal is over a year old, or it's jumpy and its last big news is already priced in. Without a news speed, jumpy is enough.
+     The year is from Moskowitz, Ooi and Pedersen (2012), who found momentum lasts about that long.
+  4. **Early:** the signal is no more than 21 trading days old, steady, and building.
+  5. **Riding it:** anything else.
+- **Rule health.** Each new signal on the nightly companies is measured after 5 trading days and 21, against the middle company in the same country, in units
+  of how much that company normally moves. Signals from the same week count as one reading, allowing for how much they move together.
+  - A running tally (CUSUM) adds up weeks that did worse than nothing. Each week it goes up by minus the reading, less 0.25, and never below zero.
+  - The alarm line is set on made-up results where the rule has no edge, so a false alarm comes about once every three years.
+  - **Struggling** needs the 5-day tally over the line and the one-month results since it began rising to be below zero too. With only the first, it's **Watch**.
+    Under 12 weeks it's **Too early**.
+  - We don't know what normal is for this rule on shares, so it can only say it's doing worse than picking companies at random.
+- **Scores.** From now on every new signal is saved with its shape, its analyst count and its normal month. Steady is scored against jumpy, and well covered
+  against less covered, like the analyst label. Each needs 100 finished on both sides before it means anything.
+- **Sharpe ratio,** in the trading account: the average daily change in the account over its standard deviation, times the square root of 252. Days with
+  nothing on count. Interest isn't taken off. It's shown with a 95% range, which is about plus or minus 2 over the square root of the years, and only after
+  21 trading days.
+
 ## The morning brief, 31 December 2026
 
 It replaced the GNews headlines, which were 12 hours late and often off the subject. Dan would rather have a few good stories once a day.
