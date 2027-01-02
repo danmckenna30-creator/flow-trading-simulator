@@ -900,7 +900,7 @@ Rules, written before running anything on the new markets:
 - **Everything else is section 9's:** the first size, 0.05% each way, and the last trade closed at the final price.
 - **Markets:** 20 this rule has never been run on before 2015.
   - Currencies against the dollar (futures): euro, pound, yen, Australian dollar, Canadian dollar, Swiss franc, New Zealand dollar, Mexican peso.
-  - US government bonds (futures): 2, 5, 10 and 30 year.
+  - US government bonds: 2, 5, 10 and 20 year (changed before running, see below).
   - Shares: S&P 500 and Nasdaq 100 (futures), and the Nikkei 225, FTSE 100, DAX, CAC 40, Hang Seng and Russell 2000 (the indexes themselves).
 - **Years:** January 2000, or when its prices start, to the end of 2014. Nothing later is downloaded into the stored prices. Starting in 2000 keeps the indexes near the futures' years.
 - **Bad prices** are dropped with movers.tidy. Nothing else is changed by hand. Anything odd is written down here.
@@ -916,9 +916,19 @@ Rules, written before running anything on the new markets:
 - **If it passes,** it gets one go at 2015 onwards on all 33 markets, and only when Dan says so. **If it fails,** 2015 onwards stays closed and the rule stays as it is.
 - **Checking:** the code is written twice from these rules, by two agents who don't see each other's. They have to agree to the pound before the result counts.
 
+**Changes to the data, made on 2 January 2027 before running anything on it.** The agent checking the prices found these. It didn't work out any signals or profits.
+
+- **Bonds come from yields instead of futures.** Yahoo's bond futures drop each time one contract replaces the next. On the 10-year that adds up to about 43% between 2001 and 2014. It's a
+  downtrend that nobody could have made money from, and it would have paid the rule for selling bonds. So each bond is the price change and interest from the Fed's daily yields, less the
+  Fed funds rate for borrowing the money, like the gilts in section 1. The fourth bond is the 20-year, because the Fed has no 30-year yield from 2002 to 2006.
+- **Currencies start in January 2002, and the peso in November 2002.** Before that Yahoo has about one close a week for most of them, and the early yen and peso prices are for a contract
+  months away.
+- **Left alone:** one wrong close in the Australian dollar (26 December 2008, about 5% too high for a day) and one in the Nasdaq (8 December 2000, about 5% too low). tidy only looks for jumps
+  over 10%, and the rules say nothing else gets changed by hand. The peso and the 10-year had some gaps in 2008, and the peso's remain, so its month end comes early twice.
+
 Known problems, before running: the four bonds move almost as one, and so do some of the share indexes, so this is far fewer than 20 separate bets. Yahoo joins futures without
 adjusting for the gap, which leaves out some of what a real bond or currency trade would earn or pay. The indexes leave out dividends and the cost of borrowing (the DAX includes dividends).
-0.05% is far more than it costs to trade a 2-year bond future, so that one is penalised.
+0.05% is far more than it costs to trade 2-year bonds, so that one is penalised.
 
 ## The morning brief, 31 December 2026
 
