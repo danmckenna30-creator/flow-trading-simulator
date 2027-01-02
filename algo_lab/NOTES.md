@@ -1210,6 +1210,9 @@ Known before running:
 - **Missing companies.** Yahoo has no prices for most companies that were bought or went bust. In 2016 that was about a quarter to a third of the list. A share that fell and then went bust is missing,
   which makes buying dips look better than it was. We'll count how many are missing.
 
+Counts, looked at before any profit: 4,190 trades for the joined rule (3,307 buys and 883 sells) and 13,380 for the plain one, July 2010 to December 2019. That's over 1,000, so the 1.5 stays. About 552
+companies can be used in a normal week. Yahoo has prices for 70% of the 2010 list, rising to 81% of the 2019 one, so 19% to 30% are missing.
+
 ## The morning brief, 31 December 2026
 
 It replaced the GNews headlines, which were 12 hours late and often off the subject. Dan would rather have a few good stories once a day.
