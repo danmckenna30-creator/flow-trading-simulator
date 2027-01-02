@@ -7,7 +7,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import auction_trade, crowd, momentum
+from . import auction_trade, crowd, momentum, simple
 
 DATA = Path(__file__).resolve().parents[1] / "data"
 
@@ -28,12 +28,19 @@ def _stored(name: str) -> dict:
     return json.loads((DATA / f"{name}.json").read_text(encoding="utf-8"))
 
 
+def _pounds(x: float) -> str:
+    return f"{'-' if x < 0 else ''}£{abs(x):,.0f}"
+
+
 def experiments() -> list[Experiment]:
     rides, score = _stored("crowd_test")["early"], _stored("momentum_test")["build"]
-    fresh = _stored("levels_test")["fresh"]
+    fresh, new, old = _stored("levels_test")["fresh"], _stored("weights_test")["build"], _stored("simple_test")["build"]
     best = rides["ways"][rides["picked"]]
     look = auction_trade.LOOK_BACK
     return [
+        Experiment("New momentum weights", "weights.py", "momentum-weights", "Does momentum work better if recent weeks count most and old days fade out?",
+                   simple.passed(new), f"It beat {new['beats']:.0%} of random versions and needed 95%. It made {_pounds(new['total'])}, and the old rule made {_pounds(old['total'])}.",
+                   "It fixed a real flaw, where an old day dropping out could set off a signal. But fixing it didn't make money, so the old rule stays."),
         Experiment("Crowd", "crowd.py", "crowd", "When small investors pile into a share for no clear reason, can you ride it up and get off before it falls?",
                    crowd.passed(best), f"Across {rides['rides']:,} rides, even the best way of getting off lost {abs(best['average']):.1f}% a time.",
                    "Most of the loss was trading costs. Once you can see the crowd, there isn't enough left to pay for getting in and out."),

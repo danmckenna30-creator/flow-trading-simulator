@@ -74,3 +74,12 @@ def test_the_old_rule_still_gives_its_stored_result():
     stored = json.loads((feeds.DATA / "simple_test.json").read_text())["build"]
     again = simple.run(feeds.simple_prices(), sets=0)
     assert again["trades"] == stored["trades"] and again["total"] == pytest.approx(stored["total"])
+
+
+def test_the_stored_result_is_what_the_page_says():
+    import json
+    from terminal import feeds
+    new, old = (json.loads((feeds.DATA / f"{name}_test.json").read_text())["build"] for name in ("weights", "simple"))
+    again = weights.run(feeds.simple_prices(), sets=0)
+    assert again["trades"] == new["trades"] == 115 and again["total"] == pytest.approx(new["total"]) and new["to"] <= "2014-12-31"
+    assert not simple.passed(new) and new["fake"] > new["total"] and all(o["total"] < old["total"] for o in new["others"]) and len(new["others"]) == 9

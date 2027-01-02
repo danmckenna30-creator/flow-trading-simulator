@@ -717,3 +717,9 @@ def test_ideas_saved_by_version_one_still_load(world):
            "catalysts": "", "tag": "Commodity", "risk_reward": 2.0, "status": "Open", "pnl_pct": 1.2}
     app = run("ideas.py", trade_ideas=[old, {**old, "id": 2, "status": "✅ Won"}])
     assert not app.exception, app.exception[0].value
+
+
+def test_the_new_weights_page():
+    app = run("weights.py")
+    text = " ".join(m.value for m in app.markdown)
+    assert not app.exception and "Failed." in text and "37%" in text and "89%" in text and "£86,342" in text and "£191,773" in text

@@ -761,7 +761,7 @@ Phone alerts, Dan's idea, 29 December 2026 (`alerts.py`):
   week counted together. If not, keep the label for information, or drop it.
 - **Then** pick the numbers on the signals saved so far, and test them on ones that come afterwards.
 
-## 10. New momentum weights
+## 10. New momentum weights (finished: failed)
 
 Dan's idea, 2 January 2027. He wanted each day in the year weighted differently, with less on the newest days, and the weights chosen without
 overfitting. `weights.py` is the rule, `scripts/run_weights.py` the test, `views/weights.py` the page. The old rule in section 9 doesn't change.
@@ -793,6 +793,19 @@ evidence, and only earns the test on later years.
 
 The weights were tried on made-up markets first. Where trends halve in six months, a plain fade of 87 had a Sharpe ratio of 0.47, this one 0.46 and the old
 rule's weights 0.43. Picking the best fade on each made-up history looked like 0.54 and was really worth 0.42, which is why we aren't searching for one.
+
+Result, run once on 2 January 2027 (115 trades, build years): **failed.**
+
+- It made 86,342 pounds after costs, but beat only 37% of shifted versions (needed 95%), with a 30% chance of no real profit (needed under 5%).
+  Random dates did better than it more often than not. So 2015 onwards stays shut for this idea, and the old rule stays.
+- The old rule made 191,773 on the same years. Resampling whole quarters, the new one came out behind in over 99% of them, so that gap probably isn't luck.
+- 35% of trades made money. The typical one lost 1,285 pounds and the best five made 136,099 between them. The worst fall was 204,016.
+- **It wasn't earlier.** Of 96 signals the two share, the new one came a middle 2.5 trading days later. On a smooth made-up trend it had been about four weeks sooner.
+- One trade was a third of the gap. The old rule bought copper in October 2002 and made 76,143. The new one bought it in January 2003 and made 42,246.
+- All nine settings around it made money, from 86,014 to 150,743, and all nine made less than the old rule. So it isn't just the exact numbers. Don't pick one of them now.
+- Lesson: fixing something that looks wrong on paper doesn't have to make money. The made-up markets said the new weights were slightly better, because we'd
+  made up how long trends last.
+- The running order below is unchanged, since none of it needs the new weights.
 
 ### What comes after it
 

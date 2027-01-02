@@ -30,7 +30,7 @@ before editing.
 - `algo_lab/` holds the algos, in plain Python. One file and one page each, so they stay separate (`trend.py` and
   `views/trend.py`). `NOTES.md` there says what is being built, what was decided before seeing results, and what is next.
   `periods.py` keeps the final test data locked. `ask.py` reads ideas typed into the lab. `adapt.py` and `adapt_run.py` handle
-  changes typed at the bottom of a test page, through `terminal/adapt_box.py`. `movers.py` is the rule on about 1,200 companies,
+  changes typed at the bottom of a test page, through `terminal/adapt_box.py`. `simple.py` is the momentum rule and its test, and `weights.py` is a version that failed. `movers.py` is the rule on about 1,200 companies,
   saved each weekday night by `scripts/update_movers.py`. `analysts.py` labels those signals and keeps score.
   `contracts.py` says which real futures month a trade is in and when it rolls. `estimate.py` guesses a future's price between Yahoo's hourly
   updates. Always label it an estimate, and never use it for an order, a profit or an exit.
