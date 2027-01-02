@@ -1007,7 +1007,7 @@ Rules, written before getting any of the new prices:
   shifts), and have under a 5% chance of being luck (10,000 resamples of whole quarters, with its average taken off first).
 - **Question 2, is it better than the old rule?** After the same costs, all three: a worst fall at least 10% smaller, at least 90% of the profit, and a Sharpe ratio that isn't lower.
 - **Lots of checks, for information only.** They test the one version many ways, instead of lots of versions one way: each half of the years, without 2008, without each market in turn, buys and sells apart,
-  starting the month-end check on other days of the month, the dear holding cost, and all 53 markets. Also 2,000 made-up histories, each built from whole quarters and random markets, counting how often
+  starting the month-end check on other days of the month, the dear holding cost, and all 48 markets. Also 2,000 made-up histories, each built from whole quarters and random markets, counting how often
   the limit has the smaller worst fall and the better Sharpe ratio.
 - **What happens next:** 2015 onwards stays closed whatever the answer, until Dan decides to open it.
 
@@ -1030,11 +1030,11 @@ Result, run once on 2 January 2027 (15 new markets, 14 years to the end of 2014)
 - **Question 1:** it beat 99.1% of random versions, with a 1.7% chance of being luck. Worked out afterwards, the old rule would have passed this too (98.2% and 3.8%).
 - **Question 2:** the worst fall was 27% smaller, it made 110% of the profit, and the Sharpe ratio was higher.
 - **The big catch is that it's one event.** All 29 cuts were on nine trades, opened in 2003 to 2005, and made between 2004 and 2008. Without 2008 it made 233,291 against 238,938, so slightly less.
-- **All the profit came before 2008.** From 2008 to 2014 the old rule lost 27,901 and the limit lost 986. On all 53 markets those were +27,103 and +136,326.
+- **All the profit came before 2008.** From 2008 to 2014 the old rule lost 27,901 and the limit lost 986. On all 48 markets those were +27,103 and +136,326.
 - The details don't matter much. Limits of 2, 4 and 5 had Sharpe ratios of 0.65, 0.53 and 0.51, and all had a smaller worst fall. Checking 5, 10 or 15 trading days earlier gave 0.57, 0.57 and 0.58.
   It was ahead whichever market was left out. 2 looks best, but we said we wouldn't switch, and it's closer to the steady risk version that failed.
 - In the 2,000 made-up histories it had the smaller worst fall 85% of the time and the better Sharpe ratio 94%. They reuse the same boom, so they can't tell us about a different one.
-- On all 53 markets: 757,404 against 672,808, a worst fall of 183,477 against 296,859, and 0.66 against 0.53. Most of those gave us the idea.
+- On all 48 markets (13, 20 and 15; this said 53 at first, by mistake): 757,404 against 672,808, a worst fall of 183,477 against 296,859, and 0.66 against 0.53. Most of those gave us the idea.
 - Selling lost money again: -15,713, against +248,356 from buying.
 - **Interest and dividends, worked out afterwards.** These index and currency prices leave them out, and a real bet wouldn't. With 3-month interest rates by country, and rough guesses at dividends, the limit makes
   204,331 (Sharpe 0.51, beats 97.6%, 3.3% luck) and the old rule 183,576 (0.42). It still passes both, by less.
@@ -1052,6 +1052,35 @@ Result, run once on 2 January 2027 (15 new markets, 14 years to the end of 2014)
 - The trading account keeps its 3% for now, because changing it would rewrite the results of the one that's running.
 
 What this means: the limit is the first change that passed, and it costs almost nothing. It hasn't been put in the trading account. The next real test is 2015 onwards, once, when Dan decides.
+
+## 14. The final test: old rule or safety limit, 2015 to 2026
+
+Dan asked for this on 2 January 2027, after section 13 passed. `scripts/fetch_final_prices.py` gets the prices and `scripts/run_final.py` runs it once.
+
+Rules, written before getting any price from after 2014 for it:
+
+- **Nothing changes in either rule.** Same signals, sizes, dealing costs, limit of 3 and holding cost of 0.2% a year as section 13.
+- **Markets:** all 48 we've used: the 13 commodities, section 12's 20 and section 13's 15. Same sources, and bonds are worked out from yields the same way.
+- **Years:** the first close of 2015 to the end of 2026. Each market gets the 252 closes before 2015 so the rule can read its first signal, and both rules start with nothing on.
+- **Bad prices:** movers.tidy, which also leaves out closes of zero or below (US oil went negative on 20 April 2020). A market is left out, and not replaced, if it has a gap of over 30 days, the same close ten
+  days running, or no close in December 2026. Section 13's rule about 12% jumps isn't used, because real moves in 2020 would break it.
+- **Question 1, does the rule work?** The safety limit has to do all three: make money, beat 95% of 2,000 random versions by Sharpe ratio, and have under a 5% chance of being luck.
+- **Question 2, is the limit better than the old rule?** All three: a worst fall at least 10% smaller, at least 90% of the profit, and a Sharpe ratio that isn't lower. If it never cuts anything, there's no answer.
+- **What each answer means, decided now:**
+  - Both pass: the limit goes in the app for new trading accounts, and the rule is called passed.
+  - Only question 2: the limit can still go in, because it's safer, but the app has to say the rule didn't pass its final test.
+  - Only question 1: the old rule stays.
+  - Neither: the old rule stays, and its page says it failed.
+- **For information only:** the old rule on the same marks, each year, each kind of market, the 13 commodities alone, buys and sells, without each market, the dear holding cost, and interest and dividends.
+  Other limits aren't run, so there's nothing to be tempted by.
+- **These years are then used up.** Any later change needs prices from after today.
+
+Known before running:
+
+- **A good rule could still fail.** Going by the old years alone, if it's as good as it was (Sharpe 0.74 on all 48) it would clear the luck mark 79% of the time. If it's half as good, only 36%. And a useless
+  one would 7% of the time. The limit, if it's as useful as before, would pass question 2 63% of the time.
+- **Not all of it is unseen.** Market pages in the app show past signals since 2015 for shares and bonds, and anyone knows roughly how markets went. Neither was used to pick the rule or the limit. The results for the
+  13 commodities were kept hidden for this, so they're the cleanest part.
 
 ## The morning brief, 31 December 2026
 
