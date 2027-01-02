@@ -29,7 +29,7 @@ def test_every_page_is_reachable_and_the_menu_is_short(monkeypatch):
     pages = [p for group in seen.values() for p in group]
     shown, hidden = ([p for p in pages if p.visibility == v] for v in ("visible", "hidden"))
     assert len(pages) == len(list((ROOT / "views").glob("*.py"))) and len({p.url_path for p in pages}) == len(pages)      # nothing got lost
-    assert {p.url_path for p in hidden} - {"market", "rate", "release", "releases", "lesson"} == {"trend", "levels", "auctions", "momentum", "crowd", "momentum-weights"} == {e.path for e in finished.experiments()}
+    assert {p.url_path for p in hidden} - {"market", "rate", "release", "releases", "lesson"} == {"trend", "levels", "auctions", "momentum", "crowd", "momentum-weights", "steady-risk"} == {e.path for e in finished.experiments()}
     assert "Finished experiments" in [p.title for p in seen["Algos"]] and len(seen[""]) == 4 and len(shown) == 17
     guest = menu(monkeypatch, guest=True)
     assert [p.title for p in guest["Learning"] if p.visibility == "visible"] == ["Concepts"] and [p.title for p in seen["Learning"]][:2] == ["Concepts", "Test"] and guest[""][-1].title == "Sign in"
@@ -39,7 +39,7 @@ def test_the_list_opens_each_one(monkeypatch):
     went = []
     monkeypatch.setattr(st, "switch_page", went.append)
     app = AppTest.from_file(str(ROOT / "views" / "finished.py"), default_timeout=60).run()
-    assert not app.exception and said(app).count("Failed.") == 6 and "Still being tracked" in said(app) and "It beat 89% of random versions" in said(app)
+    assert not app.exception and said(app).count("Failed.") == 7 and "Still being tracked" in said(app) and "15% chance" in said(app)
     for e in finished.experiments():
         next(b for b in app.button if b.key == f"open_{e.path}").click().run()
         assert went[-1] == f"views/{e.page}" and (ROOT / went[-1]).exists()

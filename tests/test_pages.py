@@ -722,7 +722,7 @@ def test_ideas_saved_by_version_one_still_load(world):
 def test_the_new_weights_page():
     app = run("weights.py")
     text = " ".join(m.value for m in app.markdown)
-    assert not app.exception and "Failed." in text and "37%" in text and "89%" in text and "£86,342" in text and "£191,773" in text
+    assert not app.exception and "Failed." in text and "63%" in text and "99%" in text and "£86,342" in text and "£191,773" in text
 
 
 def test_the_readings_on_a_markets_page(monkeypatch):
@@ -779,3 +779,9 @@ def test_the_sharpe_section(monkeypatch):
     monkeypatch.setattr(paper, "results", lambda *a: real(*a) | {"sharpe": {"you": none, "rule": one(1.0, .5, 1.5)}})
     app = run("trading.py", username="dan", paper=account())
     assert not app.exception and "no trades yet" in said(app) and "just be luck" not in said(app)
+
+
+def test_the_steady_risk_page():
+    app = run("steady.py")
+    text = " ".join(m.value for m in app.markdown)
+    assert not app.exception and "Failed." in text and "Both (best)" in text and "90%" in text and "£263,618" in text and "+0.05" in text and "-0.18 to +0.28" in text

@@ -37,7 +37,12 @@ def experiments() -> list[Experiment]:
     fresh, new, old = _stored("levels_test")["fresh"], _stored("weights_test")["build"], _stored("simple_test")["build"]
     best = rides["ways"][rides["picked"]]
     look = auction_trade.LOOK_BACK
+    steadier = _stored("steady_test")
+    won = steadier["build"]["versions"][steadier["build"]["winner"]]
     return [
+        Experiment("Steady risk", "steady.py", "steady-risk", "Does the momentum rule do better if trades are kept the right size, and it gets out when the year turns?",
+                   steadier["passed"], f"On 20 new markets the best version made {_pounds(won['total'])}, but it beat {steadier['build']['beats']:.0%} of random versions and needed 95%.",
+                   "Close, but not enough. The changes made the ride much smoother without clearly making it more profitable. Trading more kinds of market helped more than either of them."),
         Experiment("New momentum weights", "weights.py", "momentum-weights", "Does momentum work better if recent weeks count most and old days fade out?",
                    simple.passed(new), f"It beat {new['beats']:.0%} of random versions and needed 95%. It made {_pounds(new['total'])}, and the old rule made {_pounds(old['total'])}.",
                    "It fixed a real flaw, where an old day dropping out could set off a signal. But fixing it didn't make money, so the old rule stays."),

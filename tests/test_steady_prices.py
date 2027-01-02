@@ -35,3 +35,14 @@ def test_the_stored_prices_stop_before_the_years_being_saved():
     for m in frame:
         p = frame[m].dropna()
         assert len(p) > 3000 and (p > 0).all() and p.index[0] >= pd.Timestamp(FROM.get(m, "2000-01-01"))
+
+
+def test_the_stored_result_is_what_the_prices_give():
+    import json
+    stored = json.loads((feeds.DATA / "steady_test.json").read_text())
+    frame = pd.read_parquet(feeds.DATA / "steady_prices.parquet")
+    again = steady.run({m: frame[m].dropna() for kind in steady.KINDS.values() for m in kind}, sets=0)
+    assert again["winner"] == stored["build"]["winner"] == "Both" and not stored["passed"] and not steady.passed(stored["build"])
+    for name, v in again["versions"].items():
+        assert v["sharpe"] == pytest.approx(stored["build"]["versions"][name]["sharpe"]) and v["total"] == pytest.approx(stored["build"]["versions"][name]["total"])
+    assert again["luck"] == pytest.approx(stored["build"]["luck"])

@@ -571,6 +571,7 @@ as profit or loss here and wouldn't in real life. It matters most for natural ga
 
 Result, run once on 25 December 2026 (136 trades, build years): **failed.**
 
+- **Corrected on 2 January 2027: it beat 99% of shifted versions, not 89%.** Some of them could see the future (section 12). It still failed, because of the 15% below.
 - It made 191,773 pounds after costs, but beat only 89% of shifted versions (needed 95%), with a 15% chance of no real profit (needed
   under 5%). So the mock and final years stay shut for this idea.
 - 36% of trades made money. The typical one lost 859 pounds and the best five made 167,264 between them. The worst fall was 194,853.
@@ -796,6 +797,7 @@ rule's weights 0.43. Picking the best fade on each made-up history looked like 0
 
 Result, run once on 2 January 2027 (115 trades, build years): **failed.**
 
+- **Corrected the same day: it beat 63% of shifted versions, not 37%.** Some of them could see the future (section 12). It still failed both marks.
 - It made 86,342 pounds after costs, but beat only 37% of shifted versions (needed 95%), with a 30% chance of no real profit (needed under 5%).
   Random dates did better than it more often than not. So 2015 onwards stays shut for this idea, and the old rule stays.
 - The old rule made 191,773 on the same years. Resampling whole quarters, the new one came out behind in over 99% of them, so that gap probably isn't luck.
@@ -881,7 +883,7 @@ What came out, 2 January 2027:
 - On 31 December, 428 of the 1,231 companies were jumpy over the last year and 1.3% were wild.
 - data/movers.json was filled in by hand once with the new columns, from the same closes. The nightly job does it from now on, and measures news speed again every 30 days.
 
-## 12. Steady risk, a new exit and more markets
+## 12. Steady risk, a new exit and more markets (finished: close, but failed)
 
 Agreed with Dan on 2 January 2027. `steady.py` has the rules, `scripts/run_steady.py` the test.
 
@@ -939,6 +941,28 @@ Rules, written before running anything on the new markets:
 Known problems, before running: the four bonds move almost as one, and so do some of the share indexes, so this is far fewer than 20 separate bets. Yahoo joins futures without
 adjusting for the gap, which leaves out some of what a real bond or currency trade would earn or pay. The indexes leave out dividends and the cost of borrowing (the DAX includes dividends).
 0.05% is far more than it costs to trade 2-year bonds, so that one is penalised.
+
+Result, run once on 2 January 2027 (20 new markets, 14 years to the end of 2014): **failed, narrowly.**
+
+| Version | Sharpe | Made | Worst fall | Trades |
+| --- | --- | --- | --- | --- |
+| Old rule | 0.60 | 300,499 | 100,600 | 172 |
+| Steady risk | 0.61 | 255,245 | 90,369 | 172 |
+| New exit | 0.62 | 300,456 | 86,003 | 288 |
+| **Both (best)** | 0.64 | 263,618 | 78,125 | 288 |
+
+- **Both** made money, and had a 2.1% chance of being luck (needed under 5%). But it beat 90.3% of random versions and needed 95%. So 2015 onwards stays closed.
+- **The changes weren't shown to help.** Both added 0.05 to the Sharpe ratio, and the real figure could be anywhere from -0.18 to +0.28.
+- They did cut the worst fall. On all 33 markets it went from 219,857 to 95,749, and the Sharpe ratio from 0.53 to 0.68. But the 13 commodities gave us the ideas, so that flatters them.
+- **The surprise was the old rule.** Nothing about it was changed, and on markets it had never seen it had a Sharpe ratio of 0.60, against 0.29 on commodities. On section 9's own marks it would have passed
+  there: more than all 1,000 random versions by pounds made, and a 1.6% chance of no real profit. By Sharpe ratio, against random versions of itself alone, it beat 92%. That was worked out afterwards
+  for information, so it isn't a pass.
+- Most of it came from buying: 321,578 from buys and -21,079 from sells. It was better before 2008 (0.82) than from 2008 on (0.34). Leaving out 2008 made little difference (0.57).
+- The second copy of the code matched every version's daily pounds and Sharpe ratio. Its own random versions gave 91% on 600 sets, and its own resampling 1.8%.
+- A test was failing when this was run, because it still drew its dates the old way. Only the test was wrong. It's been fixed, and the result doesn't change.
+- The bonds worked out from yields made about 0.3 to 0.6 percentage points a year more than real bond funds, partly because funds charge fees. Small, but it helps buyers of bonds.
+
+What this means for later: having more kinds of market helped more than any change to the rule has. The next honest evidence has to come from new prices, which is what the trading account collects.
 
 ## The morning brief, 31 December 2026
 

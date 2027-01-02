@@ -38,6 +38,17 @@ def test_trades_happen_the_day_after_and_match_the_daily_money():
     assert by_hand - t["made"] == pytest.approx(t["size"] * simple.COST * (1 + v[t["leave"]] / v[t["enter"]]))
 
 
+def test_random_versions_cant_see_the_future():
+    """Until January 2027 they could be moved a little earlier, so a trade was on during the move that caused it."""
+    far = simple.fair_shifts(1000, np.random.default_rng(1), 20_000)
+    assert far.min() == simple.LOOKBACK + 1 and 1000 - far.max() == simple.LOOKBACK + simple.QUICK + 1
+    rng, made = np.random.default_rng(5), []
+    for k in range(60):
+        p = walk(3000, 100 + k)
+        made.append(simple.shifted(p, simple.side(p).to_numpy(), rng))
+    assert abs(np.mean(made)) < 3 * np.std(made) / 60 ** .5                       # nothing to find, so nothing made. It used to be thousands a market
+
+
 def test_noise_fails_and_a_real_trend_passes():
     noise = simple.run({str(k): walk(2500, k) for k in range(4)}, sets=200)
     rng = np.random.default_rng(9)

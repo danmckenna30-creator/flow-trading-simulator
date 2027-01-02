@@ -188,7 +188,7 @@ def test_the_random_versions_are_the_best_of_four_moved_together():
     rng, totals = np.random.default_rng(7), [[0, 0, 0, 0] for _ in range(6)]
     for p in prices.values():
         first = int(np.argmax(simple.side(p).to_numpy() != 0))
-        for n, shift in enumerate(rng.integers(1, len(p) - first, 6)):
+        for n, shift in enumerate(simple.fair_shifts(len(p) - first, rng, 6)):
             for k, (risk, new) in enumerate(ALL):
                 made = steady.daily(p, steady.moved(steady.side(p, new).to_numpy(), first, [shift])[0], risk)
                 totals[n][k] = totals[n][k] + made.groupby(made.index.to_period("M")).sum().reindex(months, fill_value=0)

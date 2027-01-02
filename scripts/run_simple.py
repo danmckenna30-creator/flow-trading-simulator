@@ -50,10 +50,11 @@ def steam():
 
 
 def sliders():
-    """How many random versions the rule beats at every position of the slider, so the page doesn't have to work it out."""
+    """How many random versions the rule beats at every position of the slider, and the chance of no real profit, so the page doesn't have to work them out."""
     data = feeds.simple_prices()
     path = feeds.DATA / "simple_test.json"
-    store = json.loads(path.read_text()) | {"beats": {str(x): simple.run(data, line=x)["beats"] for x in simple.LINES}}
+    found = {str(x): simple.run(data, line=x) for x in simple.LINES}
+    store = json.loads(path.read_text()) | {"beats": {x: r["beats"] for x, r in found.items()}, "chance": {x: r["chance_of_nothing"] for x, r in found.items()}}
     path.write_text(json.dumps(store, indent=1) + "\n")
     print(len(store["beats"]), "positions stored")
 

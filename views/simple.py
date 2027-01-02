@@ -152,17 +152,18 @@ if view == "Practice":
     tries = len({tuple(x) for x in S["rule_tries"]} | simple.SEEN)
     bar, changed = simple.needed(tries), (line, cut) != STANDARD
     columns = {"Yours": (line, cut, target), "Standard": (*STANDARD, target)} if changed else {"Standard": (*STANDARD, target)}
-    got = {name: live.rule_what_if(*at) | {"beats": results["beats"][str(at[0])]} for name, at in columns.items()}
+    got = {name: live.rule_what_if(*at) | {"beats": results["beats"][str(at[0])], "chance": results["chance"][str(at[0])]} for name, at in columns.items()}
     row = lambda label, show: {"If you took every signal": label, **{name: show(g) for name, g in got.items()}}
     ui.table([row("Signals", lambda g: str(g["signals"])), row("Following the rule", lambda g: ui.short(g["rule"])),
               row("Trades that made money", lambda g: f"{g['won']:.0%}"), row("Beats random dates", lambda g: f"{g['beats']:.1%}"),
+              row("Chance there's no real profit", lambda g: f"{g['chance']:.0%}"),
               row("Getting out when steam runs out", lambda g: ui.short(g["steam"])), row("Trades that made money, that way", lambda g: f"{g['steam_won']:.0%}"),
               *([row(f"Out at {ui.money(target)}, or when steam runs out", lambda g: ui.short(g["profit"])),
                  row("Trades that made money, taking profit", lambda g: f"{g['profit_won']:.0%}")] if target else [])])
     if changed:
-        good = got["Yours"]["rule"] > 0 and got["Yours"]["beats"] >= bar
+        good = got["Yours"]["rule"] > 0 and got["Yours"]["beats"] >= bar and got["Yours"]["chance"] < .05
         ui.result("Clears the bar." if good else "Doesn't clear the bar.",
-                  f"The rule has to beat {bar:.1%} of random dates, because {tries} settings have been looked at so far. "
+                  f"The rule has to beat {bar:.1%} of random dates, because {tries} settings have been looked at so far, and have under a 5% chance of no real profit. "
                   + ("It could still be luck, so it needs a proper test on years we haven't used." if good else ""), "up" if good else "")
     ui.source("All before 2015. The more settings you try, the more likely one looks great by luck, so the bar goes up each time. "
               "Nothing here checks the steam or take profit results against luck.")
@@ -196,6 +197,7 @@ else:
     ui.table([{"To pass": "Makes money after costs", "Needed": "Above £0", "Got": ui.money(test["total"])},
               {"To pass": "Beats the same trades on random dates", "Needed": "95%", "Got": f"{test['beats']:.0%}"},
               {"To pass": "Chance there's no real profit", "Needed": "Under 5%", "Got": f"{test['chance_of_nothing']:.0%}"}])
+    ui.source("We first said it beat 89% of random dates. Some of those could see the future by mistake, which made them look too good. Fixed on 2 January 2027.")
     ui.section("What it's like to follow")
     ui.table([{"": "Trades that made money", "Result": f"{test['won']:.0%}"}, {"": "Typical trade", "Result": ui.money(test["typical"])},
               {"": "Average trade", "Result": ui.money(test["average"])}, {"": "Made by the best five trades", "Result": ui.money(test["best5"])},

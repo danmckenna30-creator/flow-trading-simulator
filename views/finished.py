@@ -23,5 +23,5 @@ for e in done:
 
 rule = json.loads((feeds.DATA / "simple_test.json").read_text())["build"]
 ui.section("Not finished: the momentum rule", "The one in your trading account and You vs the rule")
-ui.read(f"It missed its pass mark too. It beat {rule['beats']:.0%} of random versions and needed 95%. The trading account is its next test, "
-        "on prices nobody has seen yet.")
+ui.read(f"It missed a pass mark too. It beat {rule['beats']:.0%} of random versions, which is enough, but there was still a {rule['chance_of_nothing']:.0%} chance its profit wasn't real, "
+        "and that had to be under 5%. The trading account is its next test, on prices nobody has seen yet.")

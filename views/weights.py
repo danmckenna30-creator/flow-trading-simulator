@@ -22,7 +22,7 @@ ui.chart(ui.lines(frame, [ui.BLUE, ui.MUTED], fmt=".3f"), 260, key="weights_shap
 ui.source(f"The new one peaks {w.argmax()} trading days back. It also counts any single day as {weights.CAP:.0f} normal days at most, so one piece of news can't set off a signal.")
 
 ui.section("Did it work?", f"{new['trades']} trades in 13 commodities, to the end of 2014, after costs")
-ui.result("Passed." if ok else "Failed.", f"It made {ui.money(new['total'])}, but the same trades on random dates usually made more." if not ok else f"It made {ui.money(new['total'])}.",
+ui.result("Passed." if ok else "Failed.", f"It made {ui.money(new['total'])}, but that isn't far enough from luck." if not ok else f"It made {ui.money(new['total'])}.",
           "up" if ok else "down")
 ui.table([{"To pass": "Makes money after costs", "Needed": "Above £0", "New weights": ui.money(new["total"]), "Old rule": ui.money(old["total"])},
           {"To pass": "Beats the same trades on random dates", "Needed": "95%", "New weights": f"{new['beats']:.0%}", "Old rule": f"{old['beats']:.0%}"},
@@ -39,4 +39,5 @@ got = {(o["slow"], o["quick"]): o["total"] for o in new["others"]}
 ui.table([{"Slow fade": f"{a} days", **{f"Quick {b}": (ui.short(got[a, b]), got[a, b]) for b in weights.TRY_QUICK}} for a in weights.TRY_SLOW],
          tones=tuple(f"Quick {b}" for b in weights.TRY_QUICK))
 ui.source(f"No. All nine made money, but all nine made less than the old rule's {ui.money(old['total'])}. We don't switch to the best one, because picking it afterwards is overfitting.")
+ui.source("We first said these beat 37% and 89% of random dates. Some of the random versions could see the future by mistake, which made them look too good. Fixing that changed the numbers, not the answer.")
 ui.source("The rules were written down before the test was run. It failed on the first years, so 2015 onwards was never tested, and the trading account keeps the old rule.")
