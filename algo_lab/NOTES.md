@@ -926,6 +926,16 @@ Rules, written before running anything on the new markets:
 - **Left alone:** one wrong close in the Australian dollar (26 December 2008, about 5% too high for a day) and one in the Nasdaq (8 December 2000, about 5% too low). tidy only looks for jumps
   over 10%, and the rules say nothing else gets changed by hand. The peso and the 10-year had some gaps in 2008, and the peso's remain, so its month end comes early twice.
 
+**A change to the random versions, made on 2 January 2027 before running anything.** The agent writing the second copy found this, and it was checked with the app's own code.
+
+- A random version moves the trades to other dates, and whatever goes off the end comes back round to the beginning. So a move of nearly the full length is really a small move *earlier*,
+  and a trade moved a few months earlier is on during the very move that caused it. On made-up random prices those made 30,000 to 39,000 pounds a market out of nothing. Every other move made
+  about nothing. With 20 markets, most random versions would have had at least one.
+- So a market's sides now move at least 253 trading days later, and never end up less than 316 earlier. Nothing else changes.
+- On 300 sets of 20 made-up markets with nothing to find, which move together in groups and where shares drift up, this whole test passes 3.3% of the time. Separately, the second mark passes 6.3%
+  and the third 9.7%. So the marks stay as they are, and only passing all of them means anything.
+- **Sections 9 and 10 used the old random versions,** so the share of them each rule beat was too low. They're worked out again below section 12's result.
+
 Known problems, before running: the four bonds move almost as one, and so do some of the share indexes, so this is far fewer than 20 separate bets. Yahoo joins futures without
 adjusting for the gap, which leaves out some of what a real bond or currency trade would earn or pay. The indexes leave out dividends and the cost of borrowing (the DAX includes dividends).
 0.05% is far more than it costs to trade 2-year bonds, so that one is penalised.

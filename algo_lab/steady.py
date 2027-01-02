@@ -132,7 +132,7 @@ def random_bests(prices: dict[str, pd.Series], months: pd.PeriodIndex, sets: int
         if not sides[False].any():
             continue
         first = int(np.argmax(sides[False] != 0))
-        shifts, which = np.unique(rng.integers(1, len(price) - first, sets), return_inverse=True)         # the same shift always makes the same pounds
+        shifts, which = np.unique(simple.fair_shifts(len(price) - first, rng, sets), return_inverse=True)         # the same shift always makes the same pounds
         rows = {new: moved(s, first, shifts) for new, s in sides.items()}
         for k, (steady, new) in enumerate(VERSIONS.values()):
             total[k] += by_month(price, rows[new], steady, months)[which]

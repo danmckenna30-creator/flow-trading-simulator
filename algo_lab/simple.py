@@ -10,6 +10,7 @@ import pandas as pd
 LOOKBACK = 252         # trading days, about a year
 LINE = 0.5             # of a normal move over that long
 MONTH, NOISE_DAYS = 21, 60
+QUICK = 63             # trading days, about three months
 WORTH = 1000           # pounds: what a normal month's move makes or loses
 COST = 0.0005          # each way
 TRY_LOOKBACKS, TRY_LINES = [21, 63, 126, 252], [0.25, 0.5, 1.0]
@@ -100,11 +101,23 @@ def daily(price: pd.Series, found: list[dict]) -> pd.Series:
 
 # ── The test ───────────────────────────────────────────────────────────────
 
+LATER, EARLIER = LOOKBACK + 1, LOOKBACK + QUICK + 1          # the least a random version is moved by, either way
+
+
+def fair_shifts(days: int, rng, sets: int | None = None):
+    """How many days later to start the pattern, where anything off the end goes back to the beginning.
+
+    Going round the end is the same as moving earlier. Moved up to a year earlier, a trade would be on during the very move that caused it, so it
+    would already know what happens. Those are left out. Until 2 January 2027 they weren't, which made random versions look too good.
+    """
+    return rng.integers(LATER, days - EARLIER + 1, sets)
+
+
 def shifted(price: pd.Series, sides: np.ndarray, rng) -> float:
     """What the same pattern of buying and selling makes when it's moved to random dates."""
     first = int(np.argmax(sides != 0))
     moved = sides.copy()
-    moved[first:] = np.roll(sides[first:], rng.integers(1, len(sides) - first))
+    moved[first:] = np.roll(sides[first:], fair_shifts(len(sides) - first, rng))
     return sum(t["made"] for t in trades(price, moved))
 
 
@@ -149,7 +162,6 @@ def passed(result: dict) -> bool:
 
 # ── Is it running out of steam? ─────────────────────────────────────────────
 
-QUICK = 63             # trading days, about three months
 CUT = 0.0              # out of steam once the pace is down to this share of the usual one
 BUILDING, SLOWING, OUT = "Building", "Slowing", "Out of steam"
 
