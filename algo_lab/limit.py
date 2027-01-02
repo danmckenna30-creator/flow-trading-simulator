@@ -120,3 +120,11 @@ def better(old: dict, new: dict) -> bool:
 def on_a_pot(pounds: float, years: float = 1.0, pot: float = 10_000) -> float:
     """What a total would have been, a year, on a pot this size, at the trading account's normal size of 0.25% a trade."""
     return pounds * pot * .0025 / simple.WORTH / years
+
+
+FINAL_START, FINAL_END = pd.Timestamp("2015-01-01"), pd.Timestamp("2026-12-31")
+
+
+def final_years(price: pd.Series) -> pd.Series:
+    """Just enough closes before 2015 for the rule to read its first signal on the first close of 2015."""
+    return price.iloc[max(price.index.searchsorted(FINAL_START) - simple.LOOKBACK, 0):].loc[:FINAL_END]

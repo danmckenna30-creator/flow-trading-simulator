@@ -98,3 +98,12 @@ def test_the_stored_result_matches_the_rules():
         assert [now[k] for k in ("total", "fall", "sharpe", "cuts")] == pytest.approx([a[name][k] for k in ("total", "fall", "sharpe", "cuts")])
     assert a["works"] == limit.works(a) and a["better"] == limit.better(a["old"], a["limit"])
     assert limit.on_a_pot(a["limit"]["total"], a["years"]) == pytest.approx(413, abs=1)
+
+
+def test_the_final_years_start_with_the_first_signal_it_can_read():
+    p = walk(4000, 2).set_axis(pd.bdate_range("2013-01-01", periods=4000))
+    cut = limit.final_years(p)
+    assert simple.strength(cut).first_valid_index() == cut.index[252] == p.index[p.index >= limit.FINAL_START][0] and cut.index[-1] <= limit.FINAL_END
+    assert limit.months({"a": cut})[0] == pd.Period("2015-01")
+    found = limit.trades(cut, simple.side(cut))
+    assert found and all(cut.index[t["enter"]] > limit.FINAL_START for t in found)
