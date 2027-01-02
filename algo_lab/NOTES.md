@@ -977,6 +977,43 @@ Result, run once on 2 January 2027 (20 new markets, 14 years to the end of 2014)
 
 What this means for later: having more kinds of market helped more than any change to the rule has. The next honest evidence has to come from new prices, which is what the trading account collects.
 
+## 13. The old rule with a safety limit
+
+Agreed with Dan on 2 January 2027, after section 12. `limit.py` has the rule, `scripts/run_limit.py` the test.
+
+**Why:** resizing every month trimmed the winners, which cost 48,000 pounds on section 12's markets and saved 3,000 on the losers. But never resizing let one copper trade grow to 19 times its
+normal risk. So leave trades alone until they get really big, and then cap them.
+
+**What it costs to hold, looked up the same day.** The trading account's 3% is about right for the kind of bet a small pot can make, and far too high for the other kind:
+
+- **Daily spread bets** can be tiny, and have no fee to deal. IG charges 3.4% a year on top of interest, or 1.5% on currencies.
+- **Dated bets and futures** have no yearly charge, only a wider spread, paid again each time one runs out. IG's FTSE one is 4 points wide, so about 0.2% a year. But the smallest is 50p a point on the FTSE, or
+  about 5,000 pounds, and one pound a point on the S&P 500, or about 7,400. The rule's normal trade on a 10,000 pound pot is only about 600. The smallest S&P 500 future is about 37,000 dollars.
+
+Rules, written before getting any of the new prices:
+
+- **Signals, first size and dealing costs** are section 9's. Nothing about when to buy or sell changes.
+- **The limit:** at the last close of each month, work out what a normal month's move would make or lose on the trade (what it's worth, times a normal month from the last 60 days). If that's more than
+  3 times the 1,000 pounds it started with, cut it at the next close to exactly 3 times. It never makes a trade bigger. Same month ends and same exceptions as section 12.
+  The 3 is a judgement. Settings of 2, 4 and 5 are shown for information, and we don't switch to one.
+- **Holding cost:** 0.2% a year of what the trade is worth, every day it's on. That's the cheap way. The dear way (3.4%, or 1.5% for currencies) is shown for information.
+- **Markets:** 20 that none of our rules have been run on.
+  - Commodities (futures): heating oil, petrol, palladium, soybean oil, soybean meal, lean hogs, feeder cattle, Kansas wheat and oats.
+  - Share indexes: Spain, Switzerland, Canada, Australia, Korea, the Netherlands, Sweden, Singapore and Taiwan.
+  - Currencies against the dollar: Swedish krona and Norwegian krone, from the Fed's daily rates.
+  - Brazil, India and Mexico are left out. Their interest rates were so high that an index going up says little, and we can't take the interest off properly.
+- **Years:** January 2000, or when its prices start, to the end of 2014. movers.tidy, and nothing else by hand. If a market has under 1,000 closes it's dropped and not replaced.
+- **Question 1, does the rule work on them?** The safety limit version has to do all three, after costs: make money, beat 95% of 2,000 random versions of itself by Sharpe ratio (section 12's fair
+  shifts), and have under a 5% chance of being luck (10,000 resamples of whole quarters, with its average taken off first).
+- **Question 2, is it better than the old rule?** After the same costs, all three: a worst fall at least 10% smaller, at least 90% of the profit, and a Sharpe ratio that isn't lower.
+- **Lots of checks, for information only.** They test the one version many ways, instead of lots of versions one way: each half of the years, without 2008, without each market in turn, buys and sells apart,
+  starting the month-end check on other days of the month, the dear holding cost, and all 53 markets. Also 2,000 made-up histories, each built from whole quarters and random markets, counting how often
+  the limit has the smaller worst fall and the better Sharpe ratio.
+- **What happens next:** 2015 onwards stays closed whatever the answer, until Dan decides to open it.
+
+Known problems, before running: these 20 move partly with the 33 already used, and cover the same years, so they're a weaker test than section 12's. Dan and I already know that 2008 had big trends and
+a big fall, which is just what a limit helps with.
+
 ## The morning brief, 31 December 2026
 
 It replaced the GNews headlines, which were 12 hours late and often off the subject. Dan would rather have a few good stories once a day.
