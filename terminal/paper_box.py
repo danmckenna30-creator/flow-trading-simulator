@@ -1,19 +1,21 @@
 """The trading account page: set it up, lock it in, then trade each kind of market next to the rule."""
 from __future__ import annotations
 
+import json
 import re
 
 import pandas as pd
 import streamlit as st
 
-from algo_lab import analysts, contracts, movers, paper, simple
+from algo_lab import analysts, contracts, health, movers, paper, simple, speed, stage
 
-from . import live, store, ui
+from . import feeds, live, store, ui
 
 S = st.session_state
 SHOWN, FIRST, MOST_PAST = 25, 6, 12              # rows for big movers, trades waiting on the overview, and past signals
 ENOUGH_STOPPED = 30                             # trades the recheck has to change before its score means much
 SIGNALS = 21                                    # a year, on average since 2021, at lines of 0.5 and 0.65
+BEFORE = json.loads((feeds.DATA / "simple_test.json").read_text())["build"]["ratio"]             # the rule's Sharpe ratio in its test
 ONE = {"Commodities": "Commodity", "Equities": "Equity", "Bonds": "Bond"}
 ABOUT = {"Commodities": "13 futures markets, from gold to live cattle", "Equities": "Companies, and the indexes they're in. News can move a single company a long way overnight",
          "Bonds": "These are prices, so buying means you think yields will fall, and selling means you think they'll rise"}
@@ -308,6 +310,7 @@ def overview(account: dict, r: dict, markets: dict, readings: dict):
         frame.index = frame.index.tz_convert("Europe/London").tz_localize(None)
         ui.chart(ui.lines(frame, [ui.BLUE, ui.MUTED], fmt=",.2f"), 220, key="paper_curve")
 
+    risk_taken(r["sharpe"])
     look = paper.fading(readings, account, r)
     if look:
         ui.section("Worth another look", "You're in these with the rule, but the momentum behind them has gone. Checked after every daily close")
@@ -322,7 +325,8 @@ def overview(account: dict, r: dict, markets: dict, readings: dict):
     waiting = paper.undecided(readings, account)
     ui.section("Waiting for you", "Trades the rule is in that you haven't taken or skipped. Newest first" if waiting else "")
     if waiting:
-        rows("waiting", ["Market", "Rule says", "Momentum", "Since"], [(code[m], m, [rule_word(readings[m]), momentum_word(readings[m]), (f"{readings[m]['since']:%d %b %y}", "quiet")]) for m in waiting[:FIRST]])
+        rows("waiting", ["Market", "Rule says", "The move", "Since"], [(code[m], m, [rule_word(readings[m]), stage_word(readings[m], code[m]), (f"{readings[m]['since']:%d %b %y}", "quiet")]) for m in waiting[:FIRST]])
+        ui.source("Early is new and steady. Riding it is still moving. Late has probably had most of its run. Turning is out of steam. Over means the year has gone against it.")
         if len(waiting) > FIRST:
             by = {k: sum(paper.kind_of(m) == k for m in waiting) for k in paper.KINDS}
             ui.source(f"{len(waiting)} altogether: " + ", ".join(f"{n} in {k}" for k, n in by.items() if n) + ". Open a section at the top to see them all.")
@@ -358,6 +362,43 @@ def overview(account: dict, r: dict, markets: dict, readings: dict):
                   "contracts come in fixed sizes that are often far bigger than these. FTSE 100, DAX, UK gilts and company bonds are funds that follow them. Changes in the exchange rate aren't counted.")
         ui.source("The rule was only ever tested on commodities, and it failed. We haven't tested it on equities or bonds, so treat those as an experiment.")
     end(account, r)
+
+
+def risk_taken(s: dict):
+    """Both Sharpe ratios, with how far off each could easily be."""
+    you, rule = s["you"], s["rule"]
+    ui.section("For the risk you took", "The Sharpe ratio: what you made, divided by how bumpy it was")
+    left = paper.SHARPE_DAYS - rule["days"]
+    if left > 0:
+        ui.read(f"It needs {left} more trading day{'' if left == 1 else 's'} before there's enough to work one out.")
+    else:
+        cell = lambda x: (f"{x['sharpe']:.2f}", f"could be {x['low']:.1f} to {x['high']:.1f}", ui.tone(round(x["sharpe"], 2))) if x["sharpe"] is not None else ("–", "no trades yet", "")
+        ui.strip([("You", *cell(you)), ("The rule", *cell(rule)), ("Before 2015", f"{BEFORE:.2f}", "the rule, commodities")])
+        wait = lambda n: f"{n * 12:.0f} months" if n < 2 else f"{n:.0f} years" if n < 50 else "over 50 years"
+        told = [f"{who} {wait(x['years'])}" for who, x in (("yours", you), ("the rule's", rule)) if x["years"] is not None]
+        if all(x["sharpe"] is None or x["low"] <= 0 <= x["high"] for x in (you, rule)):
+            ui.read("So far either could just be luck." + (f" At this pace it would take {' and '.join(told)} altogether to be sure it isn't." if told else ""))
+    with st.expander("How to read a Sharpe ratio"):
+        ui.source("It's the average day's gain divided by how much the days vary, scaled up to a year. Making £500 smoothly scores higher than making £500 on a rollercoaster. Above 0 is a profit, "
+                  "shares have managed very roughly 0.4 to 0.6 over the long run, and keeping above 1 for years is rare.")
+        ui.source("Days with nothing on still count. Interest isn't taken off. The range is where the real figure probably is, and it only narrows with the square root of time, so four times as long halves it.")
+
+
+def where(r: dict, ticker: str) -> tuple[tuple[str, str], dict | None, dict | None]:
+    """The stage a move is at and why, its shape, and its last big news. The news is None for anything that isn't on the nightly list."""
+    listed = live.movers()["shares"].get(ticker)
+    news = speed.clock(ticker, (listed.get("forecast") or {}).get("people"), listed.get("news"), r["side"], live.speeds(), r["date"]) if listed and "shape" in listed else None
+    return stage.stage(r, r["shape"], news), r["shape"], news
+
+
+STAGE = {stage.EARLY: "up", stage.RIDING: "", stage.LATE: "ask", stage.TURNING: "ask", stage.OVER: "down"}
+
+
+def stage_word(r: dict, ticker: str) -> tuple[str, str]:
+    if not r["side"]:
+        return "–", "quiet"
+    word = where(r, ticker)[0][0]
+    return word + (", wild" if r["warning"] else ""), STAGE[word] or "quiet"
 
 
 def side_word(t: dict) -> tuple[str, str]:
@@ -422,8 +463,49 @@ def since(day: str) -> str:
     return f"Pre {pd.Timestamp(day[1:]):%b %y}" if day[0] == "<" else f"{pd.Timestamp(day):%d %b %y}"
 
 
+HEALTH = {health.SOON: f"It needs {health.WEEKS} weeks of finished signals first.", health.NORMAL: "New signals aren't doing worse than chance.",
+          health.WATCH: "New signals have had a bad run over their first week. The one-month results don't back that up yet.",
+          health.STRUGGLING: "New signals have been doing worse than picking companies at random, after a week and after a month."}
+
+
+def rule_health(log: list[dict]):
+    h = health.check(log)
+    ui.section("Is the rule still working?", "A running tally of how new signals do in their first week, on every company")
+    ui.result(f"{h['state']}.", HEALTH[h["state"]], {health.STRUGGLING: "down", health.WATCH: "ask"}.get(h["state"], ""))
+    if h["weeks"] > 1:
+        frame = pd.DataFrame({"Tally": h["tally"], "Alarm": h["line"]})
+        ui.chart(ui.lines(frame, [ui.BLUE, ui.ORANGE], fmt=".1f"), 200, key="paper_health")
+    ui.source(f"{h['weeks']} week{'' if h['weeks'] == 1 else 's'} so far. Bad weeks add to the tally and good ones take it down. If the rule had no edge at all, it would cross the line by luck about once every three years. "
+              "It can only tell you the rule is doing badly, not that it's doing well.")
+
+
+def compared(title: str, note: str, name: str, groups: dict, log: list[dict]):
+    """How two kinds of signal have done, next to each other."""
+    ui.section(title, note)
+    result = lambda g, k: (f"{g[k]:+.1f}%", g[k]) if g[k] is not None else "Not yet"
+    ui.table([{name: g["group"], "Signals": str(g["signals"]), "After 1 month": result(g, "m1"), "After 3 months": result(g, "m3"), "Done 3 months": str(g["m3_done"])} for g in analysts.score(log, groups)],
+             tones=("After 1 month", "After 3 months"), hide=("Done 3 months",))
+    if not analysts.ready(log, groups):
+        ui.source(f"Too early to tell. It needs {analysts.WANTED} of each that have done three months.")
+
+
+def news_speed(found: dict):
+    if not found["groups"]:
+        return
+    ui.section("How fast does news get priced in?", f"Big news days since {pd.Timestamp(found['from']):%B %Y}, and how much further the share went the same way, against its market")
+    ui.table([{"Companies": name, "News days": f"{g['news']:,}", "On the day": f"{g['first']:.1f}%", "Next month": (f"{g['curve'][speed.AFTER.index(20)]:+.1f}%", g["curve"][speed.AFTER.index(20)]),
+               "Next 3 months": (f"{g['curve'][-1]:+.1f}%", g["curve"][-1]), "Priced in": "On the day" if not g["days"] else f"{g['days']} days"} for name, g in found["groups"].items()],
+             left=("Priced in",), tones=("Next month", "Next 3 months"), hide=("News days", "Next month"))
+    slow = [name for name, g in found["groups"].items() if g["slow"]]
+    ui.read(f"News is slow to sink in for {' and '.join(map(companies_like, slow))}." if slow else
+            "None of them kept going afterwards, even the ones fewer analysts watch. So once you've seen big news, you've probably missed it.")
+    ui.source(f"A big news day is a move of more than three normal days against the market. Well covered means {speed.COVERED} or more analysts. To count as slow, a group has to keep going in both halves of the years. "
+              "It can't see news that builds up slowly, and companies that have since failed aren't in it. Measured again about once a month.")
+
+
 def analyst_score():
     log = live.signal_log()
+    rule_health(log)
     ui.section("Do the backed ones do better?", "Every new signal on every company, with the label it had that night")
     result = lambda g, k: (f"{g[k]:+.1f}%", g[k]) if g[k] is not None else "Not yet"
     ui.table([{"Analysts": g["group"], "Signals": str(g["signals"]), "After 1 month": result(g, "m1"), "After 3 months": result(g, "m3"), "Done 3 months": str(g["m3_done"])}
@@ -433,6 +515,9 @@ def analyst_score():
     ui.source("The results are how much better each one did than the typical company in the same country, before costs. A SELL does well when it falls behind. It starts from the "
               f"next day's close, and uses the standard signal line of {simple.LINE:.2f}, whatever yours is locked at. Labels are saved the night a signal appears and never changed.")
     ui.source(f"Backed means the average forecast for next year's profit has moved more than {analysts.MOVED:.0f}% in 90 days, the same way as the signal, with at least {analysts.FEWEST} analysts.")
+    compared("Do steady ones do better than jumpy ones?", "Jumpy means at least half of the last year's move came on a few big days", "The move", analysts.SHAPE, log)
+    compared("Does it work better where fewer people are watching?", "By how many analysts cover the company", "Covered by", analysts.COVER, log)
+    news_speed(live.speeds())
 
 
 def one_kind(kind: str, account: dict, r: dict, markets: dict, readings: dict):
@@ -506,6 +591,12 @@ def market_page(ticker: str, account: dict, r: dict | None, markets: dict, readi
         words, sure = summary(reading, backed)
         faded = {simple.GONE: ", momentum gone", simple.FLIPPED: ", momentum flipped"}.get(reading["health"], "") if reading["side"] else ""
         ui.verdict(says(reading)[0] + faded, words, "" if faded else "up" if reading["side"] > 0 else "down" if reading["side"] else "", sure)
+        if reading["side"]:
+            word, why = where(reading, ticker)[0]
+            ui.section("Where are we in the move?")
+            ui.result(f"{word}.", why, STAGE[word])
+            if reading["warning"]:
+                wild_warning(reading)
 
     signals = [] if market.new else simple.past(market.daily, account["line"])
     secret = paper.kind_of(name) == "Commodities"                      # NOTES.md, section 9: how these did since 2015 is locked
@@ -517,7 +608,7 @@ def market_page(ticker: str, account: dict, r: dict | None, markets: dict, readi
 
     if not market.new:
         ui.section("The checks")
-        checks(reading, backed, forecast)
+        checks(reading, backed, forecast, *(where(reading, ticker)[1:] if reading["side"] else (None, None)), company)
     ui.section("Your move")
     if r is None:
         ui.read("Lock in your settings first, then you can trade this.")
@@ -590,7 +681,37 @@ def ago(days: int) -> str:
     return "at the last close" if days == 0 else f"{n} {unit}{'' if n == 1 else 's'} ago"
 
 
-def checks(r: dict, backed: str | None, forecast: dict | None):
+def wild_warning(r: dict):
+    """What to do about a market that's moving far more than usual. It never stops you trading."""
+    times = f"Volatility is {r['wild']:.1f} times normal"
+    if r["warning"] == stage.CAREFUL:
+        st.warning(f"Careful. {times}, so think about going smaller. It's going the signal's way at the moment.")
+    else:
+        st.warning(f"Don't trade this one right now. {times}, and the last three months are against the signal.")
+
+
+def days(n: int) -> str:
+    return f"{n} trading day{'' if n == 1 else 's'}"
+
+
+def companies_like(group: str) -> str:
+    """"US, less covered" as you'd say it."""
+    country, cover = group.split(", ")
+    return f"{country} companies with {'plenty of' if cover == 'well covered' else 'few'} analysts"
+
+
+def news_words(news: dict) -> tuple[str, str, str, str]:
+    """Whether a company's last big news is likely to be in its price already."""
+    usual = "on the day" if not news["days"] else f"after about {days(news['days'])}"
+    for_these = f"For {companies_like(news['group'])}, big news is usually in the price {usual}."
+    if news["since"] is None:
+        return "Is there big news to catch up with?", "No", f"It hasn't had a big news day in the last three months. {for_these}", ""
+    when = "at the last close" if news["since"] == 0 else f"{days(news['since'])} ago"
+    return ("Is its last big news priced in?", "Probably" if news["done"] else "Maybe not yet",
+            f"That was {when}, and it went {'the same way as' if news['with'] else 'against'} the signal. {for_these}", "" if news["done"] else "up")
+
+
+def checks(r: dict, backed: str | None, forecast: dict | None, shape: dict | None = None, news: dict | None = None, company: bool = False):
     if not r["side"]:
         ui.read("There's no signal to check yet.")
         return
@@ -600,6 +721,17 @@ def checks(r: dict, backed: str | None, forecast: dict | None):
     items = [("Is the signal recent?", "Yes" if fresh else "No", f"It came {ago(r['age'])}, on {r['since']:%d %B %Y}." + ("" if fresh else " You'd be joining late."), "up" if fresh else "ask"),
              ("Is it still moving?", r["health"], f"{r['pace']:+.1f}% a month over the last three months, and {r['usual']:+.1f}% a month over the year."
               + (f" The year has been against this trade since {gone_on(r)}." if faded and r["gone"] is not None else ""), steam)]
+    items.append(("Is it wilder than usual?", "Yes" if r["wild"] >= stage.WILD else "No", f"The last month has been {r['wild']:.1f} times as volatile as the last year. {stage.WILD:g} or more is a warning.",
+                  "ask" if r["wild"] >= stage.WILD else ""))
+    if shape:
+        big = f"{shape['days']} big day{'' if shape['days'] == 1 else 's'}"
+        items.append(("Steady or jumpy?", shape["word"], "None of the last year's move came from big jumps." if not shape["days"] else f"Its {big} went against the move overall." if shape["share"] < 0
+                      else f"All of the last year's move, and more, came on {big}." if shape["share"] > 1 else f"About {shape['share']:.0%} of the last year's move came on {big}.", "ask" if shape["word"] == stage.JUMPY else ""))
+    if news:
+        items.append(news_words(news))
+    if company:
+        h = health.check(live.signal_log())
+        items.append(("Is the rule working lately?", h["state"], HEALTH[h["state"]], {health.STRUGGLING: "down", health.WATCH: "ask"}.get(h["state"], "")))
     if backed:
         items.append(("Do analysts agree?", backed, analysts.explain(forecast), {analysts.BACKED: "up", analysts.NOT: "down"}.get(backed, "")))
     ui.checks(items)
@@ -756,7 +888,7 @@ def past():
         return
     ui.section("Past simulations", "Newest first")
     grew = lambda p, who: (f"{(p[who] / p['pot'] - 1) * 100:+.2f}%", p[who] - p["pot"])
-    ui.table([{"Ended": f"{pd.Timestamp(p['ended']):%d %b %Y}", "Signal": f"{p['line']:.2f}", "Steam": f"{p['cut']:.0%}", "You": grew(p, "you"), "The rule": grew(p, "rule"),
+    ui.table([{"Ended": f"{pd.Timestamp(p['ended']):%d %b %Y}", "Signal": f"{p['line']:.2f}", "Steam": f"{p['cut']:.0%}", "You": grew(p, "you"), "The rule": grew(p, "rule"), "Sharpe": f"{p['sharpe']['you']:.2f}" if (p.get("sharpe") or {}).get("you") is not None else "–",
                "Days": str((pd.Timestamp(p["ended"]) - pd.Timestamp(p["opened"])).days), "Own ideas": gain(p.get("own", 0.0)), "Trades": str(p["trades"]), "Pot": f"£{p['pot']:,}", "Size": f"{p['risk']:.2%}",
-               "Take profit": months(p["target"])} for p in reversed(old)], tones=("You", "The rule", "Own ideas"), hide=("Days", "Own ideas", "Trades", "Pot", "Size", "Take profit"))
+               "Take profit": months(p["target"])} for p in reversed(old)], tones=("You", "The rule", "Own ideas"), hide=("Sharpe", "Days", "Own ideas", "Trades", "Pot", "Size", "Take profit"))
     ui.source("The more settings you try, the more likely one looks good by luck.")

@@ -7,11 +7,13 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from . import movers, speed, stage
+
 MOVED = 2.0                     # % a forecast has to change by in 90 days to count as up or down
 FEWEST = 3                      # analysts
 JUMP = 2.0                      # times bigger or smaller between two readings is more likely to be bad data
 KEEP = 7                        # days an old reading can stand in when a new one doesn't load
-AFTER = {"m1": 21, "m3": 63}    # trading days
+AFTER = {"d5": 5, "m1": 21, "m3": 63}           # trading days
 WANTED = 100                    # finished signals in each group before looking at blending the two
 BACKED, NOT, NONE = "Backed", "Not backed", "No data"
 
@@ -52,7 +54,8 @@ def new_signals(rows: dict[str, dict], calls: dict[str, tuple[int, str | None]],
         side, since = calls[ticker]
         if side and since and since[0] != "<" and since > after and (ticker, since) not in had:
             f = r.get("forecast")
-            out.append({"ticker": ticker, "name": r["name"], "side": side, "since": since, "seen": today, "label": label(f, side), "change": f["change"] if f else None})
+            out.append({"ticker": ticker, "name": r["name"], "side": side, "since": since, "seen": today, "label": label(f, side), "change": f["change"] if f else None,
+                        "shape": movers.shape(r, side), "people": f["people"] if f else None, "month": r.get("month")})
     return out
 
 
@@ -82,14 +85,20 @@ def follow(log: list[dict], price: dict[str, pd.Series]) -> list[dict]:
     return out
 
 
-def score(log: list[dict]) -> list[dict]:
+LABEL = {BACKED: lambda s: s["label"] == BACKED, NOT: lambda s: s["label"] == NOT, NONE: lambda s: s["label"] == NONE}
+SHAPE = {stage.STEADY: lambda s: s.get("shape") == stage.STEADY, stage.JUMPY: lambda s: s.get("shape") == stage.JUMPY}
+COVER = {f"{speed.COVERED} or more analysts": lambda s: (s.get("people") or 0) >= speed.COVERED, "Fewer": lambda s: 0 < (s.get("people") or 0) < speed.COVERED}
+
+
+def score(log: list[dict], groups: dict = LABEL) -> list[dict]:
+    """How each group of signals has done. groups says which signals are in which."""
     out = []
-    for group in (BACKED, NOT, NONE):
-        mine = [s for s in log if s["label"] == group]
+    for group, belongs in groups.items():
+        mine = [s for s in log if belongs(s)]
         done = {k: [s[k] for s in mine if k in s] for k in AFTER}
         out.append({"group": group, "signals": len(mine)} | {k: float(np.mean(v)) if v else None for k, v in done.items()} | {f"{k}_done": len(v) for k, v in done.items()})
     return out
 
 
-def ready(log: list[dict]) -> bool:
-    return all(g["m3_done"] >= WANTED for g in score(log) if g["group"] != NONE)
+def ready(log: list[dict], groups: dict = LABEL) -> bool:
+    return all(g["m3_done"] >= WANTED for g in score(log, groups) if g["group"] != NONE)

@@ -12,7 +12,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from . import momentum, simple
+from . import momentum, simple, stage
 
 POTS, FEES = [1_000, 5_000, 10_000, 50_000, 100_000], [0.0, 1.0, 2.0, 5.0, 10.0]
 RISK = 0.0025          # a normal month's move on one trade, as a share of the pot
@@ -156,7 +156,10 @@ class Fills:
 def reading(name: str, market: Market, account: dict) -> dict:
     """What the rule says now. Nothing at all if the market is too new, even if there's just enough to work out a number."""
     r = simple.now(market.daily, name, account["line"], account["cut"])
-    return r | {"side": 0.0, "steam": "–", "health": "–", "gone": None, "new": True} if market.new else r
+    if market.new:
+        return r | {"side": 0.0, "steam": "–", "health": "–", "gone": None, "new": True, "wild": None, "warning": None, "shape": None}
+    wild = stage.wildness(market.daily)
+    return r | {"wild": wild, "warning": stage.warning(wild, r["side"], r["pace"]), "shape": stage.shape(market.daily, r["side"])}
 
 
 def normal_month_worth(account: dict) -> float:
@@ -353,7 +356,28 @@ def results(markets: dict[str, Market], account: dict, now: pd.Timestamp) -> dic
             "sizing": float(sum(t["profit"] - t["normal"] for t in yours)),
             "checked": float(sum(t["checked"] for t in rule)), "stopped": sum(t["stopped"] for t in rule),
             "picks": float(sum(t["profit"] for t in yours if not t.get("own"))), "own": float(sum(t["profit"] for t in yours if t.get("own"))),
+            "sharpe": {"you": sharpe(you, account["pot"], now), "rule": sharpe(theirs, account["pot"], now)},
             "missing": sorted(set(tickers(account)) - set(markets))}
+
+
+SHARPE_DAYS = 21       # trading days before a Sharpe ratio is shown
+
+
+def sharpe(value: pd.Series, pot: float, now: pd.Timestamp) -> dict:
+    """What an account made for the risk it took, from its value at the end of each trading day. Interest isn't taken off.
+
+    low and high are where the real one probably is, 95% of the time. years is how long this one would take to be more than luck.
+    """
+    ends = value.groupby(value.index.floor("D")).last()
+    days = pd.bdate_range(ends.index[0], now.floor("D"), tz="UTC")
+    done = ends.reindex(ends.index.union(days)).ffill().reindex(days)
+    done = done[done.index + SETTLED <= now]                         # a day still trading isn't finished
+    moves = pd.concat([pd.Series([pot]), done]).diff().iloc[1:].to_numpy() / pot
+    out = {"days": len(moves), "sharpe": None, "low": None, "high": None, "years": None}
+    if len(moves) < SHARPE_DAYS or not moves.std() > 1e-9:
+        return out
+    got, error = float(moves.mean() / moves.std(ddof=1) * np.sqrt(252)), np.sqrt(252 / len(moves))
+    return out | {"sharpe": got, "low": got - 1.96 * error, "high": got + 1.96 * error, "years": (1.96 / got) ** 2 if got > 0 else None}
 
 
 def by_kind(r: dict) -> list[dict]:
@@ -410,4 +434,5 @@ def record(account: dict, r: dict, now: pd.Timestamp) -> dict | None:
     if not traded:
         return None
     return {k: account.get(k, RISK) for k in ("pot", "fee", "line", "cut", "target", "risk", "opened")} | {
-        "ended": now.isoformat(), "you": round(r["you"], 2), "rule": round(r["rule"], 2), "own": round(r["own"], 2), "trades": len(traded)}
+        "ended": now.isoformat(), "you": round(r["you"], 2), "rule": round(r["rule"], 2), "own": round(r["own"], 2), "trades": len(traded),
+        "sharpe": {k: None if x["sharpe"] is None else round(x["sharpe"], 2) for k, x in r["sharpe"].items()}}

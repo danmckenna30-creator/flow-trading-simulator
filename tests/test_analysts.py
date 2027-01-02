@@ -57,7 +57,7 @@ def test_the_score_and_when_to_look_again():
     row = lambda label, **k: {"label": label, **k}
     log = [row("Backed", m1=2.0, m3=4.0), row("Backed", m1=0.0), row("Not backed", m1=-1.0), row("No data")]
     backed, not_backed, none = analysts.score(log)
-    assert backed == {"group": "Backed", "signals": 2, "m1": 1.0, "m3": 4.0, "m1_done": 2, "m3_done": 1} and not_backed["m1"] == -1 and none["m1"] is None
+    assert backed == {"group": "Backed", "signals": 2, "d5": None, "m1": 1.0, "m3": 4.0, "d5_done": 0, "m1_done": 2, "m3_done": 1} and not_backed["m1"] == -1 and none["m1"] is None
     assert not analysts.ready(log) and analysts.ready([row(g, m3=1.0) for g in ("Backed", "Not backed")] * analysts.WANTED)
 
 
@@ -79,3 +79,13 @@ def test_the_saved_files():
     rows, log = feeds.movers()["shares"], feeds.signal_log()
     assert sum("forecast" in r for r in rows.values()) > 500
     assert all(s["label"] in (analysts.BACKED, analysts.NOT, analysts.NONE) for s in log)
+
+
+def test_steady_against_jumpy_and_who_is_watching():
+    rows = {"A": {"name": "A", "forecast": {"change": 5.0, "people": 12}, "shape": [1, "Jumpy", .7, 2], "month": 8.1}, "B": {"name": "B", "shape": [1, "Steady", .1, 1], "month": 9.0}}
+    a, b = analysts.new_signals(rows, {"A": (1, "2027-01-05"), "B": (-1, "2027-01-05")}, "2027-01-04", "2027-01-05", [])
+    assert (a["shape"], a["people"], a["month"]) == ("Jumpy", 12, 8.1) and (b["shape"], b["people"]) == (None, None)          # its year went the other way
+    log = [a | {"m1": 2.0}, {"label": "Backed", "shape": "Steady", "people": 4, "m1": 1.0}, {"label": "Backed"}]
+    steady, jumpy = analysts.score(log, analysts.SHAPE)
+    many, few = analysts.score(log, analysts.COVER)
+    assert (steady["signals"], steady["m1"], jumpy["m1"]) == (1, 1.0, 2.0) and (many["m1"], few["m1"]) == (2.0, 1.0) and not analysts.ready(log, analysts.SHAPE)

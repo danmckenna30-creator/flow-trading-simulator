@@ -300,6 +300,11 @@ def movers() -> dict:
 
 
 @st.cache_data(ttl=600, show_spinner=False)
+def speeds() -> dict:
+    return feeds.speeds()
+
+
+@st.cache_data(ttl=600, show_spinner=False)
 def signal_log() -> list[dict]:
     return feeds.signal_log()
 

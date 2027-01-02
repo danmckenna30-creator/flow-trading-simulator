@@ -7,7 +7,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from . import simple
+from . import simple, stage
 
 ENOUGH_DAYS = 600
 OLD = 7                # days behind the rest before a price counts as stale
@@ -51,7 +51,10 @@ def scan(price: pd.Series) -> dict | None:
             runs[-1][0] += 1
         else:
             runs.append([1, *now])
-    return {"year": round(float(year.iloc[-1]), 1), "week": round(float(price.iloc[-1] / price.iloc[-1 - WEEK] - 1) * 100, 1), "strength": round(float(s.iloc[-1]), 2),
+    way = 1 if year.iloc[-1] > 0 else -1                          # a signal the other way has the year against it, so it has no shape
+    shape = stage.shape(price, way)
+    return {"month": round(month * 100, 2), "wild": round(stage.wildness(price), 2), "shape": [way, shape["word"], round(shape["share"], 2), shape["days"]] if shape else None,
+            "year": round(float(year.iloc[-1]), 1), "week": round(float(price.iloc[-1] / price.iloc[-1 - WEEK] - 1) * 100, 1), "strength": round(float(s.iloc[-1]), 2),
             "pace": round(float(quick[-1]), 2), "usual": round(float(usual[-1]), 2), "day": str(price.index[-1].date()), "calls": runs}
 
 
@@ -63,6 +66,12 @@ def call(row: dict, line: float) -> tuple[int, str | None]:
             return side, since
         k -= many
     raise ValueError(line)
+
+
+def shape(row: dict, side: float) -> str | None:
+    """Steady or Jumpy, if the last year went this side's way. None on a list saved before this was added."""
+    got = row.get("shape")
+    return got[1] if got and got[0] == side else None
 
 
 def fresh(rows: dict[str, dict]) -> dict[str, dict]:

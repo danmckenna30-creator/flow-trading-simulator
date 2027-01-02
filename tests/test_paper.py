@@ -250,7 +250,8 @@ def test_the_rule_says_nothing_about_something_new():
         r = paper.reading("Gold", x, account())
         assert x.new and r["side"] == 0 and paper.undecided({"Gold": r}, account()) == []
     x = paper.Market(old.daily.iloc[-paper.ENOUGH_DAYS:], old.bars)
-    assert not x.new and paper.reading("Gold", x, account()) == simple.now(x.daily, "Gold", .5, 0.0)
+    r, plain = paper.reading("Gold", x, account()), simple.now(x.daily, "Gold", .5, 0.0)
+    assert not x.new and {k: r[k] for k in plain} == plain
 
 
 def turned(when, now="2027-01-08T15:02Z"):
@@ -279,3 +280,36 @@ def test_the_recheck_changes_the_score_and_not_the_rule():
     m, now = world()
     r = paper.results(m, account(), now)
     assert r["stopped"] == 0 and r["checked"] == pytest.approx(r["rule"] - 10_000)
+
+
+def values(moves, start="2026-12-28") -> pd.Series:
+    """An account's value at 10pm each trading day."""
+    return pd.Series(10_000 + np.cumsum(moves), pd.bdate_range(start, periods=len(moves), tz="UTC") + pd.Timedelta(hours=22))
+
+
+def test_the_sharpe_ratio_by_hand():
+    moves = np.random.default_rng(3).normal(5, 40, 300)
+    v = values(moves)
+    now = v.index[-1] + pd.Timedelta(hours=2)
+    s = paper.sharpe(v, 10_000, now)
+    assert s["days"] == 300 and s["sharpe"] == pytest.approx(moves.mean() / moves.std(ddof=1) * 252 ** .5)
+    assert s["high"] - s["low"] == pytest.approx(2 * 1.96 * (252 / 300) ** .5) and s["years"] == pytest.approx((1.96 / s["sharpe"]) ** 2)
+    assert paper.sharpe(v, 10_000, v.index[-1] + pd.Timedelta(minutes=5))["days"] == 299                      # today isn't over
+    assert paper.sharpe(values(moves[:20]), 10_000, pd.Timestamp("2027-01-22T23:30Z")) == {"days": 20, "sharpe": None, "low": None, "high": None, "years": None}
+    assert paper.sharpe(values(np.zeros(60)), 10_000, now)["sharpe"] is None                                  # never traded
+
+
+def test_sharpe_counts_quiet_days_and_ignores_weekends():
+    v = values([10.0, -5.0] * 20).iloc[[0, 1, *range(5, 40)]]                                                # three days nobody opened the page
+    weekend = pd.Series([v.iloc[1]], [pd.Timestamp("2027-01-02T12:00Z")])
+    now = v.index[-1] + pd.Timedelta(hours=2)
+    s = paper.sharpe(pd.concat([v, weekend]).sort_index(), 10_000, now)
+    assert s["days"] == 40 and s["sharpe"] is not None
+
+
+def test_results_carry_the_new_readings():
+    m, now = world()
+    a = account(orders=[order()])
+    r, reading = paper.results(m, a, now), paper.reading("Gold", m["Gold"], a)
+    assert set(r["sharpe"]) == {"you", "rule"} and r["sharpe"]["you"]["sharpe"] is None and paper.record(a, r, now)["sharpe"] == {"you": None, "rule": None}
+    assert reading["warning"] is None and 0 < reading["wild"] < 1.5 and reading["shape"]["word"] == "Steady"

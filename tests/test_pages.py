@@ -723,3 +723,59 @@ def test_the_new_weights_page():
     app = run("weights.py")
     text = " ".join(m.value for m in app.markdown)
     assert not app.exception and "Failed." in text and "37%" in text and "89%" in text and "£86,342" in text and "£191,773" in text
+
+
+def test_the_readings_on_a_markets_page(monkeypatch):
+    from algo_lab import paper, stage
+    from test_paper import account
+    trading(monkeypatch, None, [pd.Timestamp("2026-12-29T14:01Z")])
+    app = opened(run("trading.py", username="dan", paper=account()), "GC=F")
+    assert not app.exception and "Where are we in the move?" in said(app) and "Steady or jumpy?" in said(app) and "Is it wilder than usual?" in said(app)
+    assert "Is the rule working lately?" not in said(app) and "priced in?" not in said(app) and not app.warning              # those two are only for companies
+    real = paper.reading
+    for word, text in ((stage.CAREFUL, "Careful. Volatility is 2.1 times normal"), (stage.STAY_OUT, "Don't trade this one right now")):
+        monkeypatch.setattr(paper, "reading", lambda *a, word=word: real(*a) | {"wild": 2.1, "warning": word})
+        app = opened(run("trading.py", username="dan", paper=account()), "GC=F")
+        assert not app.exception and text in app.warning[0].value and "Buy with the rule" in [b.label for b in app.button]    # it warns, and you can still trade
+        assert any(", wild" in b.label for b in run("trading.py", username="dan", paper=account()).button)
+
+
+def test_a_companys_news_and_the_scores(monkeypatch):
+    from algo_lab import speed
+    from terminal import live
+    from test_paper import account
+    listed(monkeypatch)
+    shares = live.movers()["shares"]
+    shares["PFE"] |= {"shape": [1, "Jumpy", .7, 2], "news": ["2026-12-15", 1], "month": 6.0, "wild": 1.0}
+    group = {"companies": 9, "news": 400, "first": 7.0, "curve": [0.0] * 6, "older": [0, 1], "newer": [0, 1], "slow": False, "k": None, "days": 0}
+    found = {"date": "2026-12-28", "from": "2017-03-29", "groups": {"US, less covered": group}, "companies": {}}
+    monkeypatch.setattr(live, "speeds", lambda: found)
+    app = opened(run("trading.py", username="dan", paper=account()), "PFE")
+    assert not app.exception and "Is its last big news priced in?" in said(app) and "in the price on the day" in said(app) and "Is the rule working lately?" in said(app) and "Too early" in said(app)
+    score = lambda: run("trading.py", username="dan", paper=account(), paper_view="Equities", paper_equities="Score")
+    app = score()
+    assert not app.exception and "probably missed it" in said(app) and "Is the rule still working?" in said(app) and "steady ones" in said(app) and "fewer people" in said(app)
+    group |= {"slow": True, "days": 20}
+    assert "slow to sink in for US companies with few analysts" in said(score()) and speed.AFTER[3] == 20
+    monkeypatch.setattr(live, "speeds", lambda: {"date": None, "groups": {}, "companies": {}})
+    weeks = pd.date_range("2027-01-04", periods=30, freq="7D")
+    monkeypatch.setattr(live, "signal_log", lambda: [{"label": "Backed", "seen": str(d.date()), "month": 6.0, "d5": -4.0, "m1": -6.0} for d in weeks for _ in range(9)])
+    app = score()
+    assert not app.exception and "Struggling." in said(app) and "News days" not in said(app)
+
+
+def test_the_sharpe_section(monkeypatch):
+    from algo_lab import paper
+    from test_paper import account
+    trading(monkeypatch, None, [pd.Timestamp("2026-12-29T14:01Z")])
+    app = run("trading.py", username="dan", paper=account())
+    assert not app.exception and "For the risk you took" in said(app) and "more trading days before" in said(app)
+    real = paper.results
+    one = lambda x, low, high: {"days": 60, "sharpe": x, "low": low, "high": high, "years": (1.96 / x) ** 2 if x > 0 else None}
+    monkeypatch.setattr(paper, "results", lambda *a: real(*a) | {"sharpe": {"you": one(1.5, -2.5, 5.5), "rule": one(-.4, -4.4, 3.6)}})
+    app = run("trading.py", username="dan", paper=account())
+    assert not app.exception and "1.50" in said(app) and "-2.5 to 5.5" in said(app) and "just be luck" in said(app) and "yours 20 months" in said(app)
+    none = {"days": 60, "sharpe": None, "low": None, "high": None, "years": None}
+    monkeypatch.setattr(paper, "results", lambda *a: real(*a) | {"sharpe": {"you": none, "rule": one(1.0, .5, 1.5)}})
+    app = run("trading.py", username="dan", paper=account())
+    assert not app.exception and "no trades yet" in said(app) and "just be luck" not in said(app)

@@ -2,8 +2,9 @@
 
     python scripts/update_movers.py
 
-It also gets the analysts' profit forecasts, saves each new signal with its label, and works out how the older ones have done.
-Saves data/movers.json and data/signals.json. If too few prices load, the last one is kept, with its real date.
+It also gets the analysts' profit forecasts, saves each new signal with its labels, and works out how the older ones have done.
+About once a month it measures again how long companies take to price in news.
+Saves data/movers.json, data/signals.json and data/speed.json. If too few prices load, the last one is kept, with its real date.
 """
 import io
 import json
@@ -16,10 +17,10 @@ import pandas as pd
 import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from algo_lab import analysts, movers, simple  # noqa: E402
+from algo_lab import analysts, movers, simple, speed  # noqa: E402
 from terminal import feeds  # noqa: E402
 
-STORE, LOG = feeds.DATA / "movers.json", feeds.DATA / "signals.json"
+STORE, LOG, SPEEDS = feeds.DATA / "movers.json", feeds.DATA / "signals.json", feeds.DATA / "speed.json"
 WIKI = "https://en.wikipedia.org/wiki/"
 HEADERS = {"User-Agent": "MacroFinanceTerminal/1.0 (https://github.com/danmckenna30-creator/flow-trading-simulator)"}
 LISTS = {"S&P 500": ("List_of_S%26P_500_companies", "Symbol", "Security", 480), "S&P 400": ("List_of_S%26P_400_companies", "Symbol", "Security", 380),
@@ -125,14 +126,20 @@ def main():
     now = pd.Timestamp.now(tz="UTC")
     out = build(who, price, now)
     rows = out["shares"]
+    clean = {t: movers.tidy(p[p.index <= pd.Timestamp(out["date"])]) for t, p in price.items()}
+    listed = {t: clean[t] for t in rows}
+    for t, news in speed.latest(listed).items():
+        rows[t]["news"] = news
     for t, f in forecasts(list(rows), old, str(now.date())).items():
         rows[t]["forecast"] = f
-    clean = {t: movers.tidy(p[p.index <= pd.Timestamp(out["date"])]) for t, p in price.items()}
     calls = {t: movers.call(r, simple.LINE) for t, r in rows.items()}
     log = analysts.follow(log + analysts.new_signals(rows, calls, before["date"], out["date"], log), clean)
     dump = lambda x: lines(json.dumps(x, separators=(",", ":"), ensure_ascii=False))
     STORE.write_text(dump(out))
     LOG.write_text(dump(log))
+    when = feeds.speeds()["date"]
+    if when is None or (now.tz_localize(None) - pd.Timestamp(when)).days >= speed.STALE:
+        SPEEDS.write_text(dump(speed.measure(listed, {t: (r.get("forecast") or {}).get("people") for t, r in rows.items()}, out["date"])))
     print(f"{len(rows)} of {len(who)} companies, to {out['date']}. {sum('forecast' in r for r in rows.values())} have forecasts. {len(log)} signals saved so far.")
 
 

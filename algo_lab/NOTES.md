@@ -870,6 +870,17 @@ often volatility is 1.5 times normal, which was counted that morning.
   nothing on count. Interest isn't taken off. It's shown with a 95% range, which is about plus or minus 2 over the square root of the years, and only after
   21 trading days.
 
+What came out, 2 January 2027:
+
+- **News speed: big news is in the price on the day, in every group.** 45,802 news days on 1,231 companies since March 2017. The average was 7% to 8% on the day. Over the next 60
+  trading days companies then went 0.4% to 1.1% the *other* way, which is close to nothing. Companies couldn't be told apart, so none has a speed of its own. Dan had
+  worried markets are too quick for us now, and for one-off news he was right. So for now a jumpy signal always reads Late.
+- This looked back over shares from 2017 to 2026, so a future test of the rule on shares can't treat those years as unseen.
+- **Rule health:** the alarm line is 5.1. How noisy one signal is, and how alike signals in the same week are, came from 8,037 past signals on these companies. Their average was taken
+  off first, so we still haven't looked at whether the rule made money on shares. One signal counts as at most six normal moves.
+- On 31 December, 428 of the 1,231 companies were jumpy over the last year and 1.3% were wild.
+- data/movers.json was filled in by hand once with the new columns, from the same closes. The nightly job does it from now on, and measures news speed again every 30 days.
+
 ## The morning brief, 31 December 2026
 
 It replaced the GNews headlines, which were 12 hours late and often off the subject. Dan would rather have a few good stories once a day.

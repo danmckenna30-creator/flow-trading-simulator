@@ -518,6 +518,12 @@ def movers() -> dict:
     return json.loads((DATA / "movers.json").read_text())
 
 
+def speeds() -> dict:
+    """How long companies take to price in big news. scripts/update_movers.py measures it again about once a month."""
+    path = DATA / "speed.json"
+    return json.loads(path.read_text()) if path.exists() else {"date": None, "groups": {}, "companies": {}}
+
+
 def crowd_days(path: Path | None = None) -> list[dict]:
     """Every trading day since December 2026: how each share moved, and which had a crowd under each setting."""
     path, out, header = path or DATA / "crowd_days.jsonl", [], None
